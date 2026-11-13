@@ -14,7 +14,9 @@ import {
 	TUI,
 } from "@cloud-pi/tui";
 
+import { connectToServer, DEFAULT_SERVER_HOST } from "./connection/client";
 import { createClientLocale } from "./i18n/locale";
+import { ClientModelsService } from "./models/service";
 import { ClientSettings } from "./settings/store";
 import { SettingsController } from "./settings/controller";
 import { SettingsSelectorComponent } from "./tui/components/settings-selector";
@@ -24,10 +26,15 @@ import type { SlashCommandRuntime } from "./slash-commands/types";
 import { VERSION } from "./version";
 import { Welcome } from "./tui/components/welcome";
 
-export async function startClient(options: { language?: string } = {}): Promise<void> {
+export async function startClient(options: { language?: string; host?: string } = {}): Promise<void> {
 	const settings = new ClientSettings();
 	await settings.load();
 	const locale = createClientLocale(options.language ?? settings.language);
+
+	// Local model configuration is read after environment initialization and
+	// before the TUI starts; invalid or missing models.yml never blocks startup.
+	const models = new ClientModelsService();
+	await models.load();
 
 	// omp's default dark theme; its accent (electricBlue #00b4ff) is the color omp
 	// paints the editor border with, so the client selects it for a matching frame.
@@ -48,9 +55,16 @@ export async function startClient(options: { language?: string } = {}): Promise<
 	});
 	const transcript = new Container();
 	const editor = new Editor(getEditorTheme());
+	const connectionStatus = new Text("", 1, 0);
+	const modelStatus = new Text("", 1, 0);
+	const modelSummary = models.summary();
+	if (modelSummary) modelStatus.setText(locale.t.render(modelSummary));
+	let connection: ReturnType<typeof connectToServer> | undefined;
 
 	tui.addChild(welcome);
 	tui.addChild(transcript);
+	tui.addChild(connectionStatus);
+	tui.addChild(modelStatus);
 	tui.addChild(editor);
 	tui.setFocus(editor);
 
@@ -89,6 +103,8 @@ export async function startClient(options: { language?: string } = {}): Promise<
 	editor.setAutocompleteProvider(new CombinedAutocompleteProvider(commands.buildTuiBuiltinSlashCommands()));
 
 	function quit(): void {
+		connection?.close();
+		models.dispose();
 		welcome.stopIntro();
 		stopAppearanceFallback();
 		tui.stop();
@@ -129,5 +145,11 @@ export async function startClient(options: { language?: string } = {}): Promise<
 		return undefined;
 	});
 
+	process.once("SIGINT", quit);
+	process.once("SIGTERM", quit);
 	tui.start();
+	connection = connectToServer(options.host ?? DEFAULT_SERVER_HOST, VERSION, state => {
+		connectionStatus.setText(locale.t(`connection.${state}`));
+		tui.requestRender();
+	});
 }

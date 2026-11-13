@@ -26,6 +26,8 @@ the change.
 
 ## pi
 
+- Baseline: **v1.5.2** (`b4afdddf44e059c67ccf5097e5317d913521b470`).
+
 - Source: https://github.com/badlogic/pi-mono
 - Used as: adapted source for the pure-TypeScript text and key engines
   (`visibleWidth`, `wrapTextWithAnsi`, `truncateToWidth`, `sliceWithWidth`,

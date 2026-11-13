@@ -39,7 +39,21 @@ replacing `Bun.hash` with deterministic SHA-256 prefixes.
 ## Regression coverage
 
 - `test/env.test.ts`: import purity, opt-in loading, precedence, sanitization,
-  and idempotent bootstrap. Source examples/client opt in at their preload.
+  and idempotent bootstrap. Application CLI entries initialize explicitly.
 - `test/sqlite.test.ts`: native lock waiting, worker contention/retry success,
   bounded persistent BUSY failure, and corruption recovery. Empty test suites
   no longer pass silently.
+
+- Host bootstrap update: `env.ts` accepts explicit `client` / `agent` roles and
+  a `roleDir` override; role files are isolated. Application CLI entries own
+  initialization, independent of source preloads. `dirs.ts` updates application
+  comments/labels/log names, derives the config name from `APP_NAME`, and leaves
+  TODOs for upstream version, User-Agent and attribution domain. Compatibility
+  environment variable names and historical migration paths remain unchanged.
+
+Agent dotenv defaults to `getAgentDir()`, preserving upstream environment,
+profile, and XDG directory resolution. Client defaults to `<configDir>/client`
+and ignores `PI_CODING_AGENT_DIR`. `configDir` changes only the shared directory
+and client base; `roleDir` overrides either role. The default role is `agent`;
+there is no separate `agentDir` initialization option. Tests cover role isolation,
+agent directory overrides, roleDir precedence, and the file precedence chain.

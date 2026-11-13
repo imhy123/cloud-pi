@@ -34,6 +34,17 @@
 ## 回归覆盖
 
 - `test/env.test.ts`：导入无副作用、显式加载、优先级、环境清理和初始化幂等性。
-  源码示例和客户端在 preload 中显式初始化。
+  应用 CLI 入口显式初始化。
 - `test/sqlite.test.ts`：原生锁等待、worker 争用和重试成功、有界 BUSY 失败及损坏
   恢复；不再静默放行空测试集。
+
+- 宿主初始化更新：`env.ts` 支持显式 `client` / `agent` 角色和 `roleDir` 覆盖，
+  隔离双方文件。应用 CLI 负责初始化，不依赖源码 preload。`dirs.ts` 更新应用
+  注释、名称和日志文件名，由 `APP_NAME` 派生配置目录名；上游版本、User-Agent、
+  归属域名添加 TODO。兼容环境变量名和历史迁移路径保留。
+
+agent dotenv 默认使用 `getAgentDir()`，保留上游环境变量、profile、XDG 目录解析。
+client 默认使用 `<configDir>/client`，不受 `PI_CODING_AGENT_DIR` 影响。
+`configDir` 仅改变公共目录及 client 基目录；`roleDir` 可覆盖任意角色。
+默认角色为 `agent`，不恢复独立的 `agentDir` 初始化参数。测试覆盖角色隔离、
+agent 目录覆盖、roleDir 优先级及文件覆盖顺序。

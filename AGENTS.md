@@ -14,8 +14,9 @@ research-phase part of cloud-pi.
 
 ## Repository layout
 
-- `packages/*` — workspace packages; `packages/tui` is `@cloud-pi/tui` and
-  `packages/catalog` is `@cloud-pi/catalog`.
+- `packages/*` — workspace packages; `packages/tui` is `@cloud-pi/tui`,
+  `packages/catalog` is `@cloud-pi/catalog`, and `packages/models` is
+  `@cloud-pi/models`.
 - `packages/vendor/omp/*` — private Node.js workspaces vendoring the shared
   `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` dependency closure.
 - `apps/*` — workspace applications.
@@ -23,26 +24,73 @@ research-phase part of cloud-pi.
 
 ## Migration policy
 
-- Migrate as much of oh-my-pi's TUI as possible, keeping upstream file paths,
-  structure, and behavior. Prefer adapting an upstream file over rewriting it.
-- Every TypeScript file under `packages/tui/src/` starts with a provenance header stating
-  one of: verbatim copy, adapted copy (upstream path, baseline commit, and
-  changes), or new file. Keep the header accurate whenever the file's status
-  changes. JSON files stay comment-free; record their provenance and the complete
-  source inventory in `packages/tui/SOURCES.json`.
-- Do not reintroduce Bun runtime dependencies, FFI, native addons, TSP
-  (Tern Surface Protocol), or SIXEL. The package must run on plain Node.js; text
-  measurement and key parsing stay in pure TypeScript.
-- Keep `packages/tui/src/` as close to upstream as practical. Explanatory notes
-  and demo-only changes belong in examples, tests, or documentation, not in the
-  copied sources.
+1. Preserve upstream homology wherever practical: keep directory structure,
+   filenames, file contents, and behavior as close to upstream as possible so
+   future audits and updates remain straightforward. Prefer adapting an
+   upstream file over rewriting it or recreating its orchestration.
+2. Pin each source to an upstream repository, path, release tag, and resolved
+   commit. Do not silently copy the current branch. Document intentional
+   compatibility differences and unsupported host capabilities.
+3. Apply provenance rules to every migrated package and migrated application
+   module, not just TUI. TypeScript source headers identify a verbatim copy,
+   adapted copy, or new file. Adapted headers include upstream path, baseline,
+   and concrete changes. Extracting or relocating upstream code is an
+   adaptation, not authorship of a new file. Mixed-source files must record
+   all contributing sources in the inventory or modification notes.
+4. Maintain package-local `SOURCES.json` and `PATCHES.md` / `PATCHES_cn.md`.
+   Inventory retained code, tests, generated data, documentation and licenses;
+   document excluded upstream units and why they are excluded. Purely new
+   application modules may use their application's provenance notes rather
+   than creating a separate package manifest for each directory.
+5. `verbatim` means equal to the pinned upstream bytes, excluding only the
+   project's provenance header when applicable. Audits must compare contents
+   for Markdown, JSON, LICENSE and generated/headerless files too. A known
+   upstream hash alone does not prove the local file is unchanged. Never
+   change a declaration or regenerate a manifest merely to hide a mismatch.
+6. JSON files stay comment-free. Generated files may omit headers when that
+   exception is explicitly inventoried. Preserve upstream copyright/license
+   notices; distinguish vendored source from ordinary npm dependencies.
+7. Run on plain Node.js. Do not introduce required Bun runtime dependencies,
+   FFI, native addons, TSP or SIXEL. Node built-ins such as `node:sqlite` are
+   allowed. TUI text measurement and key parsing remain pure TypeScript.
+8. Put port-specific explanations in modification notes and demo-only changes
+   in examples or tests. Keep secret resolution lazy and avoid logging raw
+   config, credentials, headers or command output in diagnostics.
+9. Update source headers, inventory, modification notes and relevant regression
+   coverage whenever a migration's contents or baseline changes. Audits are
+   read-only by default; use their explicit write mode to regenerate metadata.
+
+## Upstream source map
+
+The omp baseline is **v18.18.7**
+(`e325ffc73ab86e03bdd20a91b77d8e2b3964c906`). The pi baseline for the retained
+TUI engines and Chord localization surfaces is **v1.5.2**
+(`b4afdddf44e059c67ccf5097e5317d913521b470`). Package inventories and file
+headers remain authoritative for individual files and exceptions.
+
+| Local code | Upstream source | Baseline / ownership |
+| --- | --- | --- |
+| `packages/tui/src/` main port | omp `packages/tui/src/` plus the retained Mermaid utility | omp v18.18.7; see TUI inventory |
+| TUI `compat/keys-engine.ts`, `compat/text.ts` | pi `packages/tui/src/keys.ts`, `utils.ts` | pi v1.5.2; pure TS replacements for omp native APIs |
+| `packages/catalog` | omp `packages/catalog` | omp v18.18.7 |
+| `packages/models` migrated configuration units | omp `packages/coding-agent/src/config`; extracted model-selector parser from `packages/tui/src/overlays/model-selector.ts` | omp v18.18.7; new cloud-pi lifecycle code is marked separately |
+| `packages/vendor/omp/pi-utils` | omp `packages/utils` | omp v18.18.7; shared retained dependency closure |
+| `packages/vendor/omp/omptype` | omp `packages/omptype` | omp v18.18.7 |
+| `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
+| client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
+| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.5.2 dependencies, not vendored source |
+
+New cloud-pi code must not acquire an upstream attribution merely because it
+imports a migrated package. Conversely, copied fragments must not lose their
+upstream attribution when placed in a new directory.
 
 ## License
 
-oh-my-pi and pi are MIT-licensed. Keep upstream copyright notices and
-[THIRD-PARTY-NOTICES.md](./packages/tui/THIRD-PARTY-NOTICES.md) intact. Every
-file that differs from upstream must be described in
-[PATCHES.md](./packages/tui/PATCHES.md) with the reason for the change.
+Preserve upstream copyright notices and each package's `LICENSE` and
+`THIRD-PARTY-NOTICES.md`. Keep adapted licenses accurately classified in the
+inventory even when only a contributor copyright line changed. Record each
+upstream deviation in the owning package's or application's `PATCHES.md`,
+with the reason; synchronize the Chinese counterpart.
 
 ## Documentation
 
@@ -67,8 +115,9 @@ npm run test        # test every workspace package
 npm run verify      # typecheck + build + tests + distribution smoke tests
 ```
 
-The root `build`, `example`, and `test:dist` scripts target `@cloud-pi/tui`
-specifically; use `-w @cloud-pi/tui` to address the package directly:
+The root `build` builds migrated libraries in dependency order; `test:dist`
+checks TUI, catalog and models distributions. `example` targets the TUI examples.
+Use `-w <package>` to address one workspace directly:
 
 ```sh
 npm run build -w @cloud-pi/tui   # tsup (ESM + d.ts)
@@ -78,6 +127,9 @@ npm run build -w @cloud-pi/catalog
 npm run test -w @cloud-pi/catalog
 npm run test:dist -w @cloud-pi/catalog
 npm run gen:compat -w @cloud-pi/catalog   # offline KDL regeneration
+npm run build -w @cloud-pi/models
+npm run test -w @cloud-pi/models
+npm run test:dist -w @cloud-pi/models
 ```
 
 ### Examples

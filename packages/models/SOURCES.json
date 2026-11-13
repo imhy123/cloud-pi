@@ -1,0 +1,283 @@
+{
+	"upstreamTag": "v18.18.7",
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/LICENSE",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "16c45f9d667442781f03fa198914cc39abcaa48ec5ed8f644643e554ca2fbf63",
+			"changes": "Upstream MIT license with the cloud-pi contributor copyright added."
+		},
+		{
+			"file": "PATCHES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "PATCHES_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "THIRD-PARTY-NOTICES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "package.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi package identity and Node build/test scripts."
+		},
+		{
+			"file": "scripts/test-dist.mjs",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "src/atomic-file.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "New owner-only atomic writer for legacy migration."
+		},
+		{
+			"file": "src/config-file.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/config-file.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "104f1f1a530325817dead3f0052193055689b0a9b496be71c814f4a82ded05a1",
+			"changes": "Node JSONC/YAML, redacted parsing diagnostics/logs, local atomic writer, explicit path, empty-file normalization."
+		},
+		{
+			"file": "src/custom-models.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/custom-models.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "1c6d96724a6daa7b9b8b272ed755417dab251ab12620502aaada5a4d97ec0f70",
+			"changes": "catalog types and local model-string parser."
+		},
+		{
+			"file": "src/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "src/model-discovery.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/model-discovery.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "c4f69014e728eadd4a7cb6ecea19fe5a7437d3431fc9495903880266026bce6c",
+			"changes": "Catalog imports, process.env, host seams, discovery-only bearer."
+		},
+		{
+			"file": "src/model-patch.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/model-patch.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "05f87fd240ad3afb91c92af4330236c1d89a029f9de11d3a3c3c07d1e9f2cfaa",
+			"changes": "catalog types and node:util deep equality."
+		},
+		{
+			"file": "src/model-provider-discovery.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/model-provider-discovery.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "2e806314d3504e4c512acc3425131ac859cd0b82aaaaea8bc6598be3898d59d1",
+			"changes": "Removed AuthStorage/OAuth-account host functions."
+		},
+		{
+			"file": "src/model-string.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/tui/src/overlays/model-selector.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "32cf3259183137dd7eca36cc2e3e9c1394df229e787b26f3bd9518eab5578d8f",
+			"changes": "Extracted pure provider/model selector parser without TUI dependencies."
+		},
+		{
+			"file": "src/models-config-schema-bundle.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/models-config-schema-bundle.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "db3b939b90c18fa8de61e54f1f113beaaf86a40f9b0d362d763041638f4ebda8",
+			"changes": "Node.js adaptation; see PATCHES.md."
+		},
+		{
+			"file": "src/models-config-schema.ts",
+			"kind": "verbatim",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/models-config-schema.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "29da36f12f129416320f3760129020cdbb32a873de14058867c4a586217b4215"
+		},
+		{
+			"file": "src/models-config.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/models-config.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "6609d40da256601426253b5917f0770fcc2e651574f085fe38d16c829a9d3cbf",
+			"changes": "catalog types and explicit config-file factory."
+		},
+		{
+			"file": "src/registry.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/model-registry.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "66a7495c1a0c325cc48cce3f0ccf74e75219fda157275d6d419bd40d42da088f",
+			"changes": "Focused lifecycle with generation-guarded refresh, cancellable credentials, late header resolution and upstream discovered-model merges."
+		},
+		{
+			"file": "src/resolve-config-value.ts",
+			"kind": "adapted",
+			"origin": "oh-my-pi",
+			"source": "packages/coding-agent/src/config/resolve-config-value.ts",
+			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
+			"upstreamSha256": "03d5d49de0c5a0e641415a6c56b3a1ae3669a525c45fcd2c6240c2cd0b1f8ac9",
+			"changes": "Cancellable Node command processes with shared-consumer lifetimes and vendored env/dir/abort helpers."
+		},
+		{
+			"file": "test/composition.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/config-file.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/discovery.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/helpers/temp.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/lifecycle.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/opencode-go.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/resolve-config-value.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/review-regressions.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/schema.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "test/setup.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Per-worker HOME/XDG isolation so tests never write the real client config."
+		}
+	]
+}

@@ -34,3 +34,7 @@ demo/
 
 # generated script bundles
 **/dist-scripts/
+
+# local research notes
+/references/
+PLAN.md

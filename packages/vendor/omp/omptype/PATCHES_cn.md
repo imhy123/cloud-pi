@@ -12,3 +12,6 @@
   套件；编译期断言不变。
 - 不内置 `test/ark/` 及 TypeBox/Zod/ArkType 外部矩阵。
 - `package.json`：使用私有 Node.js workspace 元数据替代 Bun 清单。
+
+- `README.md`：基于上游 README 适配为 cloud-pi workspace 文档；按实际内容比较
+  分类，不再因 Markdown 类型而默认为 verbatim。

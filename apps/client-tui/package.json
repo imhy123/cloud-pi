@@ -15,6 +15,8 @@
 	"dependencies": {
 		"@cloud-pi/common": "0.0.0",
 		"@cloud-pi/tui": "0.1.0",
-		"yaml": "^2.8.1"
+		"yaml": "^2.8.1",
+		"@oh-my-pi/pi-utils": "18.18.7",
+		"@cloud-pi/models": "0.1.0"
 	}
 }

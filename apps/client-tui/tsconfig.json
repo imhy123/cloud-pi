@@ -46,6 +46,18 @@
 			],
 			"@cloud-pi/tui/keys": [
 				"../../packages/tui/src/keys.ts"
+			],
+			"@cloud-pi/models": [
+				"../../packages/models/src/index.ts"
+			],
+			"@cloud-pi/models/*": [
+				"../../packages/models/src/*"
+			],
+			"@cloud-pi/catalog": [
+				"../../packages/catalog/src/index.ts"
+			],
+			"@cloud-pi/catalog/*": [
+				"../../packages/catalog/src/*"
 			]
 		}
 	},

@@ -25,12 +25,23 @@
 ```ts
 import { initializeEnvironment } from "@oh-my-pi/pi-utils";
 
-initializeEnvironment();
+initializeEnvironment({ role: "client" }); // or role: "agent"
 ```
 
-可选的 `cwd`、`home`、`configDir`、`agentDir` 指定四个 dotenv 根目录。
-文件优先级为项目、agent、配置根、home；已有的非空进程值优先。重复初始化会被
-忽略。TUI 源码示例与客户端的 preload 显式调用，catalog 本身不调用。
+`role` 选择 `client` 或 `agent`（兼容默认值为 `agent`）。
+文件优先级从低到高：`~/.env`、`~/.cloud-pi/.env`、
+`~/.cloud-pi/<role>/.env`、工作目录的 `.env`；已有非空进程环境变量优先于全部文件。
+不加载另一角色的目录。`cwd`、`home` 覆盖项目与 home dotenv 目录。
+`configDir` 仅覆盖公共 dotenv 目录及 client 的基目录：client 使用
+`<configDir>/client`，不受 `PI_CODING_AGENT_DIR` 影响。agent 使用 `getAgentDir()`，
+保留上游 `PI_CODING_AGENT_DIR`、profile、XDG 解析规则，不受 `configDir` 覆盖。
+`roleDir` 可显式覆盖任意角色目录。
+重复初始化忽略。客户端和服务端 CLI 在动态加载应用前初始化；示例源码 preload
+只安装运行时加载支持。导入 catalog 不初始化环境；其生成 CLI 显式选择 `agent`。
+
+TODO：后续评估保留的上游 `APP_URL`（`https://omp.sh/`）、工具包 `VERSION`
+与 `USER_AGENT`（`omp/<version>`），核实网关归属和 provider 兼容要求后再调整。
+应用路径、名称和日志文件名复用 `APP_NAME`。
 
 SQLite 默认使用宿主 busy timeout（无界面 1 秒、交互式 5 秒）。
 `openSqliteDatabaseSync` 对 BUSY/LOCKED 最多尝试 4 次，可覆盖 `busyTimeoutMs`、

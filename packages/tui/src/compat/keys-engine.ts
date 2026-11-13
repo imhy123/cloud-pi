@@ -1,5 +1,5 @@
 // cloud-pi-tui: adapted copy of pi packages/tui/src/keys.ts
-// (commit 2a32a605a9f1). Exported ParsedKittySequence and parseKittySequence from the pi key engine.
+// (v1.5.2; commit b4afdddf44e0). Exported ParsedKittySequence and parseKittySequence from the pi key engine.
 // See PATCHES.md.
 /**
  * Keyboard input handling for terminal applications.

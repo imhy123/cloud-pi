@@ -19,3 +19,15 @@ test("explicit startup language overrides the saved choice", () => {
 	assert.equal(createClientLocale(options.language ?? saved).language.locale, "en");
 	assert.equal(createClientLocale(parseClientArgs([]).language ?? saved).language.locale, "zh-CN");
 });
+
+test("server address and mocked server subcommands", () => {
+	assert.equal(parseClientArgs([]).host, "ws://127.0.0.1:10240");
+	assert.equal(parseClientArgs(["--host", "wss://example.test:443/"]).host, "wss://example.test:443/");
+	assert.equal(parseClientArgs(["server", "start"]).serverCommand, "start");
+	assert.equal(parseClientArgs(["server", "stop"]).serverCommand, "stop");
+	for (const args of [["--host", "http://localhost"], ["--host", "ws://user:pass@localhost"],
+		["server"], ["server", "restart"], ["server", "start", "extra"],
+		["server", "stop", "--host", "ws://localhost"], ["server", "start", "--version"]]) {
+		assert.throws(() => parseClientArgs(args));
+	}
+});

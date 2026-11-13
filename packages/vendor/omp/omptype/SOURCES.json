@@ -11,11 +11,12 @@
 		},
 		{
 			"file": "README.md",
-			"kind": "verbatim",
+			"kind": "adapted",
 			"origin": "oh-my-pi",
 			"source": "packages/omptype/README.md",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
-			"upstreamSha256": "a42379625cee949478cc66958e910080ceda52c9319eee80d7dc5f99c347d03e"
+			"upstreamSha256": "a42379625cee949478cc66958e910080ceda52c9319eee80d7dc5f99c347d03e",
+			"changes": "Node.js adaptation; see PATCHES.md."
 		},
 		{
 			"file": "package.json",

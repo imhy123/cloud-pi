@@ -54,6 +54,7 @@ export function runProvenance(config) {
 		roots,
 		mapUpstream,
 		newFiles = new Set(),
+		sourceOverrides = {},
 		skip = [],
 		changes = {},
 		upstreamRepo = process.env.OH_MY_PI_DIR ?? path.join(repoRoot, "..", "oh-my-pi"),
@@ -77,7 +78,6 @@ export function runProvenance(config) {
 			upstreamCache.set(
 				file,
 				execFileSync("git", ["-C", upstreamRepo, "show", `${BASELINE_COMMIT}:${file}`], {
-				encoding: "utf8",
 				maxBuffer: 64 * 1024 * 1024,
 			}),
 			);
@@ -95,8 +95,9 @@ export function runProvenance(config) {
 	const manifest = [];
 	for (const file of files) {
 		const full = path.join(root, file);
-		const source = newFiles.has(file) ? null : mapUpstream(file);
+		const source = sourceOverrides[file] ?? (newFiles.has(file) ? null : mapUpstream(file));
 		const original = source === null ? undefined : upstream(source);
+		const content = readFileSync(full);
 		let text = null;
 		let header = "";
 		let body = "";
@@ -104,7 +105,8 @@ export function runProvenance(config) {
 			text = readFileSync(full, "utf8");
 			[header, body] = splitHeader(text, prefix);
 		}
-		const kind = source === null ? "new" : text === null ? "verbatim" : body === original ? "verbatim" : "adapted";
+		const compared = text === null ? content : Buffer.from(body);
+		const kind = source === null ? "new" : compared.equals(original) ? "verbatim" : "adapted";
 		const note =
 			changes[file] ??
 			previousByFile.get(file)?.changes ??
@@ -139,7 +141,13 @@ export function runProvenance(config) {
 	}
 	for (const file of licenseFiles) {
 		if (manifest.some(entry => entry.file === file)) continue;
-		manifest.push({ file, kind: "verbatim", origin: "oh-my-pi", source: mapUpstream(file), commit: BASELINE_COMMIT, upstreamSha256: sha256(upstream(mapUpstream(file))) });
+		const source = mapUpstream(file);
+		const original = upstream(source);
+		const kind = readFileSync(path.join(root, file)).equals(original) ? "verbatim" : "adapted";
+		manifest.push({ file, kind, origin: "oh-my-pi", source, commit: BASELINE_COMMIT,
+			upstreamSha256: sha256(original),
+			...(kind === "adapted" ? { changes: changes[file] ?? "License adapted; see PATCHES.md." } : {}),
+		});
 	}
 
 	if (write) {

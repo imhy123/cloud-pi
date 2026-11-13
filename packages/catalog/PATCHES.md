@@ -1,11 +1,13 @@
 # Modification log
 
+## Baseline and inventory
+
 Baseline: `oh-my-pi` **v18.18.7**, commit
 `e325ffc73ab86e03bdd20a91b77d8e2b3964c906`, package `packages/catalog`.
 [SOURCES.json](./SOURCES.json) is the authoritative per-file inventory: origin,
 upstream path, commit, upstream SHA-256, and verbatim/adapted/new classification.
-Every TypeScript file carries a matching header. JSON and KDL artifacts carry no
-comments; their hashes are in the inventory.
+TypeScript sources carry matching headers except explicitly inventoried generated
+files. JSON stays comment-free; KDL retains upstream comments. Both are inventoried.
 
 Run `npm run audit:upstream -w @cloud-pi/catalog` with a sibling `oh-my-pi`
 checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
@@ -31,11 +33,9 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
   fallback; Node has no preconnect API.
 - Build: tsup emits ESM plus declarations for the root, documented subpaths, and
   every `src/**` module. `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` are bundled
-  from workspace source, so `dist/` is self-contained apart from Node built-ins.
-- No default import performs network discovery, writes files, loads dotenv, or
-  mutates the host environment. Source hosts opt into `initializeEnvironment`.
+  from workspace source rather than resolved through private source paths.
 
-## Generation tooling
+## Tooling and host integration
 
 - `scripts/compile-compat.ts`, `scripts/compat-compiler/index.ts`: Node fs and
   `fileURLToPath` replace `Bun.write`, `Bun.file`, and `import.meta.dir`. Offline
@@ -50,11 +50,23 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
   CLI `--host` loads a local ESM default export; invalid hooks fail before
   generation. Missing hooks use environment credentials and snapshot/seed
   fallback instead of throwing stub errors. CLI startup explicitly initializes
-  dotenv; programmatic calls leave environment initialization to their host.
-  Live generation is not a build/test prerequisite. `buildGeneratedModel` and
+  dotenv with the `agent` role, without loading client dotenv files;
+  programmatic calls leave initialization to their host.
+  The retained generator is not currently used by cloud-pi application startup
+  or its development workflow. Live generation is not a build/test prerequisite. `buildGeneratedModel` and
   `mergePreviousSnapshotModels` remain available to catalog tests.
 - `bench/classify.bench.ts`: `performance.now()` replaces `Bun.nanoseconds()`.
 - `scripts/test-dist.mjs` and `scripts/provenance.mjs` are new cloud-pi tools.
+
+## Behavior and compatibility boundaries
+
+- Importing catalog does not perform network discovery, write files, load
+  dotenv or mutate the host environment. Hosts explicitly opt into
+  `initializeEnvironment` where needed.
+- Provider catalog/discovery coverage does not imply that inference, OAuth or
+  pi-durable provider execution is connected. Those runtimes are outside this package.
+- Protocol generation retains its upstream `.proto` input dependency; live
+  generation is an explicit maintenance operation, not a build/test prerequisite.
 
 ## Tests
 
@@ -77,13 +89,14 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
   `tls.ca`; Node applies `NODE_EXTRA_CA_CERTS` at process start, and the test
   asserts discovery leaves TLS to Node.
 
-## Generated data and licenses
+## Data, documentation and licenses
 
 - `src/models.json`, `src/compat/rules.json`, `src/compat/auth-ids.ts`,
   `src/compat/provider-ids.ts`, `src/discovery/cursor-proto.ts`, and
-  `src/discovery/devin-proto.ts` are copied from the pinned baseline, not
-  refreshed from live sources. The generated `.ts` identities and protocol
-  codecs are headerless machine output so regeneration stays byte-identical;
-  their provenance is recorded in `SOURCES.json`.
-- `LICENSE` and `CHANGELOG.md` are copied verbatim. `README.md` keeps the
-  upstream content with a cloud-pi Node port section.
+  `src/discovery/devin-proto.ts` come from the pinned baseline, not live refreshes.
+  Generated TypeScript identities/codecs omit provenance headers so deterministic
+  regeneration stays byte-identical; their provenance is recorded in `SOURCES.json`.
+- `LICENSE` and `CHANGELOG.md` are verbatim copies. `README.md` is adapted for the
+  cloud-pi Node port; it is not classified as verbatim.
+- The shared audit compares actual content for Markdown, JSON, generated/headerless
+  files and licenses as well as TypeScript source bodies.

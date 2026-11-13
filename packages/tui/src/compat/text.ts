@@ -1,5 +1,5 @@
 // cloud-pi-tui: adapted copy of pi packages/tui/src/utils.ts
-// (commit 2a32a605a9f1). Pure TypeScript text engine with explicit tab width, terminal Jamo overrides, complete CSI detection and colon SGR state.
+// (v1.5.2; commit b4afdddf44e0). Pure TypeScript text engine with explicit tab width, terminal Jamo overrides, complete CSI detection and colon SGR state.
 // See PATCHES.md.
 /**
 	* Pure-TypeScript terminal text engine.

@@ -27,13 +27,26 @@ bootstrap behavior calls this once, before reading application configuration:
 ```ts
 import { initializeEnvironment } from "@oh-my-pi/pi-utils";
 
-initializeEnvironment();
+initializeEnvironment({ role: "client" }); // or role: "agent"
 ```
 
-Optional `cwd`, `home`, `configDir`, and `agentDir` paths select the four dotenv
-roots. Earlier files win (project, agent, config, home); existing non-empty
-process values win over every file. Repeated initialization is ignored. The
-TUI source-example/client preload explicitly opts in; catalog never does.
+`role` selects `client` or `agent` (the compatibility default is `agent`).
+Files have increasing priority: `~/.env`, `~/.cloud-pi/.env`,
+`~/.cloud-pi/<role>/.env`, then the working directory's `.env`.
+Existing non-empty process values win over all files. The other role is never loaded.
+`cwd` and `home` override the project and home dotenv directories.
+`configDir` overrides only the shared dotenv directory and the client base:
+client uses `<configDir>/client`, unaffected by `PI_CODING_AGENT_DIR`.
+Agent uses `getAgentDir()`, retaining upstream `PI_CODING_AGENT_DIR`, profile,
+and XDG resolution; `configDir` does not override it. `roleDir` explicitly
+replaces either role directory. Repeated initialization is ignored.
+Client and server CLI entries initialize before dynamically loading their application;
+the example source preload only installs runtime loading support. Catalog imports
+never initialize the environment; its generation CLI explicitly selects `agent`.
+
+TODO: Review the retained upstream `APP_URL` (`https://omp.sh/`), utility
+`VERSION`, and `USER_AGENT` (`omp/<version>`) before changing gateway attribution
+or provider compatibility. Application paths, labels, and log filenames use `APP_NAME`.
 
 SQLite defaults to the host busy timeout (1s headless / 5s interactive).
 `openSqliteDatabaseSync` retries transient BUSY/LOCKED failures at most four

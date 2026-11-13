@@ -4,6 +4,11 @@ import { defineMessages } from "./messages.ts";
 
 export const messages = defineMessages("client-tui", {
 	"en": {
+		"connection.connecting": "Connecting to server…",
+		"connection.connected": "Connected to server (demo)",
+		"connection.unavailable": "Server unavailable; continuing locally",
+		"connection.disconnected": "Server disconnected; continuing locally",
+		"server.mock": (command: string) => `Mock: would locate the cloud-pi server executable and run ${command}. No process was changed.`,
 		"welcome.tipLabel": "Tip: ",
 		"welcome.tip": "Ctrl+C exits Cloud-Pi.",
 		"chat.youSaid": (text: string) => `You said: ${text}`,
@@ -110,8 +115,16 @@ export const messages = defineMessages("client-tui", {
 		"settings.error.saveFailed": "Could not save the configuration",
 		"settings.error.optionsFailed": "Could not load setting options",
 		"settings.error.notLoaded": "Settings have not been loaded",
+		"models.diagnostic": (code: string) => `Model configuration issue: ${code}`,
+		"models.diagnosticCount": (count: number, code: string) => `Model configuration: ${count} issue(s); first: ${code}`,
+		"models.error.load": "Could not initialize model configuration",
 	},
 	"zh-CN": {
+		"connection.connecting": "正在连接服务端…",
+		"connection.connected": "已连接服务端（demo）",
+		"connection.unavailable": "服务端不可用，继续本地运行",
+		"connection.disconnected": "服务端连接已断开，继续本地运行",
+		"server.mock": (command: string) => `模拟：将查找 cloud-pi 服务端可执行文件并运行 ${command}。未改变任何进程。`,
 		"welcome.tipLabel": "提示：",
 		"welcome.tip": "Ctrl+C 退出 Cloud-Pi。",
 		"chat.youSaid": (text: string) => `你说：${text}`,
@@ -218,5 +231,8 @@ export const messages = defineMessages("client-tui", {
 		"settings.error.saveFailed": "无法保存配置文件",
 		"settings.error.optionsFailed": "无法加载设置选项",
 		"settings.error.notLoaded": "尚未加载设置",
+		"models.diagnostic": (code: string) => `模型配置问题：${code}`,
+		"models.diagnosticCount": (count: number, code: string) => `模型配置：${count} 个问题；首个：${code}`,
+		"models.error.load": "无法初始化模型配置",
 	},
 });

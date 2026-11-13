@@ -8,8 +8,9 @@
 
 当前基线：oh-my-pi **v18.18.7**，提交
 `e325ffc73ab86e03bdd20a91b77d8e2b3964c906`（2026-11-10）。
-两个源自 pi 的引擎保留 pi 提交
-`2a32a605a9f18a5f0191f65358a2e764b2f69fc7`。
+两个源自 pi 的引擎使用 pi **v1.5.2**（解析后的提交
+`b4afdddf44e059c67ccf5097e5317d913521b470`）。两个上游文件与旧基线逐字一致，
+无需修改实现。
 
 [SOURCES.json](./SOURCES.json) 记录 `src/` 下每个文件的来源、上游路径、提交、上游
 SHA-256 及 verbatim/adapted/new 分类。TypeScript 来源头使用相同分类。JSON 文件保持
@@ -181,3 +182,6 @@ Windows 输入超时的 poll 宽限，以及保留的 utils 更新（路径比�
 该版本修复了 1.2.18 的 Linux CPU 指令回归（[发布说明](https://github.com/rolldown/rolldown/releases/tag/v1.2.19)）。
 原生绑定加载及打包产物执行已在不支持 AVX 的 Intel Celeron J4125 上通过验证；
 原生测试无需强制 WASM 环境变量。
+
+来源审计同时比较 JSON/非 TypeScript 内容及源码正文；pi 发布 tag 与解析后的提交
+记录在头部及清单中。

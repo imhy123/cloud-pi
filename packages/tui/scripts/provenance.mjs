@@ -13,7 +13,8 @@ const repoRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ro
 const ompDir = process.env.OH_MY_PI_DIR ?? path.join(repoRoot, "..", "oh-my-pi");
 const piDir = process.env.PI_DIR ?? path.join(repoRoot, "..", "pi");
 const OMP_COMMIT = "e325ffc73ab86e03bdd20a91b77d8e2b3964c906";
-const PI_COMMIT = execFileSync("git", ["-C", piDir, "rev-parse", "2a32a605a9"], { encoding: "utf8" }).trim();
+const PI_TAG = "v1.5.2";
+const PI_COMMIT = execFileSync("git", ["-C", piDir, "rev-parse", `${PI_TAG}^{commit}`], { encoding: "utf8" }).trim();
 const PREFIX = "// cloud-pi-tui: ";
 const HEADER_END = "// See PATCHES.md.\n";
 const piSources = new Map([
@@ -65,12 +66,13 @@ for (const filename of files(sources).sort()) {
 	} else {
 		origin = "new";
 	}
+	if (origin === "pi") revision = PI_COMMIT;
 	const original =
 		origin === "new" ? undefined : gitShow(origin === "pi" ? piDir : ompDir, revision, source);
 	const text = readFileSync(filename, "utf8");
 	const isSource = file.endsWith(".ts");
 	const [header, body] = isSource ? splitHeader(text) : ["", text];
-	const kind = origin === "new" ? "new" : isSource && body !== original ? "adapted" : "verbatim";
+	const kind = origin === "new" ? "new" : body !== original ? "adapted" : "verbatim";
 	const note =
 		expected?.changes ??
 		(file === "compat/mermaid-ascii.ts"
@@ -80,7 +82,7 @@ for (const filename of files(sources).sort()) {
 		const nextHeader =
 			kind === "new"
 				? `${PREFIX}new file. ${note}\n${HEADER_END}`
-				: `${PREFIX}${kind} copy of ${origin} ${source}\n// (commit ${revision.slice(0, 12)}${origin === "oh-my-pi" ? "; v18.18.7" : ""}).${kind === "adapted" ? ` ${note}` : ""}\n${HEADER_END}`;
+				: `${PREFIX}${kind} copy of ${origin} ${source}\n// (${origin === "pi" ? `${PI_TAG}; commit ${revision.slice(0, 12)}` : `commit ${revision.slice(0, 12)}; v18.18.7`}).${kind === "adapted" ? ` ${note}` : ""}\n${HEADER_END}`;
 		if (header !== nextHeader) writeFileSync(filename, nextHeader + body);
 	} else if (isSource) {
 		const expectedHeader =
@@ -88,7 +90,8 @@ for (const filename of files(sources).sort()) {
 		if (!header.startsWith(expectedHeader) || !header.includes(HEADER_END)) {
 			throw new Error(`${file}: invalid provenance header`);
 		}
-		if (origin !== "new" && !header.includes(revision.slice(0, 12))) {
+		if (origin !== "new" && (!header.includes(revision.slice(0, 12))
+			|| (origin === "pi" && !header.includes(PI_TAG)))) {
 			throw new Error(`${file}: header does not cite the baseline commit`);
 		}
 	}
@@ -101,18 +104,20 @@ for (const filename of files(sources).sort()) {
 		source: origin === "new" ? null : source,
 		commit: origin === "new" ? null : revision,
 		upstreamSha256: hash,
+		...(origin === "pi" ? { tag: PI_TAG } : {}),
 		...(kind === "verbatim" ? {} : { changes: note }),
 	});
 }
 if (write) {
-	writeFileSync(path.join(root, "SOURCES.json"), `${JSON.stringify({ upstreamTag: "v18.18.7", files: manifest }, null, "\t")}\n`);
+	writeFileSync(path.join(root, "SOURCES.json"), `${JSON.stringify({ upstreamTag: "v18.18.7", piTag: PI_TAG, files: manifest }, null, "\t")}\n`);
 } else {
 	const seen = new Set(manifest.map(entry => entry.file));
 	for (const entry of previous) if (!seen.has(entry.file)) throw new Error(`orphan inventory entry ${entry.file}`);
 	for (const entry of manifest) {
 		const expected = previousByFile.get(entry.file);
 		if (!expected) throw new Error(`missing inventory entry ${entry.file}`);
-		if (expected.kind !== entry.kind || expected.source !== entry.source) {
+		if (expected.kind !== entry.kind || expected.source !== entry.source
+			|| expected.commit !== entry.commit || expected.tag !== entry.tag) {
 			throw new Error(`stale inventory entry ${entry.file}`);
 		}
 	}

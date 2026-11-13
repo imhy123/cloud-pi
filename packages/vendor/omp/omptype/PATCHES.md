@@ -12,3 +12,6 @@ records the exact per-file hash and kind.
   report an empty runtime suite; the compile-time assertions are unchanged.
 - `test/ark/` and the TypeBox/Zod/ArkType external matrices are not vendored.
 - `package.json`: private Node.js workspace metadata replaces the Bun manifest.
+
+- `README.md`: cloud-pi workspace documentation adapted from the upstream README;
+  classified by actual content comparison, not assumed verbatim for Markdown.

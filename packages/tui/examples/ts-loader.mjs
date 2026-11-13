@@ -27,6 +27,20 @@ const packageEntries = {
 };
 
 // Mirrors the aliases in tsup.config.ts.
+// Workspace packages that source-mode apps (the client) load without a build.
+const workspaceEntries = {
+	"@cloud-pi/models": path.resolve(root, "../models/src"),
+	"@cloud-pi/catalog": path.resolve(root, "../catalog/src"),
+};
+
+function workspaceTarget(specifier) {
+	for (const [name, base] of Object.entries(workspaceEntries)) {
+		if (specifier === name) return asFile(path.join(base, "index.ts"));
+		if (specifier.startsWith(`${name}/`)) return asFile(path.join(base, specifier.slice(name.length + 1)));
+	}
+	return undefined;
+}
+
 const aliases = new Map(
 	[
 		["@oh-my-pi/pi-natives", "src/compat/natives.ts"],
@@ -47,6 +61,8 @@ function aliasTarget(specifier) {
 }
 
 function packageTarget(specifier) {
+	const workspace = workspaceTarget(specifier);
+	if (workspace) return workspace;
 	if (specifier === "@cloud-pi/tui") {
 		return path.join(root, packageEntries[""]);
 	}
@@ -83,6 +99,11 @@ export function resolve(specifier, context, nextResolve) {
 }
 
 export function load(url, context, nextLoad) {
+	if (url.startsWith("file:") && url.endsWith(".json")) {
+		// Source-mode catalog modules import committed JSON without an import
+		// attribute (Bun/tsup tolerate it). Provide the module explicitly.
+		return { format: "json", source: fs.readFileSync(fileURLToPath(url), "utf8"), shortCircuit: true };
+	}
 	if (!url.startsWith("file:") || !url.endsWith(".ts")) {
 		return nextLoad(url, context);
 	}

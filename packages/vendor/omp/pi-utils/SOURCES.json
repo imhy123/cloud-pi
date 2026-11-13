@@ -119,7 +119,7 @@
 			"source": "packages/utils/src/dirs.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "f5bb52b0d3c28d418138bc90d5df6cc64b02938f89d87c9dc2055fe2b55c40c6",
-			"changes": "Node import of the package manifest, cloud-pi identity, and a local Windows path shim."
+			"changes": "Node manifest import, cloud-pi paths/labels/log names and identity TODOs, and a local Windows path shim."
 		},
 		{
 			"file": "src/env.ts",
@@ -128,7 +128,7 @@
 			"source": "packages/utils/src/env.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "2ba7d027c9dd406387d59077047e45e9687d56d324c663aa28725c14a7320491",
-			"changes": "Node environment access; dotenv loading and sanitization require explicit initializeEnvironment()."
+			"changes": "Node environment access; explicit role bootstrap preserves upstream agent directory resolution and isolates client dotenv."
 		},
 		{
 			"file": "src/fetch-retry.ts",

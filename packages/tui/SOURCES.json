@@ -1,5 +1,6 @@
 {
 	"upstreamTag": "v18.18.7",
+	"piTag": "v1.5.2",
 	"files": [
 		{
 			"file": "active-terminal.ts",
@@ -99,8 +100,9 @@
 			"kind": "adapted",
 			"origin": "pi",
 			"source": "packages/tui/src/keys.ts",
-			"commit": "2a32a605a9f18a5f0191f65358a2e764b2f69fc7",
+			"commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
 			"upstreamSha256": "8db2ec979e8aae55d21c8a3efba7334b1e5723ebc6f3fe552c5aa96da59f2298",
+			"tag": "v1.5.2",
 			"changes": "Exported ParsedKittySequence and parseKittySequence from the pi key engine."
 		},
 		{
@@ -162,8 +164,9 @@
 			"kind": "adapted",
 			"origin": "pi",
 			"source": "packages/tui/src/utils.ts",
-			"commit": "2a32a605a9f18a5f0191f65358a2e764b2f69fc7",
+			"commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
 			"upstreamSha256": "767502b2baec02dfd33cdc35c5bfc0b7229ad033ffeaae8e707670b7b7ea8b19",
+			"tag": "v1.5.2",
 			"changes": "Pure TypeScript text engine with explicit tab width, terminal Jamo overrides, complete CSI detection and colon SGR state."
 		},
 		{

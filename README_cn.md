@@ -193,6 +193,116 @@ Telegram/WeChat 可以实现为服务端 adapter，但仍代表逻辑上的 `im`
 上报的是用户侧渠道能力；adapter 宿主平台应与未知的用户设备分开。adapter 鉴权不能代替其所代表
 用户及会话的授权。
 
+### 4.6 向客户端下发 agent 设置
+
+设计提案；配置交换与授权策略尚未实现。客户端展示的设置可能属于 agent。
+完成首次经过身份认证的会话握手后，服务端应下发限定于当前用户、会话及连接的配置快照。
+区分客户端自身偏好与 agent 侧设置；在客户端展示 agent 设置，不代表该值属于本地配置。
+
+语言选择、locale 和翻译目录属于客户端设置与资源，不由 agent 下发。agent 设置描述与语言无关，
+包含稳定标识、归属与作用域、类型、当前非敏感值及校验约束。客户端根据稳定标识在本地翻译目录
+中查找标签与说明。对于客户端尚不认识的扩展设置，可携带默认英文标签与说明作为回退。
+动态选项中的模型名、provider 名及其他标识保持原样，不做翻译。
+
+服务端还应下发客户端对每个可见设置项的有效权限：
+**只读**或**可写**。无读取权限的设置不下发。凭据只展示已配置/未配置状态或不透明引用，
+不下发密钥原文。
+
+选项值分为两种：
+
+- **静态选项：** 随快照下发，例如固定枚举。
+- **动态选项：** 描述中指定向服务端查询选项的入口，例如可用模型、工具或依赖账号的选项。
+  按需请求，必要时支持分页与搜索；发现过程可能需要访问外部 provider。
+  不应在握手时执行所有动态选项查询。
+
+设置写入和动态选项查询都必须在服务端授权，不能依赖客户端 UI 是否禁用，也不能因重放旧请求
+绕过校验。快照和写入请求携带配置版本，以便拒绝过期修改并要求刷新。写入响应或后续变更事件
+更新显示值及有效权限。下发快照是 UI 契约，不能替代服务端授权。
+
+### 4.7 模型来源、role 选择与策略表达
+
+设计提案；保留 omp 的模型 role，并增加来源命名空间。provider 和模型配置可能属于客户端，
+也可能属于服务端（agent）。`/models` 应明确区分双方来源，避免同名 provider 被合并成含义
+不清的条目。建议默认优先级为：
+
+```text
+client:* > server:*
+```
+
+这里的 `server` 是协议中 agent 侧的来源名称，不是在 `client`、`agent` 之外增加第三种
+运行角色。先解析请求的模型 role，再在该 role 的合格候选中优先选客户端模型，其次选服务端
+模型。完整标识包含来源、provider、model；显式选择则固定该完整标识。客户端配置只提供候选，
+不代表获准使用凭据。客户端候选必须仍在线、已获当前会话授权、可通过执行/provider 中继路径
+访问（§10），并满足该 role 的要求。这是来源优先级，不代表请求失败后自动换 provider 重试；
+断连和回退行为必须明确，因为切换来源可能改变费用及数据流向。
+
+考虑借鉴 ACL/IAM 风格，用主体、操作、资源、效果和可选的会话条件表达设置访问及模型使用
+权限。授权与有序的模型来源选择分开表达。以下仅为 cloud-pi 语法草案，不承诺兼容 AWS 或
+阿里云的策略格式：
+
+```json
+{
+  "statements": [
+    { "effect": "allow", "actions": ["settings:read"], "resources": ["server:settings/*"] },
+    { "effect": "allow", "actions": ["settings:write"], "resources": ["server:settings/model/*"] },
+    { "effect": "allow", "actions": ["models:use"], "resources": ["client:models/*", "server:models/*"] }
+  ],
+  "modelSelection": { "sourceOrder": ["client:*", "server:*"] }
+}
+```
+
+本提案的主体是策略所绑定的已认证身份；资源只在该身份已获授权的会话/连接作用域内解析。
+未匹配的操作默认拒绝，显式拒绝优先；客户端策略不能授予服务端或凭据所有者禁止的访问权限。
+设置可写需同时具备读取与写入权限；查询动态选项也需读取权限，并过滤未经授权的候选。
+服务端将最终有效策略映射为每项设置的只读/可写描述。
+策略字段名、资源语法、通配符匹配、持久化及委托机制仍需在实现前确定；示例只记录目标语义。
+
+### 4.8 当前连接 demo
+
+第一版传输 demo 已实现。在仓库根目录运行：
+
+```sh
+npm install
+npm run build -w @oh-my-pi/pi-utils
+npm run server -- start
+# In another terminal:
+npm run client
+# In another terminal, stop the foreground server:
+npm run server -- stop
+```
+
+`start` 在前台运行；不传子命令也会启动。默认监听 `127.0.0.1:10240`。
+HTTP 与 WebSocket 共用端口：`GET /health` 检查 Harness，`GET /ui/` 返回未来 Web 客户端的
+占位页面，`ws://127.0.0.1:10240/` 接受 demo 连接。可覆盖监听与连接地址：
+
+```sh
+npm run server -- start --listen 0.0.0.0 --port 10241
+npm run client -- --host ws://127.0.0.1:10241
+npm run client -- --host wss://example.test/
+npm run client -- server start
+npm run client -- server stop
+```
+
+`--listen` 为绑定地址/主机名，`--port` 为 1 至 65535 的整数。
+`CLOUD_PI_LISTEN`、`CLOUD_PI_PORT` 提供默认值，CLI 参数优先。
+客户端 `--host` 接受完整的 `ws://` 或 `wss://` URL，默认 `ws://127.0.0.1:10240`，
+不用于本地 mock 管理命令。提供 `wss://` 服务需要由代理终结 TLS；demo 服务本身使用明文 HTTP/WS。
+
+客户端 `server start` / `server stop` 是 **mock**：仅打印本地化提示，说明未来会查找服务端
+可执行文件并调用命令，不改变进程，也不启动 TUI。当前真实启停使用 `npm run server`。
+每个解析后的 agent 目录（默认 `~/.cloud-pi/agent`）管理一个实例。
+权限为 0600 的私有 `server-instance.json` 记录 PID 和随机控制令牌。`stop` 通过独立且仅监听
+loopback 的 HTTP 控制端口请求优雅关闭，即使业务端口绑定所有网卡也不对外开放控制端口；
+不直接向记录的 PID 发送信号。Ctrl+C、SIGTERM 共用清理流程，关闭 WebSocket 连接、HTTP
+监听及 Harness。异常退出遗留过期记录时，核实并删除后再启动；启动不会覆盖已有记录。
+停止服务时须使用与启动时相同的 agent 目录/profile 配置。
+
+TUI 不等待服务端连接即可启动。连接状态支持 i18n；连接失败或断开后，编辑器和本地命令仍然
+可用。连接/hello 超时为五秒，暂不自动重连，退出时关闭连接。
+客户端发送包含类型 `tui` 和包版本号的 `hello`，服务端回复 `hello_ack`。
+这只是连通性验证，不是 §4.5 的完整握手：编辑器输入不发送给 agent，不交换设置、凭据或模型
+请求。远程 WebSocket 身份认证尚未实现，因此默认仍只绑定 loopback。
+
 ---
 
 ## 5. 客户端

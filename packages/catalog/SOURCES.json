@@ -37,11 +37,12 @@
 		},
 		{
 			"file": "README.md",
-			"kind": "verbatim",
+			"kind": "adapted",
 			"origin": "oh-my-pi",
 			"source": "packages/catalog/README.md",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
-			"upstreamSha256": "f59d1894abb678dc75392954b758e2262ae652844eba768e7915b0625c8b05c6"
+			"upstreamSha256": "f59d1894abb678dc75392954b758e2262ae652844eba768e7915b0625c8b05c6",
+			"changes": "Upstream catalog documentation with cloud-pi Node port commands, build, and install notes."
 		},
 		{
 			"file": "README_cn.md",

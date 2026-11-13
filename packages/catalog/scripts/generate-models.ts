@@ -2,6 +2,9 @@
 // (commit e325ffc73ab8; v18.18.7). Node fs/argv and explicit programmatic/CLI host injection replace pi-ai imports.
 // See PATCHES.md.
 
+// Retained from upstream for catalog maintenance; cloud-pi does not currently
+// use this generator in its development or application startup workflows.
+
 // Copilot model premium request multipliers by model identifier.
 const COPILOT_PREMIUM_MULTIPLIERS: Record<string, number> = {
 	"github-copilot/claude-haiku-4.5": 0.33,
@@ -843,7 +846,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLTo
 				output: { type: "string" },
 			},
 		});
-		initializeEnvironment();
+		initializeEnvironment({ role: "agent" });
 		const host = values.host ? await loadModelGenerationHost(values.host) : undefined;
 		await generateModels({ provider: values.provider, host, outputPath: values.output });
 	};

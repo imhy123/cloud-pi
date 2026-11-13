@@ -1,3 +1,4 @@
+import { initializeEnvironment } from "@oh-my-pi/pi-utils/env";
 import { parseClientArgs } from "./cli-options";
 import { VERSION } from "./version";
 
@@ -12,6 +13,12 @@ try {
 if (options?.version) {
 	console.log(`cloud-pi ${VERSION}`);
 } else if (options) {
-	const { startClient } = await import("./main");
-	await startClient(options);
+	initializeEnvironment({ role: "client" });
+	if (options.serverCommand) {
+		const { mockServerCommand } = await import("./server-command");
+		await mockServerCommand(options.serverCommand, options.language);
+	} else {
+		const { startClient } = await import("./main");
+		await startClient(options);
+	}
 }

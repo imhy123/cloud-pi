@@ -1,10 +1,12 @@
 # 修改记录
 
+## 基线与清单
+
 基线：`oh-my-pi` **v18.18.7**，提交
 `e325ffc73ab86e03bdd20a91b77d8e2b3964c906`，包 `packages/catalog`。
 [SOURCES.json](./SOURCES.json) 是逐文件权威清单：来源、上游路径、提交、上游
-SHA-256 以及 verbatim/adapted/new 分类。每个 TypeScript 文件都带有匹配的
-来源头。JSON 与 KDL 产物不含注释，其哈希记录在清单中。
+SHA-256 以及 verbatim/adapted/new 分类。TypeScript 源码带匹配头部，清单明确豁免的生成文件除外。
+JSON 保持无注释，KDL 保留上游注释；两者均纳入清单。
 
 在与 cloud-pi 同级的 `oh-my-pi` 检出（或设置 `OH_MY_PI_DIR`）下运行
 `npm run audit:upstream -w @cloud-pi/catalog`。默认只读，`--write` 才重写。
@@ -29,11 +31,9 @@ SHA-256 以及 verbatim/adapted/new 分类。每个 TypeScript 文件都带有�
   API。
 - 构建：tsup 输出 ESM 与声明文件，覆盖根入口、文档化子路径及所有
   `src/**` 模块。`@oh-my-pi/pi-utils` 与 `@oh-my-pi/omptype` 从 workspace 源码
-  打包，因此除 Node 内置模块外 `dist/` 自包含。
-- 默认导入不会发起网络发现、写文件、加载 dotenv 或修改宿主环境；源码宿主
-  显式调用 `initializeEnvironment`。
+  打包，不通过私有源码路径解析。
 
-## 生成工具
+## 工具与宿主集成
 
 - `scripts/compile-compat.ts`、`scripts/compat-compiler/index.ts`：以 Node fs
   和 `fileURLToPath` 替代 `Bun.write`、`Bun.file` 与 `import.meta.dir`。离线
@@ -46,11 +46,21 @@ SHA-256 以及 verbatim/adapted/new 分类。每个 TypeScript 文件都带有�
   `generateModels({ provider?, host?, outputPath? })` 接受 `generation-host.ts`
   定义的可选凭证、发现预处理和 GitLab 模型 hook。CLI `--host` 加载本地 ESM
   默认导出，错误 hook 在生成前拒绝。缺少 hook 时使用环境凭证与快照/种子回退，
-  不再由占位函数抛错。CLI 显式初始化 dotenv，程序调用由宿主决定初始化。
+  不再由占位函数抛错。CLI 以 `agent` 角色显式初始化 dotenv，
+  不加载客户端 dotenv；程序调用由宿主决定初始化。
+  该生成器保留用于维护，cloud-pi 的应用启动与开发流程暂未使用；
   在线生成不是构建/测试前置条件；保留 `buildGeneratedModel` 和
   `mergePreviousSnapshotModels` 供测试使用。
 - `bench/classify.bench.ts`：以 `performance.now()` 替代 `Bun.nanoseconds()`。
 - `scripts/test-dist.mjs` 与 `scripts/provenance.mjs` 为 cloud-pi 新增工具。
+
+## 行为与兼容边界
+
+- 导入 catalog 不会发起网络发现、写文件、加载 dotenv 或修改宿主环境；
+  需要时由宿主显式调用 `initializeEnvironment`。
+- provider 目录/发现覆盖不代表已接通推理、OAuth 或 pi-durable provider 执行；
+  这些运行时位于本包之外。
+- 协议生成仍依赖上游 `.proto` 输入；在线生成是显式维护操作，不是构建/测试前置条件。
 
 ## 测试
 
@@ -69,12 +79,13 @@ SHA-256 以及 verbatim/adapted/new 分类。每个 TypeScript 文件都带有�
 - `test/discovery-null-limits.test.ts` 不再断言 Bun 的逐请求 `tls.ca`；Node 在
   进程启动时应用 `NODE_EXTRA_CA_CERTS`，测试改为断言发现流程把 TLS 交给 Node。
 
-## 生成数据与许可证
+## 数据、文档与许可证
 
 - `src/models.json`、`src/compat/rules.json`、`src/compat/auth-ids.ts`、
   `src/compat/provider-ids.ts`、`src/discovery/cursor-proto.ts`、
-  `src/discovery/devin-proto.ts` 均复制自固定基线，未从实时来源刷新。生成的
-  身份与协议编码 `.ts` 为无注释机器输出，以保证重生成字节一致；其来源记录在
-  `SOURCES.json`。
-- `LICENSE` 与 `CHANGELOG.md` 为逐字副本；`README.md` 保留上游内容并增加
-  cloud-pi Node 移植说明。
+  `src/discovery/devin-proto.ts` 均来自固定基线，未从在线来源刷新。生成的 TypeScript
+  身份/编码器不添加来源头，以保持确定性重生成字节一致；来源记录在 `SOURCES.json`。
+- `LICENSE`、`CHANGELOG.md` 为逐字副本；`README.md` 为 cloud-pi Node 移植而适配，
+  不分类为 verbatim。
+- 共享审计同时按实际内容比较 Markdown、JSON、生成/无头部文件、许可证及
+  TypeScript 源码正文。

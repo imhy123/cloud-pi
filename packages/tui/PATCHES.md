@@ -8,7 +8,9 @@ Both are MIT-licensed; see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
 
 Current baseline: oh-my-pi **v18.18.7**, commit
 `e325ffc73ab86e03bdd20a91b77d8e2b3964c906` (2026-11-10).
-The two pi-derived engines retain pi commit `2a32a605a9f18a5f0191f65358a2e764b2f69fc7`.
+The two pi-derived engines use pi **v1.5.2** (resolved commit
+`b4afdddf44e059c67ccf5097e5317d913521b470`). Both upstream files are byte-identical
+to the previous baseline; no implementation changes were needed.
 
 [SOURCES.json](./SOURCES.json) records every file under `src/`: origin, upstream
 path, commit, upstream SHA-256, and verbatim/adapted/new classification.
@@ -207,3 +209,6 @@ including matching platform bindings. This release fixes the Linux CPU instructi
 regression in 1.2.18 ([release notes](https://github.com/rolldown/rolldown/releases/tag/v1.2.19)).
 The native binding and a bundle execution check pass on an Intel Celeron J4125
 without AVX; native tests run without a forced WASM environment variable.
+
+The provenance audit compares JSON/non-TypeScript contents as well as source
+bodies. The pi release tag and resolved commit are recorded in headers/inventory.

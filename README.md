@@ -242,6 +242,138 @@ Report user-facing channel capabilities; keep the adapter host platform separate
 unknown end-user device. Adapter authentication does not replace authorization of the user
 and conversation it represents.
 
+### 4.6 Agent settings delivered to clients
+
+Design proposal; the configuration exchange and authorization policy are not implemented yet.
+A setting displayed by a client may belong to the agent. After the initial authenticated session
+handshake, the server should send a configuration snapshot scoped to the current user, session,
+and connection. Keep client-owned preferences distinct from agent-owned settings; displaying an
+agent setting locally does not make it a local configuration value.
+
+Language selection, locale, and translation catalogs are client-owned settings and resources;
+the agent does not distribute them. Agent setting descriptors are language-neutral: a stable
+identifier, owner and scope, type, current non-secret value, and validation constraints.
+Clients use stable identifiers to look up labels and descriptions in their local catalogs.
+Extension settings unknown to a client may carry default English labels and descriptions as
+fallbacks. Dynamic model/provider names and other identifiers remain untranslated.
+
+The server also sends the client's effective access for each visible
+setting: **read-only** or **writable**. Settings the caller cannot read are omitted. Credentials
+are represented by configured/unconfigured status or opaque references, never by secret values.
+
+Options have two forms:
+
+- **Static:** choices ship in the snapshot, such as a fixed enum.
+- **Dynamic:** the descriptor identifies a server query for options, such as available models,
+  tools, or account-dependent choices. Fetch them when needed, with pagination/search where
+  appropriate; discovery may require external provider access. Do not evaluate every dynamic
+  option source during the handshake.
+
+Writes and dynamic-option requests are authorized by the server, even if a client changes its
+UI or replays an earlier request. Include a configuration revision in the snapshot and writes
+so stale edits can be rejected and refreshed. A write response or subsequent change event
+updates the visible state and effective permissions. The delivered snapshot is a UI contract,
+not a substitute for server-side authorization.
+
+### 4.7 Model sources, role selection, and policy notation
+
+Design proposal; retain omp's model roles while adding a source namespace. Providers and model
+configuration may belong to the client or the server (agent). `/models` should identify both
+sources explicitly rather than flattening same-named providers into an ambiguous entry.
+The proposed default preference is:
+
+```text
+client:* > server:*
+```
+
+Here `server` is the protocol-facing source name for the agent side; it does not introduce a
+third runtime role alongside `client` and `agent`. Resolve the requested model role first,
+then prefer eligible client candidates over eligible server candidates for that role. Fully
+qualified identities include source, provider, and model; an explicit selection pins that
+identity. Client model configuration contributes candidates, not permission to use credentials.
+A client candidate must be connected, authorized for this session, accessible through the
+execution/provider relay path (§10), and suitable for the requested role. This rule is source
+preference, not automatic retry on another provider after a request fails; disconnect and
+fallback behavior must be explicit, since changing sources can change cost and data handling.
+
+Consider an ACL/IAM-style notation for settings access and provider/model use: a subject,
+action, resource, effect, and optional session conditions. Keep authorization separate from
+ordered model-source selection. The following is illustrative cloud-pi syntax, not a promise
+of AWS or Alibaba Cloud policy compatibility:
+
+```json
+{
+  "statements": [
+    { "effect": "allow", "actions": ["settings:read"], "resources": ["server:settings/*"] },
+    { "effect": "allow", "actions": ["settings:write"], "resources": ["server:settings/model/*"] },
+    { "effect": "allow", "actions": ["models:use"], "resources": ["client:models/*", "server:models/*"] }
+  ],
+  "modelSelection": { "sourceOrder": ["client:*", "server:*"] }
+}
+```
+
+For this proposal, the subject is the authenticated principal to which the policy is attached;
+resources are resolved within its authorized session/connection scope. Unmatched actions are
+denied, explicit denial wins, and a client policy cannot grant access forbidden by server or
+credential-owner policy. A setting is writable only with both read and write permission;
+querying its dynamic choices also requires read access and filtering of unauthorized options.
+The server projects the effective policy into per-setting read-only/writable descriptors.
+Policy field names, resource grammar, wildcard matching, persistence, and delegation remain to
+be specified before implementation; the example records the intended semantics only.
+
+### 4.8 Current connection demo
+
+The first transport demo is implemented. From the repository root:
+
+```sh
+npm install
+npm run build -w @oh-my-pi/pi-utils
+npm run server -- start
+# In another terminal:
+npm run client
+# In another terminal, stop the foreground server:
+npm run server -- stop
+```
+
+`start` runs in the foreground; invoking the server without a subcommand also starts it.
+The default listener is `127.0.0.1:10240`. HTTP and WebSocket use the same port:
+`GET /health` inspects the Harness, `GET /ui/` serves a placeholder for the future web client,
+and `ws://127.0.0.1:10240/` accepts the demo connection. Override addresses with:
+
+```sh
+npm run server -- start --listen 0.0.0.0 --port 10241
+npm run client -- --host ws://127.0.0.1:10241
+npm run client -- --host wss://example.test/
+npm run client -- server start
+npm run client -- server stop
+```
+
+`--listen` is a bind address/hostname and `--port` is an integer from 1 to 65535.
+`CLOUD_PI_LISTEN` and `CLOUD_PI_PORT` supply defaults; CLI flags take precedence.
+The client `--host` accepts a complete `ws://` or `wss://` URL, defaults to
+`ws://127.0.0.1:10240`, and does not affect local mock management commands. Serving `wss://`
+requires a TLS-terminating proxy; this demo server itself listens over plain HTTP/WS.
+
+Client `server start` / `server stop` are **mocks**: they print a localized message describing
+future server-executable discovery and invocation, change no process, and do not launch the TUI.
+Real start/stop commands currently belong to `npm run server`. One server instance is managed
+per resolved agent directory (`~/.cloud-pi/agent` by default). A private, mode-0600
+`server-instance.json` records its PID and a random control token. `stop` uses a separate,
+loopback-only HTTP control listener, even when the business listener binds all interfaces;
+it requests graceful shutdown rather than sending a signal to a recorded PID. Ctrl+C and
+SIGTERM use the same cleanup path, closing WebSocket peers, HTTP listeners, and the Harness.
+If an unclean exit leaves a stale record, inspect it and remove it before restarting; startup
+refuses to overwrite an existing record. Use the same agent-directory/profile configuration
+when stopping the instance.
+
+The TUI starts without waiting for a server. Connection status is localized; failure or
+subsequent disconnect leaves the editor and local commands usable. There is a five-second
+connection/hello deadline, no automatic reconnection yet, and exit closes the connection.
+A client sends `hello` with type `tui` and its package version; the server returns `hello_ack`.
+This is only a connectivity check, not the full §4.5 handshake: editor input is not sent to
+the agent, and settings, credentials, and model requests are not exchanged. Remote
+WebSocket authentication is not implemented; the default bind remains loopback.
+
 ---
 
 ## 5. Clients
