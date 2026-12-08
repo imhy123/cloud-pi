@@ -1,7 +1,9 @@
 // cloud-pi-client-electron: adapted copy of deepseek-harness apps/desktop/src/locale.ts
-// (commit da0d9842537f; dsh-v0.2.3-alpha.4). Converges shell messages onto @cloud-pi/common i18n (defineMessages + createLanguage).
+// (commit da0d9842537f; dsh-v0.2.3-alpha.4). Thin shell adapter over @cloud-pi/common electronMessages.
 // See PATCHES.md.
-import { composeTranslations, createLanguage, defineMessages, resolveLocale } from "@cloud-pi/common";
+import { composeTranslations, createLanguage, electronMessages, resolveLocale } from "@cloud-pi/common";
+
+export { electronMessages };
 
 export interface DesktopMessages {
 	readonly aboutProduct: string;
@@ -16,25 +18,6 @@ export interface DesktopLocale {
 	readonly locale: string;
 	readonly messages: DesktopMessages;
 }
-
-export const electronMessages = defineMessages("client-electron", {
-	"en": {
-		"aboutProduct": "cloud-pi",
-		"openApplication": "Open cloud-pi",
-		"quitApplication": "Quit cloud-pi",
-		"backgroundNoticeTitle": "cloud-pi is still running",
-		"backgroundNoticeBody": "cloud-pi will keep running in the tray so active sessions can finish.",
-		"backgroundNoticeConfirm": "Continue in background",
-	},
-	"zh-CN": {
-		"aboutProduct": "cloud-pi",
-		"openApplication": "打开 cloud-pi",
-		"quitApplication": "退出 cloud-pi",
-		"backgroundNoticeTitle": "cloud-pi 仍在运行",
-		"backgroundNoticeBody": "cloud-pi 将继续在托盘中运行，以便正在进行的会话完成。",
-		"backgroundNoticeConfirm": "在后台继续",
-	},
-});
 
 const offered = electronMessages.translations.map(translation => translation.locale);
 const translations = composeTranslations(electronMessages.translations);
