@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 import { generateProtoTs, parseProto } from "../scripts/proto-parser";
 
 it("emits a requested message's transitive schema and enum dependencies", () => {
-	const output = generateProtoTs(
-		parseProto(`
+  const output = generateProtoTs(
+    parseProto(`
 			syntax = "proto3";
 			package example;
 
@@ -29,12 +29,12 @@ it("emits a requested message's transitive schema and enum dependencies", () => 
 				string ignored = 1;
 			}
 		`),
-		{ includeMessages: ["example.Root"] },
-	);
+    { includeMessages: ["example.Root"] },
+  );
 
-	expect(output).toContain("export interface Root");
-	expect(output).toContain("export interface Child");
-	expect(output).toContain("export enum State");
-	expect(output).toContain('name: "enabled", kind: "bool", optional: true');
-	expect(output).not.toContain("export interface Unused");
+  expect(output).toContain("export interface Root");
+  expect(output).toContain("export interface Child");
+  expect(output).toContain("export enum State");
+  expect(output).toContain('name: "enabled", kind: "bool", optional: true');
+  expect(output).not.toContain("export interface Unused");
 });

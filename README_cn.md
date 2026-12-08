@@ -2,7 +2,121 @@
 
 一个团队与多设备共用的编码 agent：pi 的内核运行在云端，本地只跑瘦客户端，会话可以随时在笔记本和云端之间移交。
 
-**状态：设计阶段，尚无代码。** 本文记录当前的设计设想，包括尚未定下来的部分。
+**状态：早期实现。** 下文设计章节仍是长期目标。durable 往返与 React Web/Electron
+客户端已实现：服务端持有 pi-durable Harness、SQLite 记录、调度、工具包装以及服务端
+`models.yml`；TUI/headless 客户端也可以持有模型请求与本地工作区。Web/Electron 会话在
+服务端执行已配置模型和工具。Chord 承载认证后的执行与会话契约。
+
+## 运行第一个 durable 往返
+
+权限按进程划分：
+
+- **客户端**：`~/.cloud-pi/client/models.yml`、provider 凭据与 headers、provider HTTP
+  流量、启动工作目录、文件系统与子进程。它运行 pi-ai provider 和本地
+  `NodeExecutionEnv`；不运行 agent 循环或第二个 Harness。
+- **服务端**：pi-durable Harness、SQLite 数据库、输入接纳、记录、生成/工具任务调度、
+  CodingTools 包装以及服务端 `models.yml`。Web/Electron 附件选择服务端配置模型，
+  并在服务端的工作区执行工具；TUI/headless 附件仍在客户端执行模型请求与工具。
+
+```sh
+export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
+npm run build
+npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240
+# 另一个终端，使用同一 token
+npm run client -- --host ws://127.0.0.1:10240
+# 或服务端开启 --serve-web 后打开内置 Web 客户端
+open http://127.0.0.1:10240/ui/
+# 或启动连接该服务端的 Electron 客户端
+npm run client:electron
+```
+
+`npm run build` 也会构建 `@cloud-pi/client-web` 与 `@cloud-pi/client-electron`。
+代码格式化采用 Biome（2 空格缩进、120 列宽），通过 `npm run format` 与 `npm run format:check` 执行，并自动读取各包的 `SOURCES.json` 跳过上游 `verbatim` 文件（`npm run test:format` 验证排除规则）。
+服务端内置 `/ui/` 静态 Web 托管通过 `--serve-web`（或 `CLOUD_PI_SERVE_WEB=1`）按需开启；
+独立静态部署的 `client-web` SPA 可通过 `--cors-origin` / `CLOUD_PI_CORS_ORIGINS` 配置跨域接入，
+并支持通过 URL 参数（如 `#server=https://host:10240&token=...`）跳过首次配置页直连。
+浏览器（`web`）会话使用服务端 `<agentDir>/models.yml` 与服务端本地工具执行；
+TUI、headless 与 Electron 客户端共享 `~/.cloud-pi/client`（含 `models.yml`、`client.yml` 及可选按类型覆盖的 `client.<type>.yml`），在本地执行模型与工具。
+
+Chord 端点为 `/chord`。token 通过 WebSocket 握手 `Authorization` 头发送，与本地实例
+停止 token 分离。原生客户端将持久化的 `common.clientId` UUID 保存在
+`~/.cloud-pi/client/client.yml`（TUI 与 Electron 在跨进程配置锁下安全共享），并在
+`hello` 握手中携带每进程运行时标识 `instanceId`（`${clientId}.${clientType}.${pid}`）。
+服务端在 SQLite（`ConversationBindingDoc`）中按会话维护并发连接绑定——当前每个活跃会话强制单一独占写者，同时允许多个客户端并行打开或恢复各自独立的会话。
+
+### 身份、ACL 与分布式多节点演进架构（路线图）
+
+- **当前阶段**：会话归属与租约元数据持久化在服务端 `pi-durable` SQLite 的 `ConversationBindingDoc`（含 `ownerClientId` 以及预留的 `ownerUserId`、`acl` 字段）；`instanceId` 与 WebSocket 对端 `remoteAddress:remotePort` 仅用于运行时连接区分、路由、排错与日志审计，不作为持久归属键。
+- **目标鉴权 / 控制面**：后续引入用户认证与 ACL 后，将由上层集中式控制面 / 目录数据库把同一认证用户（及过渡期多个历史 `clientId`）关联到分布在不同机器上的多个 `cloud-pi` Server/SQLite 节点，实现跨设备/跨节点会话发现与 `single-writer-multi-reader` / `multi-writer` 协同。
+
+模型选择是 `@cloud-pi/models` 组合顺序中第一个**已配置** provider 的第一个 chat 行
+（不保证是 YAML 第一行）。image/embedding/tiny 等非 chat 行会跳过。启动只加载离线
+目录，不执行发现。三行内置配置即可工作：
+
+```yaml
+# ~/.cloud-pi/client/models.yml
+providers:
+  opencode-go:
+    apiKey: OPENCODE_GO_API_KEY
+```
+
+自定义 OpenAI 兼容端点沿用同一 omp 结构：
+
+```yaml
+providers:
+  fixture:
+    baseUrl: http://127.0.0.1:11434/v1
+    api: openai-completions
+    apiKey: LOCAL_KEY
+    models:
+      - id: local-model
+        name: Local Model
+        api: openai-completions
+        contextWindow: 32768
+        maxTokens: 8192
+```
+
+本里程碑支持的执行 API：OpenAI Chat Completions、OpenAI Responses、Anthropic
+Messages、Google Generative AI、Google Vertex 及已安装 pi-ai 适配器支持的 Azure
+OpenAI Responses。其他 catalog API 或无法翻译必要 compat 的模型会以本地化错误明确
+拒绝，不提供通用 OpenAI 回退。`auth: oauth` 与 `transport: pi-native` 仍是元数据：
+OAuth 登录、通过 omp 网关执行请求以及完整 provider 对等性尚未实现。
+
+工作区是客户端启动目录。工具副作用、spill 文件与子进程都留在那里。`read`、`write`、
+`edit`、`bash` 是原版 pi-durable CodingTools，只是执行环境在远端。`glob` 不属于
+pi-durable 1.5.2 的四个 CodingTools。
+
+离线与失败行为：缺失/非法 models.yml 时 TUI、设置、本地命令与草稿仍可用，但远程提示
+以本地化说明禁用。缺 token/服务端/模型同样不会阻塞启动。`/clear` 只清本地显示；
+`/abort` 取消 durable 运行、provider HTTP 请求与客户端 shell；Ctrl+C 仍退出并清理
+客户端操作。断开的 lease 不执行排队工作；同一身份重连会创建新 epoch 并对账已提交
+记录。
+
+限制：分布式副作用不是 exactly-once。pi-durable 在执行前记录工具意图，但无法原子
+提交外部写入或 shell 命令。客户端在副作用中途消失会得到 interrupted/unknown 结果，
+不安全操作不会自动重放。服务端重启保留 durable 数据库与 SQLite 会话绑定，但不会在不同客户端
+上恢复中断的 provider 流或 shell 命令。完整用户账号/ACL 控制面、同会话多写者协同、模型 failover、
+`/models`、客户端/服务端模型策略与来源同步仍属未来工作。
+
+Chord 插件、pi-durable 扩展与 p2 应用兼容是不同层次：Chord 提供 link、contract 与
+facet；pi-durable 提供 durable Harness 与 CodingTools 等扩展；`@p2/app/v1/*` 未实现。
+
+
+连接所有权与隔离：多个客户端可以并发连接至不同会话（`mode: "new"` 或各自独立的恢复 ID）。
+每个附件持有对应会话的独占执行租约；客户端上报的本地模型按会话注册在独立虚拟 provider
+（`cloud-pi-client:conv:<id>`）下，对其余附件完全不可见，并在断连时立即移除。
+崩溃恢复时的模型身份基于持久化 `clientId` 与会话 ID，而不是 attachment epoch；只有安装
+该客户端的 provider 后才恢复 Harness。生成任务恢复时可能重新发起 HTTP 请求；有副作用的 shell/文件操作
+继续遵守 pi-durable 的非安全重放策略。
+
+流式进度按顺序确认，事件/批次和队列均有字节上限；序号缺口使操作明确失败。
+TUI 从已提交的 `pi.live` 文档展示进度，通过历史分页加载旧记录并保留在本地。
+若提交确认丢失，请重试同一条消息：客户端在重连后保留 requestId，不会静默接纳第二次输入。
+
+`auth: none` 和 `authHeader: false` 禁止生成鉴权头，但保留显式配置的 headers。
+`whenThinking`、`extraBody`、effort 映射/路由和 budget 覆盖按请求转换；已安装 transport
+不支持的显式 compat 字段会明确报错，不会静默丢弃。首次并发启动只发布一个完整客户端身份。
+
 
 ---
 
@@ -46,7 +160,7 @@ cloud-pi 是 [pi](https://github.com/earendil-works/pi) 的一种发行形态：
                      │  raw 层 → 注入层（晋升）                      │
                      └─────────────────────────────────────────────┘
 
-  客户端：pi-tui 终端客户端 · Web 客户端 · electron/tauri 壳（提供本地工具与挂载）
+  客户端：pi-tui 终端客户端 · React Web 客户端 · Electron 壳（安全 preload + 服务端工具执行）
 ```
 
 自下而上的分层：
@@ -138,7 +252,7 @@ PTY 透传与语义协议之间还有第三种传输：把 TUI **在服务端渲
 {
   "type": "hello",
   "protocolVersion": 1,
-  "client": { "type": "tui", "version": "0.0.0" },
+  "client": { "type": "tui", "version": "0.0.1" },
   "platform": { "os": "linux", "arch": "x64", "distribution": "debian", "release": "trixie" },
   "capabilities": {
     "preset": "tui-normal@1",
@@ -263,7 +377,7 @@ client:* > server:*
 
 ```sh
 npm install
-npm run build -w @oh-my-pi/pi-utils
+npm run build -w @cloud-pi/utils
 npm run server -- start
 # In another terminal:
 npm run client
@@ -272,8 +386,8 @@ npm run server -- stop
 ```
 
 `start` 在前台运行；不传子命令也会启动。默认监听 `127.0.0.1:10240`。
-HTTP 与 WebSocket 共用端口：`GET /health` 检查 Harness，`GET /ui/` 返回未来 Web 客户端的
-占位页面，`ws://127.0.0.1:10240/` 接受 demo 连接。可覆盖监听与连接地址：
+HTTP 与 WebSocket 共用端口：`GET /health` 检查 Harness，`GET /ui/` 返回构建后的 React Web 客户端（可用
+`CLOUD_PI_WEB_DIST` 覆盖 bundle 路径），`ws://127.0.0.1:10240/` 接受 demo 连接。可覆盖监听与连接地址：
 
 ```sh
 npm run server -- start --listen 0.0.0.0 --port 10241
@@ -285,23 +399,45 @@ npm run client -- server stop
 
 `--listen` 为绑定地址/主机名，`--port` 为 1 至 65535 的整数。
 `CLOUD_PI_LISTEN`、`CLOUD_PI_PORT` 提供默认值，CLI 参数优先。
+服务端诊断日志写入 `<agentDir>/logs`。设置 `CLOUD_PI_LOG_LLM=1` 后，
+每次完整模型请求与最终响应会以 JSONL 追加到
+`logs/llm.<date>.<pid>.log[.N]`；默认关闭，因为提示词和工具结果可能包含敏感项目内容。
 客户端 `--host` 接受完整的 `ws://` 或 `wss://` URL，默认 `ws://127.0.0.1:10240`，
 不用于本地 mock 管理命令。提供 `wss://` 服务需要由代理终结 TLS；demo 服务本身使用明文 HTTP/WS。
 
 客户端 `server start` / `server stop` 是 **mock**：仅打印本地化提示，说明未来会查找服务端
 可执行文件并调用命令，不改变进程，也不启动 TUI。当前真实启停使用 `npm run server`。
 每个解析后的 agent 目录（默认 `~/.cloud-pi/agent`）管理一个实例。
-权限为 0600 的私有 `server-instance.json` 记录 PID 和随机控制令牌。`stop` 通过独立且仅监听
-loopback 的 HTTP 控制端口请求优雅关闭，即使业务端口绑定所有网卡也不对外开放控制端口；
-不直接向记录的 PID 发送信号。Ctrl+C、SIGTERM 共用清理流程，关闭 WebSocket 连接、HTTP
-监听及 Harness。异常退出遗留过期记录时，核实并删除后再启动；启动不会覆盖已有记录。
-停止服务时须使用与启动时相同的 agent 目录/profile 配置。
+进程通过 `server-instance-lock.sqlite` 中的独占 SQLite 事务持有所有权；崩溃后由
+操作系统释放锁。该锁数据库应保留在磁盘上。权限为 0600 的 `server-instance.json`
+通过原子替换发布，记录实例 ID、版本、PID、控制令牌/端口、启动状态，以及就绪后的
+业务 URL。JSON 是发现元数据，不承担互斥锁职责。
 
-TUI 不等待服务端连接即可启动。连接状态支持 i18n；连接失败或断开后，编辑器和本地命令仍然
-可用。连接/hello 超时为五秒，暂不自动重连，退出时关闭连接。
-客户端发送包含类型 `tui` 和包版本号的 `hello`，服务端回复 `hello_ack`。
-这只是连通性验证，不是 §4.5 的完整握手：编辑器输入不发送给 agent，不交换设置、凭据或模型
-请求。远程 WebSocket 身份认证尚未实现，因此默认仍只绑定 loopback。
+`stop` 先通过独立 loopback 控制端口上经过认证的 `/info` 核对实例 ID、PID、版本，
+再请求优雅关闭。即使业务端口绑定所有网卡，控制端口仍仅在本地监听；不向记录的 PID
+发送信号。Ctrl+C、SIGTERM 共用清理流程，关闭 WebSocket 连接、HTTP 监听及 Harness。
+启动和停止仅在持有所有权锁时回收新格式的过期注册；不会抢占忙锁。损坏的记录以及
+无法验证的存活旧版本记录仍需人工检查。
+
+agent 根目录默认是 `~/.cloud-pi/agent`。start、stop 均支持 `--agent-dir PATH`，
+优先级为 `--agent-dir` > `PI_CODING_AGENT_DIR` > 默认目录，统一选择配置、凭据、模型、会话、
+数据库和实例控制记录的根目录。相对路径基于启动工作目录解析。`--agent-dir` 在加载 dotenv
+前生效，因此 `<dir>/.env` 可提供该 agent 的默认配置。client 配置固定在
+`~/.cloud-pi/client`，不受该变量影响。
+
+不同目录和端口可以运行独立实例（在不同终端中运行 start）：
+
+```sh
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-a" --port 10240
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-b" --port 10241
+npm run server -- stop --agent-dir "$HOME/.cloud-pi/agent-b"
+```
+
+停止时使用相同的 agent 目录即可，不需要业务端口。
+
+TUI 独立于服务端启动，并按有界退避重连。认证后的 Chord `/chord` 已替代旧 JSON
+hello 演示，原 WebSocket 路径明确返回升级错误。客户端本地模型/工具、租约及 durable
+恢复规则见上方运行说明。
 
 ---
 
@@ -313,12 +449,24 @@ TUI 不等待服务端连接即可启动。连接状态支持 i18n；连接失�
 |---|---|---|
 | 终端 | pi-tui 组件（`Editor`、`Markdown`、`SelectList`） | pi-tui 是 Node/Bun 库，不能跑在浏览器里 |
 | Web | React（或同类），同样的视图模型 | 只能走 WS，无本地进程 |
-| 桌面 | electron/tauri 包裹 Web 视图 | 增加本地工具、挂载、keychain、通知 |
+| 桌面 | Electron 壳 + React（适配 DeepSeek Harness） | 安全 preload、托盘/更新/设置、通知与合作方联合品牌；模型/工具在服务端执行 |
+| 移动（未来） | React Native / WebView over WS | 复用同一套 `ConversationMessage` / `ContentBlock` 协议，无本地 `env.invoke` |
 | IM | 通过 adapter 投递渠道消息并接收回复 | Telegram/WeChat 等集成，按投递目标协商能力（§4.5） |
 
 共享代码以 TS 包形式给出：`protocol`（记录类型）、`client`（命令关联、事件订阅）、`view-model`（事件 reducer），外加各平台的渲染层。
 
-Tauri 注意：内核是 Node/TypeScript，Rust 前端要么手写解析同一套 JSONL，要么跑一个 Node sidecar。Electron 几乎免费拿到导出的 `RpcClient`（把 spawn/stdio 换成 socket 即可）。
+### 桌面端（Electron）方向：选择性参考 DSH
+
+桌面端采用 **Electron + React + `electron-builder`**，参考 **DeepSeek Harness（`dsh`）**
+而非 `opencode`（后者重度依赖 Bun、Effect 与 SolidJS）：
+
+- **从 DSH 借鉴**：Electron 壳架构（`apps/desktop` 窗口/托盘/preload 隔离、`electron-builder`
+  打包与签名流程）以及 React UI 组件与设计模式（`ui-primitives`、`ui-theme`、`ui-chat`、
+  `ui-tool`、`ui-sidebar-*` 与用于附加合作方品牌槽位的 `ui-brand-official`）。
+- **不引入的部分**：不搬运 Cordis 全插件运行时（`cordis.yml`、`script-realm` 及 60+ 个
+  Cordis 客户端插件）。Electron 主进程直接复用 cloud-pi 自有的 `@cloud-pi/protocol`、
+  `@cloud-pi/models`、`@cloud-pi/pi-ai-adapter` 与 `ClientExecutor`，React 渲染层直接消费
+  强类型 `ConversationMessage` / `ContentBlock[]`。
 
 ### OpenTUI：记录在案的备选，不是当前方案
 
@@ -453,6 +601,34 @@ harness 镜像只承载**能力**（skills、工具、MCP 接线、配置）。�
 - **晋升在服务内部，不在构建里。** raw → 注入层的晋升管线（含反馈规则：很少被复用、常被仓库现状推翻的条目自动退出注入名单）是记忆服务的内部机制，与 `hbs` 没有构建时耦合。
 
 运维注意：记忆服务是团队不可再生的资产。镜像随时可以从包重建，记忆不能。它需要备份与可用性关注——起步时最简存储即可（SQLite 够用，oh-my-pi 的 `mnemopi` 后端是参照形态）；检索需求确实超出 SQL 之前不引入向量检索。
+
+### 8.4 免 fork 合作方定制、多端打包与自动更新
+
+合作方和团队必须能够在**不 clone / fork cloud-pi 源码**的前提下，装配并发布自己的定制版本，覆盖
+**服务端**、**CLI（TUI）**、**桌面端（Electron）**以及未来的**移动端**：
+
+- **声明式品牌与资源清单（`cloud-pi.brand.yaml`）**：统一声明 `appId`、`productName`、
+  `cliName`、合作方 Logo/图标资源、主题覆盖、默认服务端地址、预置 `skills/`、服务端/客户端工具插件
+  （服务端工具通过 `pi-durable` 扩展注册；客户端工具通过协议 `tool.invoke` 执行）、按平台架构
+  组织的外部二进制/脚本（`bin/${platform}-${arch}/`，运行期前置注入子进程 `PATH`）以及自定义
+  自动更新源。
+- **以 `cloud-pi` 为核心的附加式品牌（Co-branding）**：`cloud-pi` 始终作为强产品心智保留
+  （参照 `client-tui` 中 `Welcome` 组件的呈现方式），合作方名称、Logo、图标、主题与默认连接
+  地址通过注入的 `BrandConfig` 附加叠加。
+- **免源码编译装配**：通过官方发布的 `@cloud-pi/packager` CLI 将合作方资源、`brand.json` 与预置
+  载荷注入预编译好的官方底座产物中（基于 `electron-builder` 重打包桌面端、打包 CLI 分发包，或生成
+  服务端 Docker overlay 镜像）。
+- **按安装方式路由的自动更新**（参照 `oh-my-pi` 的 `update-cli.ts` / `npm-registry.ts` 与
+  `opencode`）：更新器先识别当前可执行文件/CLI 的安装来源，再按合作方配置的更新源委托给对应管理器：
+
+| 安装方式 | 识别方式 | 更新策略 |
+|---|---|---|
+| **npm / pnpm / yarn** | 可执行路径位于全局 `npm prefix -g` / `node_modules` shim 下 | 从 `.npmrc`（含 scoped registry 与鉴权 token）或品牌配置解析源，调用包管理器升级（`npm i -g <pkg>@latest`），不直接覆写文件 |
+| **Homebrew** | 解析路径指向 `brew --prefix <formula>` / `Cellar` | 委托 `brew upgrade <tap>/<formula>`，不直接修改 Cellar |
+| **安装脚本 / 独立二进制** | 独立可执行文件，不属于任何包管理器前缀 | 从配置的发布源下载带签名与校验和的新版本二进制并原子替换 |
+| **Nix / mise / 系统包管理器** | 检测到不可变 store 或版本管理器 shim | 提示新版本并输出对应管理器的升级命令，不原地修改 |
+| **Electron 桌面端** | 打包后的桌面应用 | 通过 `electron-updater` 对接品牌配置的更新源（`latest.yml` / `latest-mac.yml`）并校验签名 |
+| **移动端（未来）** | 应用商店 / 企业 MDM 包 | 走品牌清单配置的商店或企业 MDM 分发渠道 |
 
 ---
 

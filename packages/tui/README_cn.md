@@ -22,7 +22,7 @@ npm 会链接到本地工作区包：
 ```json
 {
 	"dependencies": {
-		"@cloud-pi/tui": "^0.1.0"
+		"@cloud-pi/tui": "^0.0.1"
 	}
 }
 ```

@@ -3,8 +3,161 @@
 A team- and device-shared coding agent: pi's core runs in the cloud, thin clients run
 locally, and a session can be handed between a laptop and the cloud at any moment.
 
-**Status: design phase.** No code yet. This document records the design as it currently
-stands, including the parts that are unresolved.
+**Status: early implementation.** The design sections below remain the long-term
+target. The durable round trip and the React Web/Electron clients are implemented:
+the server owns the pi-durable Harness, SQLite transcript, scheduling, tool wrappers,
+and the server `models.yml`; a TUI/headless client may own the model request and
+local workspace instead. Web and Electron sessions execute their configured server
+model and tools on the server. Chord carries the authenticated execution and
+conversation contracts.
+
+## Running the first durable round trip
+
+Authority is split by process:
+
+- **Client**: `~/.cloud-pi/client/models.yml`, provider credentials and headers,
+  provider HTTP traffic, the launch working directory, filesystem and child
+  processes. It runs pi-ai providers and a local `NodeExecutionEnv`; it does not
+  run an agent loop or a second Harness.
+- **Server**: pi-durable Harness, SQLite database, input admission, transcript,
+  generation/tool task scheduling, the CodingTools wrappers, and the server
+  `models.yml`. Web/Electron attachments select a configured server model and run
+  tools in the attachment workspace on the server; TUI/headless attachments keep
+  model requests and tool execution on the client.
+
+```sh
+export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
+npm run build
+npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240 --serve-web
+# another terminal, same token
+npm run client -- --host ws://127.0.0.1:10240
+# or open the web client after the server is running (optional --serve-web)
+open http://127.0.0.1:10240/ui/
+# or launch the Electron client against that server
+npm run client:electron
+```
+
+`npm run build` also builds `@cloud-pi/client-web` and `@cloud-pi/client-electron`.
+Code formatting uses Biome (2-space indentation, 120-column width) via `npm run format` and `npm run format:check`, which read every `SOURCES.json` manifest to skip `verbatim` upstream files automatically (`npm run test:format`).
+Static web UI hosting at `/ui/` is opt-in via `--serve-web` (or `CLOUD_PI_SERVE_WEB=1`);
+externally hosted static `client-web` SPAs can connect cross-origin by configuring
+`--cors-origin` / `CLOUD_PI_CORS_ORIGINS` (and can skip the first-run setup screen via
+URL query/hash parameters such as `#server=https://host:10240&token=...`).
+Browser (`web`) sessions use server-configured `<agentDir>/models.yml` and server-local
+tool execution, while TUI, headless, and Electron clients share `~/.cloud-pi/client`
+(`models.yml`, `client.yml`, and optional per-type `client.<type>.yml` overrides)
+and run models and tools locally.
+
+The Chord endpoint is `/chord`. The token is sent in the WebSocket handshake
+`Authorization` header; it is separate from the loopback instance stop token.
+Native clients keep their persistent `common.clientId` UUID in
+`~/.cloud-pi/client/client.yml` (shared across TUI and Electron under a cross-process
+config lock) and send a per-process `instanceId` (`${clientId}.${clientType}.${pid}`)
+in `hello`. The server tracks concurrent attachments per conversation in SQLite
+(`ConversationBindingDoc`)—each live conversation currently enforces an exclusive
+active writer while allowing multiple clients to open or resume independent
+conversations in parallel.
+
+### Identity, ACL, and distributed multi-node architecture (roadmap)
+
+- **Current phase**: Conversations record `ownerClientId` (plus reserved `ownerUserId`
+  and `acl` fields) inside the server's `pi-durable` SQLite database (`ConversationBindingDoc`),
+  while `instanceId` and the WebSocket peer `remoteAddress:remotePort` identify
+  individual live processes/connections for runtime routing, locking, and diagnostics.
+- **Target Auth / Control Plane**: When user authentication and ACLs are added,
+  an upper control-plane / directory database will map each authenticated user to
+  their conversations across multiple distributed `cloud-pi` server instances and
+  local SQLite stores, supporting cross-device handoff, per-user multi-`clientId`
+  lookup, and shared `single-writer-multi-reader` / `multi-writer` collaboration.
+
+Model selection is the first chat row of the first **configured** provider in
+`@cloud-pi/models` composition order (not necessarily the first YAML line).
+Image, embedding, tiny and other non-chat rows are skipped. Startup loads the
+offline catalog; it does not run discovery. A three-line built-in configuration
+works:
+
+```yaml
+# ~/.cloud-pi/client/models.yml
+providers:
+  opencode-go:
+    apiKey: OPENCODE_GO_API_KEY
+```
+
+A custom OpenAI-compatible endpoint keeps the same omp shape:
+
+```yaml
+providers:
+  fixture:
+    baseUrl: http://127.0.0.1:11434/v1
+    api: openai-completions
+    apiKey: LOCAL_KEY
+    models:
+      - id: local-model
+        name: Local Model
+        api: openai-completions
+        contextWindow: 32768
+        maxTokens: 8192
+```
+
+Supported execution APIs in this milestone: OpenAI Chat Completions, OpenAI
+Responses, Anthropic Messages, Google Generative AI, Google Vertex and Azure
+OpenAI Responses where the installed pi-ai adapter supports them. Other catalog
+APIs and models whose required compat cannot be translated are rejected with a
+localized error; there is no generic OpenAI fallback. `auth: oauth` and
+`transport: pi-native` remain metadata: OAuth login, request execution through
+the omp gateway, and full provider parity are not implemented.
+
+The workspace is the client's launch directory. Tool effects, spill files and
+child processes stay there. `read`, `write`, `edit` and `bash` are the original
+pi-durable CodingTools; only their execution environment is remote. `glob` is not
+part of pi-durable 1.5.2's four CodingTools.
+
+Offline and failure behavior: missing/invalid models.yml leaves the TUI,
+settings, local commands and drafts usable but disables remote prompts with a
+localized explanation. Missing token/server/model shows the same local state
+instead of blocking startup. `/clear` only clears local display;
+`/abort` cancels the durable run, provider HTTP request and client shell; Ctrl+C
+still quits and disposes client operations. A disconnected lease cannot run
+queued work; reconnecting the same identity creates a new epoch and reconciles
+the committed transcript.
+
+Limits: distributed side effects are not exactly-once. pi-durable records tool
+intent before execution but cannot atomically commit an external write or shell
+command. A client that disappears mid-effect yields an interrupted/unknown
+outcome and unsafe work is not replayed automatically. Server restart keeps the
+durable database and SQLite conversation bindings; it does not resume an
+interrupted provider stream or shell command on a different client. Full
+user account/ACL control plane, multi-writer collaboration within one
+conversation, model failover, `/models`, client/server model policy and source
+synchronization remain future work.
+
+Connection ownership and isolation: multiple clients may connect concurrently to
+different conversations (`mode: "new"` or distinct resumed IDs). Each attachment
+owns an exclusive execution lease on its conversation; client-reported local
+models are registered under a per-conversation provider (`cloud-pi-client:conv:<id>`)
+invisible to other attachments and removed on disconnect. Model identities for
+crash recovery use the persistent `clientId` and conversation ID, not the attachment
+epoch. The Harness resumes only after that client's provider is installed. An
+interrupted generation can make a new HTTP request after recovery; unsafe
+shell/file effects retain pi-durable's non-replay-safe policy.
+
+Transport progress is acknowledged in order with bounded event/batch and queue bytes.
+Malformed sequence gaps fail the operation. TUI progress comes from committed `pi.live`
+documents; older transcript entries load through history pagination and remain locally
+available. If a submission acknowledgement is lost, retry the same message: the client
+retains its request ID across reconnects and does not silently admit a second input.
+
+Keyless endpoints (`auth: none`) and `authHeader: false` suppress generated auth
+headers while retaining explicitly configured headers. `whenThinking`, `extraBody`,
+effort maps/routing and budget overrides are translated per request. Other explicit
+compat fields unsupported by the installed transport fail clearly, instead of being
+silently discarded. Concurrent first launches publish one complete client identity.
+
+Chord plugins, pi-durable extensions and p2 app compatibility are distinct:
+Chord supplies links, contracts and facets; pi-durable supplies the durable
+Harness and extensions such as CodingTools; `@p2/app/v1/*` is not implemented.
+
+
 
 ---
 
@@ -59,7 +212,7 @@ Three properties define the product:
                      │  raw layer → injected layer (promotion)     │
                      └─────────────────────────────────────────────┘
 
-  Clients: pi-tui client · web client · electron/tauri shell (adds local tools + mounts)
+  Clients: pi-tui client · React web client · Electron shell (secure preload + server-executed tools)
 ```
 
 Layers, bottom to top:
@@ -177,7 +330,7 @@ A compact declaration can use a named preset plus overrides:
 {
   "type": "hello",
   "protocolVersion": 1,
-  "client": { "type": "tui", "version": "0.0.0" },
+  "client": { "type": "tui", "version": "0.0.1" },
   "platform": { "os": "linux", "arch": "x64", "distribution": "debian", "release": "trixie" },
   "capabilities": {
     "preset": "tui-normal@1",
@@ -327,7 +480,7 @@ The first transport demo is implemented. From the repository root:
 
 ```sh
 npm install
-npm run build -w @oh-my-pi/pi-utils
+npm run build -w @cloud-pi/utils
 npm run server -- start
 # In another terminal:
 npm run client
@@ -337,7 +490,7 @@ npm run server -- stop
 
 `start` runs in the foreground; invoking the server without a subcommand also starts it.
 The default listener is `127.0.0.1:10240`. HTTP and WebSocket use the same port:
-`GET /health` inspects the Harness, `GET /ui/` serves a placeholder for the future web client,
+`GET /health` inspects the Harness, `GET /ui/` serves the built React web client (`CLOUD_PI_WEB_DIST` overrides the bundle path),
 and `ws://127.0.0.1:10240/` accepts the demo connection. Override addresses with:
 
 ```sh
@@ -350,6 +503,10 @@ npm run client -- server stop
 
 `--listen` is a bind address/hostname and `--port` is an integer from 1 to 65535.
 `CLOUD_PI_LISTEN` and `CLOUD_PI_PORT` supply defaults; CLI flags take precedence.
+The server writes diagnostics under `<agentDir>/logs`. Set `CLOUD_PI_LOG_LLM=1`
+to also record each complete model request and terminal response as JSONL in
+`logs/llm.<date>.<pid>.log[.N]`; it is off by default because prompts and tool
+results can contain sensitive project content.
 The client `--host` accepts a complete `ws://` or `wss://` URL, defaults to
 `ws://127.0.0.1:10240`, and does not affect local mock management commands. Serving `wss://`
 requires a TLS-terminating proxy; this demo server itself listens over plain HTTP/WS.
@@ -357,22 +514,42 @@ requires a TLS-terminating proxy; this demo server itself listens over plain HTT
 Client `server start` / `server stop` are **mocks**: they print a localized message describing
 future server-executable discovery and invocation, change no process, and do not launch the TUI.
 Real start/stop commands currently belong to `npm run server`. One server instance is managed
-per resolved agent directory (`~/.cloud-pi/agent` by default). A private, mode-0600
-`server-instance.json` records its PID and a random control token. `stop` uses a separate,
-loopback-only HTTP control listener, even when the business listener binds all interfaces;
-it requests graceful shutdown rather than sending a signal to a recorded PID. Ctrl+C and
-SIGTERM use the same cleanup path, closing WebSocket peers, HTTP listeners, and the Harness.
-If an unclean exit leaves a stale record, inspect it and remove it before restarting; startup
-refuses to overwrite an existing record. Use the same agent-directory/profile configuration
-when stopping the instance.
+per resolved agent directory (`~/.cloud-pi/agent` by default). A dedicated SQLite
+exclusive transaction in `server-instance-lock.sqlite` holds ownership for the process
+lifetime; the OS releases it after a crash. Keep this lock database on disk.
+A private, mode-0600 `server-instance.json` is published by atomic replacement and
+records the instance ID, version, PID, control token/port, startup state, and business
+URL once ready. The JSON is discovery metadata, not the ownership lock.
 
-The TUI starts without waiting for a server. Connection status is localized; failure or
-subsequent disconnect leaves the editor and local commands usable. There is a five-second
-connection/hello deadline, no automatic reconnection yet, and exit closes the connection.
-A client sends `hello` with type `tui` and its package version; the server returns `hello_ack`.
-This is only a connectivity check, not the full §4.5 handshake: editor input is not sent to
-the agent, and settings, credentials, and model requests are not exchanged. Remote
-WebSocket authentication is not implemented; the default bind remains loopback.
+`stop` verifies the instance ID, PID, and version through an authenticated `/info`
+request on a separate loopback-only control listener, then requests graceful shutdown.
+The control listener stays local even when the business listener binds all interfaces;
+no signal is sent to a recorded PID. Ctrl+C and SIGTERM share cleanup of WebSocket
+peers, HTTP listeners, and the Harness. Startup and stop reclaim stale new-format
+registrations only while holding the ownership lock. A busy lock is never stolen;
+malformed records and unverifiable live legacy records require manual inspection.
+
+The agent root defaults to `~/.cloud-pi/agent`. Both start and stop accept `--agent-dir PATH`;
+precedence is `--agent-dir` > `PI_CODING_AGENT_DIR` > the default directory. This selects the
+entire root: configuration, credentials, models, sessions, database, and instance control.
+Relative paths resolve against the launch working directory. `--agent-dir` takes effect before
+dotenv loading, so `<dir>/.env` supplies agent-specific defaults. Client configuration
+stays under `~/.cloud-pi/client` and ignores this variable.
+
+Different directories and ports allow independent instances (run starts in separate terminals):
+
+```sh
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-a" --port 10240
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-b" --port 10241
+npm run server -- stop --agent-dir "$HOME/.cloud-pi/agent-b"
+```
+
+Use the same agent directory when stopping; no business port is needed.
+
+The TUI starts independently of the server and reconnects with bounded backoff.
+Authenticated Chord at `/chord` replaces the old JSON hello-only demo; the original
+WebSocket path returns an explicit upgrade error. See the running guide above for
+client-local models/tools, lease ownership, and durable recovery behavior.
 
 ---
 
@@ -383,16 +560,27 @@ All clients consume the same session view model; only rendering differs.
 | Client | Rendering | Notes |
 |---|---|---|
 | Terminal | pi-tui components (`Editor`, `Markdown`, `SelectList`) | pi-tui is a Node/Bun library; cannot run in a browser |
-| Web | React (or similar), same view model | WS only; no local process |
-| Desktop | electron/tauri wrapping the web view | adds local tools, mounts, keychain, notifications |
+| Web | React 19 + Vite (`packages/web-ui`, `apps/client-web`) | WS only; server executes models/tools |
+| Desktop | Electron shell + React renderer (adapted from DeepSeek Harness) | secure preload, tray/update/settings, partner co-branding; server executes models/tools |
+| Mobile (future) | React Native / WebView over WS | same `ConversationMessage` / `ContentBlock` protocol; no local `env.invoke` |
 | IM | Channel messages and replies through an adapter | Telegram/WeChat-style integration; capabilities negotiated per delivery target (§4.5) |
 
 Shared code as TypeScript packages: `protocol` (record types), `client` (command correlation,
 event subscription), `view-model` (event reducer), plus per-platform renderers.
 
-Tauri note: the core is Node/TypeScript, so a Rust front end parses the same JSONL by hand or
-runs a Node sidecar. Electron gets the exported `RpcClient` almost for free (swap spawn/stdio
-for a socket).
+### Desktop (Electron) direction: selective DSH reference
+
+The desktop client targets **Electron + React + `electron-builder`**, referencing
+**DeepSeek Harness (`dsh`)** rather than `opencode` (which relies on Bun, Effect, and SolidJS):
+
+- **What we adopt from DSH**: Electron shell architecture (`apps/desktop` window/tray/preload
+  isolation, `electron-builder` packaging and signing workflows) and React UI patterns
+  (`ui-primitives`, `ui-theme`, `ui-chat`, `ui-tool`, `ui-sidebar-*`, and `ui-brand-official`
+  for additive partner branding slots).
+- **What we do not adopt**: Cordis plugin orchestration (`cordis.yml`, `script-realm`, and DSH's
+  60+ Cordis client plugins). The Electron main process reuses cloud-pi's own
+  `@cloud-pi/protocol`, `@cloud-pi/models`, `@cloud-pi/pi-ai-adapter`, and `ClientExecutor`,
+  while the React renderer consumes typed `ConversationMessage` / `ContentBlock[]` directly.
 
 ### OpenTUI as a recorded fallback, not the plan
 
@@ -558,6 +746,37 @@ from packages at any time; memory cannot be rebuilt at all. It needs backup and 
 attention even when it starts as dumb storage — SQLite is enough initially (oh-my-pi's `mnemopi`
 backend is the reference shape); vector search is not a requirement until retrieval demonstrably
 outgrows SQL.
+
+### 8.4 Zero-fork partner customization, multi-target packaging, and auto-update
+
+Partners and teams must be able to assemble customized distributions **without cloning or
+forking cloud-pi source code**. This applies uniformly across **Server**, **CLI (TUI)**,
+**Desktop (Electron)**, and future **Mobile** targets:
+
+- **Declarative brand & bundle manifest (`cloud-pi.brand.yaml`)**: specifies `appId`,
+  `productName`, `cliName`, partner logo/icon assets, theme overrides, default server URL,
+  bundled `skills/`, server/client tool plugins (server tools via `pi-durable` extensions;
+  client tools via protocol `tool.invoke`), platform-keyed binaries/scripts
+  (`bin/${platform}-${arch}/` injected into child-process `PATH` at runtime), and custom
+  update feed endpoints.
+- **Additive co-branding (`cloud-pi` first)**: `cloud-pi` remains the primary product identity
+  (following the `Welcome` component pattern in `client-tui`), while partner name, logo, icon,
+  theme, and default endpoints are layered in via an injected `BrandConfig`.
+- **Assembly without source builds**: a published `@cloud-pi/packager` CLI merges partner
+  assets, `brand.json`, and bundled payloads into prebuilt official artifacts (repackaging
+  Electron via `electron-builder`, CLI tarballs/packages, or a server Docker overlay image).
+- **Install-method-aware auto-update** (aligned with `oh-my-pi`'s `update-cli.ts` /
+  `npm-registry.ts` and `opencode`): the updater inspects how the binary/CLI was installed and
+  routes updates to the owning manager using the partner's configured update source:
+
+| Install method | Detection | Update strategy |
+|---|---|---|
+| **npm / pnpm / yarn** | Resolved binary sits under global `npm prefix -g` / `node_modules` shim | Resolve registry + auth from `.npmrc` (or brand override) and run the package manager (`npm i -g <pkg>@latest`); never overwrite files in place |
+| **Homebrew** | Resolved path points into `brew --prefix <formula>` / `Cellar` | Delegate to `brew upgrade <tap>/<formula>`; never mutate Cellar directly |
+| **Install script / standalone binary** | Plain executable outside package-manager prefixes | Fetch signed binary + checksum from the configured release feed and atomically swap |
+| **Nix / mise / OS package manager** | Immutable store or version-manager shim detected | Report the new version and print the exact manager upgrade command without mutating |
+| **Electron desktop** | Packaged app bundle | `electron-updater` against the brand's configured feed URL (`latest.yml` / `latest-mac.yml`) with signature check |
+| **Mobile (future)** | App store / enterprise MDM bundle | Store or enterprise MDM release channel configured in the brand manifest |
 
 ---
 

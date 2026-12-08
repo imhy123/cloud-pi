@@ -16,7 +16,7 @@
 #
 # Optional settings (remove the leading '#' to activate):
 #   @color gradient      # gradient = gradient + shine sweep (current look); text = flat theme text color, like omp's wordmark
-#   @version v0.1.0
+#   @version v0.0.1
 #   @tip Tip: Ctrl+C exits Cloud-Pi.
 #
 ### art

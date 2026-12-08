@@ -1,0 +1,9 @@
+/* cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/AnimatedRows.module.css
+ * (commit da0d9842537f; dsh-v0.2.3-alpha.4). */
+.exits {
+  position: absolute;
+  inset: 0;
+  contain: strict;
+  overflow: clip;
+  pointer-events: none;
+}

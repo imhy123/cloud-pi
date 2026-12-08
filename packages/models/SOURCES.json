@@ -74,22 +74,13 @@
 			"changes": "cloud-pi workspace file; see PATCHES.md."
 		},
 		{
-			"file": "src/atomic-file.ts",
-			"kind": "new",
-			"origin": "new",
-			"source": null,
-			"commit": null,
-			"upstreamSha256": null,
-			"changes": "New owner-only atomic writer for legacy migration."
-		},
-		{
 			"file": "src/config-file.ts",
 			"kind": "adapted",
 			"origin": "oh-my-pi",
 			"source": "packages/coding-agent/src/config/config-file.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "104f1f1a530325817dead3f0052193055689b0a9b496be71c814f4a82ded05a1",
-			"changes": "Node JSONC/YAML, redacted parsing diagnostics/logs, local atomic writer, explicit path, empty-file normalization."
+			"changes": "Node JSONC/YAML, redacted parsing diagnostics/logs, shared @cloud-pi/utils/node atomic writer, explicit path, empty-file normalization."
 		},
 		{
 			"file": "src/custom-models.ts",
@@ -178,7 +169,7 @@
 			"source": "packages/coding-agent/src/config/model-registry.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "66a7495c1a0c325cc48cce3f0ccf74e75219fda157275d6d419bd40d42da088f",
-			"changes": "Focused lifecycle with generation-guarded refresh, cancellable credentials, late header resolution and upstream discovered-model merges."
+			"changes": "Focused lifecycle with generation-guarded refresh, cancellable credentials, late header/auth policy resolution and upstream discovered-model merges."
 		},
 		{
 			"file": "src/resolve-config-value.ts",

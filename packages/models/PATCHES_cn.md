@@ -16,7 +16,8 @@ SHA-256 以及 verbatim/adapted/new 分类。TypeScript 源码带匹配头部；
 
 - `package.json`：cloud-pi 包身份、Node 24 engines、tsup/Vitest 脚本以及
   显式声明的 workspace/解析器依赖。
-- `src/config-file.ts`：以 `jsonc-parser`/`yaml` 替代 Bun JSONC/YAML；路径显式传入，
+- `src/config-file.ts`：以 `jsonc-parser`/`yaml` 替代 Bun JSONC/YAML；由共享
+  `@cloud-pi/utils/node` 写入器发布文件；路径显式传入，
   不再默认使用 agent 目录；空 YAML 归一为 `{}`。解析/schema 诊断省略源码片段及
   非法值，日志不记录原始解析异常。
 - `src/models-config-schema-bundle.ts`、`src/models-config-schema.ts`：保留上游
@@ -39,10 +40,11 @@ SHA-256 以及 verbatim/adapted/new 分类。TypeScript 源码带匹配头部；
   辅助留给宿主实现。
 - `src/model-discovery.ts`：catalog 类型/导入、`process.env`、仅发现用的 bearer
   辅助及 Apple 可用性宿主接口替代 pi-ai 依赖。
-- `src/atomic-file.ts` 为新增：仅所有者权限的暂存重命名，用于旧格式迁移。
-  `src/index.ts` 为新增：显式公共出口。
-- 构建：tsup 输出 ESM 与声明；vendored utils/omptype 被打包，catalog、YAML、
-  JSONC 解析器保留为显式声明的外部依赖。
+- `src/index.ts` 为新增：显式公共出口。原本地原子写入器移至
+  `packages/utils/src/node/atomic-file.ts`；config-file 引用 `@cloud-pi/utils/node`，
+  不改变迁移写入语义。
+- 构建：tsup 输出 ESM 与声明；vendored utils/omptype 被打包，utils/node、catalog、
+  YAML、JSONC 解析器保留为显式声明的外部依赖。
 
 ## 工具与宿主集成
 
@@ -106,3 +108,6 @@ SHA-256 以及 verbatim/adapted/new 分类。TypeScript 源码带匹配头部；
 - `LICENSE` 保留上游 MIT 声明并增加 cloud-pi 贡献者版权，因此分类为 adapted。
 - 提取的 registry/解析器在头部及 `SOURCES.json` 中保留上游路径，不标为原创新文件。
 - README 与修改记录描述当前移植及其例外，中英文版本保持相同结构与文件清单。
+
+- `src/registry.ts`：请求鉴权增加显式 keyless/authHeader 策略，供执行器保留无密钥与
+  禁止自动鉴权头的语义；仍为惰性请求边界，不改变离线加载行为。

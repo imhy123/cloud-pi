@@ -8,9 +8,9 @@ import { providerEntry, seedModels } from "../compat/providers";
 import { type CodexModelDiscoveryResult, fetchCodexModels } from "../discovery/codex";
 import type { DevinModelDiscoveryOptions } from "../discovery/devin";
 import {
-	type FactoryDroidModelDiscoveryOptions,
-	factoryDroidSeedModels,
-	fetchFactoryDroidModels,
+  type FactoryDroidModelDiscoveryOptions,
+  factoryDroidSeedModels,
+  fetchFactoryDroidModels,
 } from "../discovery/factory-droid";
 import { fetchTypeSafeModels, TYPESAFE_DEFAULT_BASE_URL } from "../discovery/typesafe";
 import { buildGitLabDuoWorkflowFallbackModel, fetchGitLabDuoWorkflowModels } from "../discovery/gitlab-duo-workflow";
@@ -28,68 +28,68 @@ import { resolveModelCacheProviderId } from "./cache-provider-id";
 
 /** One Codex OAuth account to fetch a catalog for. */
 export interface OpenAICodexAccount {
-	/** OAuth access token used for `Authorization: Bearer ...`. */
-	accessToken: string;
-	/** ChatGPT account id sent as the `chatgpt-account-id` header. */
-	accountId?: string;
+  /** OAuth access token used for `Authorization: Bearer ...`. */
+  accessToken: string;
+  /** ChatGPT account id sent as the `chatgpt-account-id` header. */
+  accountId?: string;
 }
 
 export interface OpenAICodexModelManagerConfig {
-	/**
-	 * Resolves every configured Codex OAuth account at discovery time. Codex
-	 * discovery is account-scoped — a model can be available to one account and
-	 * absent from another — so each account's `/models` endpoint is fetched
-	 * independently and the results unioned by id. Without this, discovery would
-	 * surface only the account it happened to resolve and, being authoritative,
-	 * prune every model the other accounts expose (#6265).
-	 *
-	 * Returns `null` to abort discovery entirely (e.g. an account's credential
-	 * failed to refresh): a partial account set would be cached as the complete
-	 * authoritative catalog and hide the missing account's models, so the caller
-	 * keeps the previous/bundled catalog instead.
-	 */
-	resolveAccounts?: () => Promise<readonly OpenAICodexAccount[] | null>;
-	/**
-	 * Codex backend base URL (e.g. a Codex-compatible gateway from `models.yml`).
-	 * Defaults to the official ChatGPT backend. Also scopes the discovery cache,
-	 * so a gateway roster never serves the official endpoint and vice versa.
-	 */
-	baseUrl?: string;
-	clientVersion?: string;
-	fetch?: FetchImpl;
+  /**
+   * Resolves every configured Codex OAuth account at discovery time. Codex
+   * discovery is account-scoped — a model can be available to one account and
+   * absent from another — so each account's `/models` endpoint is fetched
+   * independently and the results unioned by id. Without this, discovery would
+   * surface only the account it happened to resolve and, being authoritative,
+   * prune every model the other accounts expose (#6265).
+   *
+   * Returns `null` to abort discovery entirely (e.g. an account's credential
+   * failed to refresh): a partial account set would be cached as the complete
+   * authoritative catalog and hide the missing account's models, so the caller
+   * keeps the previous/bundled catalog instead.
+   */
+  resolveAccounts?: () => Promise<readonly OpenAICodexAccount[] | null>;
+  /**
+   * Codex backend base URL (e.g. a Codex-compatible gateway from `models.yml`).
+   * Defaults to the official ChatGPT backend. Also scopes the discovery cache,
+   * so a gateway roster never serves the official endpoint and vice versa.
+   */
+  baseUrl?: string;
+  clientVersion?: string;
+  fetch?: FetchImpl;
 }
 
 export function openaiCodexModelManagerOptions(
-	config: OpenAICodexModelManagerConfig = {},
+  config: OpenAICodexModelManagerConfig = {},
 ): ModelManagerOptions<"openai-codex-responses"> {
-	const { resolveAccounts, baseUrl, clientVersion, fetch } = config;
-	return {
-		providerId: "openai-codex",
-		cacheProviderId: resolveModelCacheProviderId("openai-codex", { baseUrl }),
-		dynamicModelsAuthoritative: providerEntry("openai-codex")?.dynamicModelsAuthoritative === true,
-		keepStaticNames: providerEntry("openai-codex")?.keepBundledNames === true,
-		...(resolveAccounts
-			? {
-					fetchDynamicModels: async () => {
-						const accounts = await resolveAccounts();
-						if (!accounts || accounts.length === 0) return null;
-						const results = await Promise.all(
-							accounts.map(async account => ({
-								accountId: account.accountId,
-								result: await fetchCodexModels({
-									accessToken: account.accessToken,
-									accountId: account.accountId,
-									baseUrl,
-									clientVersion,
-									fetchFn: fetch,
-								}),
-							})),
-						);
-						return unionCodexModels(results);
-					},
-				}
-			: undefined),
-	};
+  const { resolveAccounts, baseUrl, clientVersion, fetch } = config;
+  return {
+    providerId: "openai-codex",
+    cacheProviderId: resolveModelCacheProviderId("openai-codex", { baseUrl }),
+    dynamicModelsAuthoritative: providerEntry("openai-codex")?.dynamicModelsAuthoritative === true,
+    keepStaticNames: providerEntry("openai-codex")?.keepBundledNames === true,
+    ...(resolveAccounts
+      ? {
+          fetchDynamicModels: async () => {
+            const accounts = await resolveAccounts();
+            if (!accounts || accounts.length === 0) return null;
+            const results = await Promise.all(
+              accounts.map(async account => ({
+                accountId: account.accountId,
+                result: await fetchCodexModels({
+                  accessToken: account.accessToken,
+                  accountId: account.accountId,
+                  baseUrl,
+                  clientVersion,
+                  fetchFn: fetch,
+                }),
+              })),
+            );
+            return unionCodexModels(results);
+          },
+        }
+      : undefined),
+  };
 }
 
 /**
@@ -103,21 +103,21 @@ export function openaiCodexModelManagerOptions(
  * account recovers. If no account produced a catalog, discovery aborts.
  */
 function unionCodexModels(
-	results: readonly { accountId: string | undefined; result: CodexModelDiscoveryResult | null }[],
+  results: readonly { accountId: string | undefined; result: CodexModelDiscoveryResult | null }[],
 ): ModelSpec<"openai-codex-responses">[] | null {
-	const catalogs: ModelSpec<"openai-codex-responses">[][] = [];
-	for (const { accountId, result } of results) {
-		if (!result) return null;
-		if (result.rejectedStatus !== undefined) {
-			logger.warn("Codex model discovery skipped an account denied by the backend", {
-				accountId,
-				status: result.rejectedStatus,
-			});
-			continue;
-		}
-		catalogs.push(result.models);
-	}
-	return catalogs.length > 0 ? unionAccountCatalogs(catalogs) : null;
+  const catalogs: ModelSpec<"openai-codex-responses">[][] = [];
+  for (const { accountId, result } of results) {
+    if (!result) return null;
+    if (result.rejectedStatus !== undefined) {
+      logger.warn("Codex model discovery skipped an account denied by the backend", {
+        accountId,
+        status: result.rejectedStatus,
+      });
+      continue;
+    }
+    catalogs.push(result.models);
+  }
+  return catalogs.length > 0 ? unionAccountCatalogs(catalogs) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -125,26 +125,26 @@ function unionCodexModels(
 // ---------------------------------------------------------------------------
 
 export interface CursorModelManagerConfig {
-	apiKey?: string;
-	baseUrl?: string;
-	clientVersion?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  clientVersion?: string;
 }
 
 export function cursorModelManagerOptions(config: CursorModelManagerConfig = {}): ModelManagerOptions<"cursor-agent"> {
-	const { apiKey, baseUrl, clientVersion } = config;
-	return {
-		providerId: "cursor",
-		dynamicModelsAuthoritative: true,
-		cacheProviderId: resolveModelCacheProviderId("cursor", { apiKey, baseUrl }),
-		...(apiKey
-			? {
-					fetchDynamicModels: async () => {
-						const { fetchCursorUsableModels } = await cursorDiscovery();
-						return fetchCursorUsableModels({ apiKey, baseUrl, clientVersion });
-					},
-				}
-			: undefined),
-	};
+  const { apiKey, baseUrl, clientVersion } = config;
+  return {
+    providerId: "cursor",
+    dynamicModelsAuthoritative: true,
+    cacheProviderId: resolveModelCacheProviderId("cursor", { apiKey, baseUrl }),
+    ...(apiKey
+      ? {
+          fetchDynamicModels: async () => {
+            const { fetchCursorUsableModels } = await cursorDiscovery();
+            return fetchCursorUsableModels({ apiKey, baseUrl, clientVersion });
+          },
+        }
+      : undefined),
+  };
 }
 
 const cursorDiscovery = once(() => import("../discovery/cursor"));
@@ -157,9 +157,9 @@ const GITLAB_DUO_ANTHROPIC_BASE_URL = "https://cloud.gitlab.com/ai/v1/proxy/anth
 const GITLAB_DUO_OPENAI_BASE_URL = "https://cloud.gitlab.com/ai/v1/proxy/openai/v1";
 
 export type GitLabDuoModelIdentity = {
-	upstreamModelId: string;
-	referenceProvider: "anthropic" | "openai";
-	referenceModelId: string;
+  upstreamModelId: string;
+  referenceProvider: "anthropic" | "openai";
+  referenceModelId: string;
 };
 
 /**
@@ -168,110 +168,110 @@ export type GitLabDuoModelIdentity = {
  * limits are copied from those rows rather than repeated here.
  */
 const GITLAB_DUO_MODEL_IDENTITIES: Readonly<Record<string, GitLabDuoModelIdentity>> = {
-	"duo-chat-opus-4-6": {
-		upstreamModelId: "claude-opus-4-6",
-		referenceProvider: "anthropic",
-		referenceModelId: "claude-opus-4-6",
-	},
-	"duo-chat-sonnet-4-6": {
-		upstreamModelId: "claude-sonnet-4-6",
-		referenceProvider: "anthropic",
-		referenceModelId: "claude-sonnet-4-6",
-	},
-	"duo-chat-opus-4-5": {
-		upstreamModelId: "claude-opus-4-5-20251101",
-		referenceProvider: "anthropic",
-		referenceModelId: "claude-opus-4-5-20251101",
-	},
-	"duo-chat-sonnet-4-5": {
-		upstreamModelId: "claude-sonnet-4-5-20250929",
-		referenceProvider: "anthropic",
-		referenceModelId: "claude-sonnet-4-5-20250929",
-	},
-	"duo-chat-haiku-4-5": {
-		upstreamModelId: "claude-haiku-4-5-20251001",
-		referenceProvider: "anthropic",
-		referenceModelId: "claude-haiku-4-5-20251001",
-	},
-	"duo-chat-gpt-5-1": {
-		upstreamModelId: "gpt-5.1-2025-11-13",
-		referenceProvider: "openai",
-		referenceModelId: "gpt-5.1",
-	},
-	"duo-chat-gpt-5-2": {
-		upstreamModelId: "gpt-5.2-2025-12-11",
-		referenceProvider: "openai",
-		referenceModelId: "gpt-5.2",
-	},
-	"duo-chat-gpt-5-mini": {
-		upstreamModelId: "gpt-5-mini-2025-08-07",
-		referenceProvider: "openai",
-		referenceModelId: "gpt-5-mini",
-	},
-	"duo-chat-gpt-5-codex": {
-		upstreamModelId: "gpt-5-codex",
-		referenceProvider: "openai",
-		referenceModelId: "gpt-5-codex",
-	},
-	"duo-chat-gpt-5-2-codex": {
-		upstreamModelId: "gpt-5.2-codex",
-		referenceProvider: "openai",
-		referenceModelId: "gpt-5.2-codex",
-	},
+  "duo-chat-opus-4-6": {
+    upstreamModelId: "claude-opus-4-6",
+    referenceProvider: "anthropic",
+    referenceModelId: "claude-opus-4-6",
+  },
+  "duo-chat-sonnet-4-6": {
+    upstreamModelId: "claude-sonnet-4-6",
+    referenceProvider: "anthropic",
+    referenceModelId: "claude-sonnet-4-6",
+  },
+  "duo-chat-opus-4-5": {
+    upstreamModelId: "claude-opus-4-5-20251101",
+    referenceProvider: "anthropic",
+    referenceModelId: "claude-opus-4-5-20251101",
+  },
+  "duo-chat-sonnet-4-5": {
+    upstreamModelId: "claude-sonnet-4-5-20250929",
+    referenceProvider: "anthropic",
+    referenceModelId: "claude-sonnet-4-5-20250929",
+  },
+  "duo-chat-haiku-4-5": {
+    upstreamModelId: "claude-haiku-4-5-20251001",
+    referenceProvider: "anthropic",
+    referenceModelId: "claude-haiku-4-5-20251001",
+  },
+  "duo-chat-gpt-5-1": {
+    upstreamModelId: "gpt-5.1-2025-11-13",
+    referenceProvider: "openai",
+    referenceModelId: "gpt-5.1",
+  },
+  "duo-chat-gpt-5-2": {
+    upstreamModelId: "gpt-5.2-2025-12-11",
+    referenceProvider: "openai",
+    referenceModelId: "gpt-5.2",
+  },
+  "duo-chat-gpt-5-mini": {
+    upstreamModelId: "gpt-5-mini-2025-08-07",
+    referenceProvider: "openai",
+    referenceModelId: "gpt-5-mini",
+  },
+  "duo-chat-gpt-5-codex": {
+    upstreamModelId: "gpt-5-codex",
+    referenceProvider: "openai",
+    referenceModelId: "gpt-5-codex",
+  },
+  "duo-chat-gpt-5-2-codex": {
+    upstreamModelId: "gpt-5.2-codex",
+    referenceProvider: "openai",
+    referenceModelId: "gpt-5.2-codex",
+  },
 };
 
 export function resolveGitLabDuoModelIdentity(modelId: string): GitLabDuoModelIdentity | undefined {
-	const direct = GITLAB_DUO_MODEL_IDENTITIES[modelId];
-	if (direct) return direct;
-	for (const alias in GITLAB_DUO_MODEL_IDENTITIES) {
-		const identity = GITLAB_DUO_MODEL_IDENTITIES[alias];
-		if (identity?.upstreamModelId === modelId) return identity;
-	}
-	return undefined;
+  const direct = GITLAB_DUO_MODEL_IDENTITIES[modelId];
+  if (direct) return direct;
+  for (const alias in GITLAB_DUO_MODEL_IDENTITIES) {
+    const identity = GITLAB_DUO_MODEL_IDENTITIES[alias];
+    if (identity?.upstreamModelId === modelId) return identity;
+  }
+  return undefined;
 }
 
 function gitLabDuoDisplayName(alias: string): string {
-	const parts = alias.slice("duo-chat-".length).split("-");
-	const family = parts.shift();
-	if (!family) return alias;
-	const numeric: string[] = [];
-	while (parts[0] !== undefined && /^\d+$/.test(parts[0])) {
-		const part = parts.shift();
-		if (part !== undefined) numeric.push(part);
-	}
-	const familyName = family === "gpt" ? "GPT" : `${family[0]?.toUpperCase() ?? ""}${family.slice(1)}`;
-	const version = numeric.length > 0 ? `${family === "gpt" ? "-" : " "}${numeric.join(".")}` : "";
-	const suffix = parts.map(part => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`).join(" ");
-	return `Duo Chat ${familyName}${version}${suffix ? ` ${suffix}` : ""}`;
+  const parts = alias.slice("duo-chat-".length).split("-");
+  const family = parts.shift();
+  if (!family) return alias;
+  const numeric: string[] = [];
+  while (parts[0] !== undefined && /^\d+$/.test(parts[0])) {
+    const part = parts.shift();
+    if (part !== undefined) numeric.push(part);
+  }
+  const familyName = family === "gpt" ? "GPT" : `${family[0]?.toUpperCase() ?? ""}${family.slice(1)}`;
+  const version = numeric.length > 0 ? `${family === "gpt" ? "-" : " "}${numeric.join(".")}` : "";
+  const suffix = parts.map(part => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`).join(" ");
+  return `Duo Chat ${familyName}${version}${suffix ? ` ${suffix}` : ""}`;
 }
 
 export function getGitLabDuoModels(): Model<Api>[] {
-	const models: Model<Api>[] = [];
-	for (const alias in GITLAB_DUO_MODEL_IDENTITIES) {
-		const identity = GITLAB_DUO_MODEL_IDENTITIES[alias];
-		if (!identity) continue;
-		const reference = getBundledModel(identity.referenceProvider, identity.referenceModelId);
-		if (!reference) {
-			throw new Error(
-				`Missing bundled ${identity.referenceProvider}/${identity.referenceModelId} reference for ${alias}`,
-			);
-		}
-		const route = apiRouteFor("gitlab-duo", alias)?.api;
-		if (route !== "anthropic-messages" && route !== "openai-completions" && route !== "openai-responses") {
-			throw new Error(`Missing GitLab Duo API route for ${alias}`);
-		}
-		models.push(
-			buildModel({
-				...toModelSpec(reference),
-				id: alias,
-				name: gitLabDuoDisplayName(alias),
-				api: route,
-				provider: "gitlab-duo",
-				baseUrl: route === "anthropic-messages" ? GITLAB_DUO_ANTHROPIC_BASE_URL : GITLAB_DUO_OPENAI_BASE_URL,
-			}),
-		);
-	}
-	return models;
+  const models: Model<Api>[] = [];
+  for (const alias in GITLAB_DUO_MODEL_IDENTITIES) {
+    const identity = GITLAB_DUO_MODEL_IDENTITIES[alias];
+    if (!identity) continue;
+    const reference = getBundledModel(identity.referenceProvider, identity.referenceModelId);
+    if (!reference) {
+      throw new Error(
+        `Missing bundled ${identity.referenceProvider}/${identity.referenceModelId} reference for ${alias}`,
+      );
+    }
+    const route = apiRouteFor("gitlab-duo", alias)?.api;
+    if (route !== "anthropic-messages" && route !== "openai-completions" && route !== "openai-responses") {
+      throw new Error(`Missing GitLab Duo API route for ${alias}`);
+    }
+    models.push(
+      buildModel({
+        ...toModelSpec(reference),
+        id: alias,
+        name: gitLabDuoDisplayName(alias),
+        api: route,
+        provider: "gitlab-duo",
+        baseUrl: route === "anthropic-messages" ? GITLAB_DUO_ANTHROPIC_BASE_URL : GITLAB_DUO_OPENAI_BASE_URL,
+      }),
+    );
+  }
+  return models;
 }
 
 // ---------------------------------------------------------------------------
@@ -279,92 +279,92 @@ export function getGitLabDuoModels(): Model<Api>[] {
 // ---------------------------------------------------------------------------
 
 export interface GitLabDuoWorkflowModelManagerConfig {
-	apiKey?: string;
-	baseUrl?: string;
-	fetch?: FetchImpl;
-	namespaceId?: string;
-	projectId?: string;
-	cwd?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  fetch?: FetchImpl;
+  namespaceId?: string;
+  projectId?: string;
+  cwd?: string;
 }
 
 export function gitLabDuoWorkflowModelManagerOptions(
-	config: GitLabDuoWorkflowModelManagerConfig = {},
+  config: GitLabDuoWorkflowModelManagerConfig = {},
 ): ModelManagerOptions<"gitlab-duo-agent"> {
-	const apiKey = config.apiKey;
-	return {
-		providerId: "gitlab-duo-agent",
-		// GitLab Duo discovery is credential- and namespace-specific
-		// (`aiChatAvailableModels(rootNamespaceId:)` also surfaces namespace-pinned
-		// models), so the default provider-id cache namespace would let a second
-		// account/namespace load the first one's authoritative model list at startup
-		// and skip refetching. Partition the cache by a non-reversible fingerprint of
-		// the exact inputs `fetchGitLabDuoWorkflowModels` resolves the namespace from
-		// (credential + base URL + namespace/project config + the same env vars + the
-		// effective workspace cwd whose git remote drives auto-discovery). Built-in
-		// discovery only passes apiKey/baseUrl/fetch, so the cwd/env terms — not the
-		// empty config fields — are what actually separate workspace A from B here.
-		// Falls back to the bare provider id when no credential is present.
-		...(apiKey ? { cacheProviderId: gitLabDuoWorkflowModelCacheProviderId(apiKey, config) } : undefined),
-		dynamicModelsAuthoritative: true,
-		staticModels: [buildGitLabDuoWorkflowFallbackModel(config.baseUrl)],
-		...(apiKey
-			? {
-					fetchDynamicModels: async () =>
-						fetchGitLabDuoWorkflowModels({
-							apiKey,
-							baseUrl: config.baseUrl,
-							fetch: config.fetch,
-							namespaceId: config.namespaceId,
-							projectId: config.projectId,
-							cwd: config.cwd,
-						}),
-				}
-			: undefined),
-	};
+  const apiKey = config.apiKey;
+  return {
+    providerId: "gitlab-duo-agent",
+    // GitLab Duo discovery is credential- and namespace-specific
+    // (`aiChatAvailableModels(rootNamespaceId:)` also surfaces namespace-pinned
+    // models), so the default provider-id cache namespace would let a second
+    // account/namespace load the first one's authoritative model list at startup
+    // and skip refetching. Partition the cache by a non-reversible fingerprint of
+    // the exact inputs `fetchGitLabDuoWorkflowModels` resolves the namespace from
+    // (credential + base URL + namespace/project config + the same env vars + the
+    // effective workspace cwd whose git remote drives auto-discovery). Built-in
+    // discovery only passes apiKey/baseUrl/fetch, so the cwd/env terms — not the
+    // empty config fields — are what actually separate workspace A from B here.
+    // Falls back to the bare provider id when no credential is present.
+    ...(apiKey ? { cacheProviderId: gitLabDuoWorkflowModelCacheProviderId(apiKey, config) } : undefined),
+    dynamicModelsAuthoritative: true,
+    staticModels: [buildGitLabDuoWorkflowFallbackModel(config.baseUrl)],
+    ...(apiKey
+      ? {
+          fetchDynamicModels: async () =>
+            fetchGitLabDuoWorkflowModels({
+              apiKey,
+              baseUrl: config.baseUrl,
+              fetch: config.fetch,
+              namespaceId: config.namespaceId,
+              projectId: config.projectId,
+              cwd: config.cwd,
+            }),
+        }
+      : undefined),
+  };
 }
 
 function gitLabDuoWorkflowModelCacheProviderId(apiKey: string, config: GitLabDuoWorkflowModelManagerConfig): string {
-	// Mirror the exact inputs `discoverGitLabDuoWorkflowNamespace` keys off: explicit
-	// namespace/project config OR the same env vars, then the git remote at the
-	// effective cwd. Built-in discovery leaves the config fields empty, so the env +
-	// resolved cwd terms are what actually distinguish two workspaces sharing a token.
-	const namespaceId = config.namespaceId ?? process.env.GITLAB_DUO_NAMESPACE_ID ?? "";
-	const projectId = config.projectId ?? process.env.GITLAB_DUO_PROJECT_ID ?? process.env.GITLAB_DUO_PROJECT_PATH ?? "";
-	const cwd = config.cwd ?? process.cwd();
-	const scope = [config.baseUrl ?? "", namespaceId, projectId, cwd].join("\u0000");
-	return `gitlab-duo-agent:${hashString(`${apiKey}\u0000${scope}`).toString(36)}`;
+  // Mirror the exact inputs `discoverGitLabDuoWorkflowNamespace` keys off: explicit
+  // namespace/project config OR the same env vars, then the git remote at the
+  // effective cwd. Built-in discovery leaves the config fields empty, so the env +
+  // resolved cwd terms are what actually distinguish two workspaces sharing a token.
+  const namespaceId = config.namespaceId ?? process.env.GITLAB_DUO_NAMESPACE_ID ?? "";
+  const projectId = config.projectId ?? process.env.GITLAB_DUO_PROJECT_ID ?? process.env.GITLAB_DUO_PROJECT_PATH ?? "";
+  const cwd = config.cwd ?? process.cwd();
+  const scope = [config.baseUrl ?? "", namespaceId, projectId, cwd].join("\u0000");
+  return `gitlab-duo-agent:${hashString(`${apiKey}\u0000${scope}`).toString(36)}`;
 }
 
 // Devin (Codeium Cascade)
 // ---------------------------------------------------------------------------
 
 export interface DevinModelManagerConfig {
-	apiKey?: string;
-	baseUrl?: string;
-	fetch?: DevinModelDiscoveryOptions["fetch"];
+  apiKey?: string;
+  baseUrl?: string;
+  fetch?: DevinModelDiscoveryOptions["fetch"];
 }
 
 export function devinModelManagerOptions(config: DevinModelManagerConfig = {}): ModelManagerOptions<"devin-agent"> {
-	const { apiKey, baseUrl, fetch } = config;
-	const staticModels = seedModels<"devin-agent">("devin");
-	return {
-		providerId: "devin",
-		cacheProviderId: resolveModelCacheProviderId("devin"),
-		// A configured host serves its own Cascade deployment; keep the seed on it.
-		staticModels:
-			baseUrl === undefined || baseUrl === DEVIN_DEFAULT_BASE_URL
-				? staticModels
-				: staticModels.map(model => ({ ...model, baseUrl })),
-		...(apiKey ? { dynamicModelsAuthoritative: true } : undefined),
-		...(apiKey
-			? {
-					fetchDynamicModels: async () => {
-						const { fetchDevinModels } = await devinDiscovery();
-						return fetchDevinModels({ apiKey, baseUrl, fetch });
-					},
-				}
-			: undefined),
-	};
+  const { apiKey, baseUrl, fetch } = config;
+  const staticModels = seedModels<"devin-agent">("devin");
+  return {
+    providerId: "devin",
+    cacheProviderId: resolveModelCacheProviderId("devin"),
+    // A configured host serves its own Cascade deployment; keep the seed on it.
+    staticModels:
+      baseUrl === undefined || baseUrl === DEVIN_DEFAULT_BASE_URL
+        ? staticModels
+        : staticModels.map(model => ({ ...model, baseUrl })),
+    ...(apiKey ? { dynamicModelsAuthoritative: true } : undefined),
+    ...(apiKey
+      ? {
+          fetchDynamicModels: async () => {
+            const { fetchDevinModels } = await devinDiscovery();
+            return fetchDevinModels({ apiKey, baseUrl, fetch });
+          },
+        }
+      : undefined),
+  };
 }
 
 const devinDiscovery = once(() => import("../discovery/devin"));
@@ -374,18 +374,18 @@ const devinDiscovery = once(() => import("../discovery/devin"));
 // ---------------------------------------------------------------------------
 
 export function factoryDroidModelManagerOptions(
-	config: FactoryDroidModelDiscoveryOptions = {},
+  config: FactoryDroidModelDiscoveryOptions = {},
 ): ModelManagerOptions<"factory-droid-agent"> {
-	return {
-		providerId: "factory-droid",
-		cacheProviderId: resolveModelCacheProviderId("factory-droid", config),
-		// No model-listing endpoint exists; the registry narrowed offline is the seed.
-		staticModels: factoryDroidSeedModels(config),
-		dynamicModelsAuthoritative: true,
-		fetchDynamicModels: () => fetchFactoryDroidModels(config),
-		// Refresh current policy online; cached eligibility is not current entitlement.
-		alwaysRefetchDynamicModels: true,
-	};
+  return {
+    providerId: "factory-droid",
+    cacheProviderId: resolveModelCacheProviderId("factory-droid", config),
+    // No model-listing endpoint exists; the registry narrowed offline is the seed.
+    staticModels: factoryDroidSeedModels(config),
+    dynamicModelsAuthoritative: true,
+    fetchDynamicModels: () => fetchFactoryDroidModels(config),
+    // Refresh current policy online; cached eligibility is not current entitlement.
+    alwaysRefetchDynamicModels: true,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -393,35 +393,35 @@ export function factoryDroidModelManagerOptions(
 // ---------------------------------------------------------------------------
 
 export function localModelManagerOptions(): ModelManagerOptions<"local-inference"> {
-	return {
-		providerId: "local",
-		cacheProviderId: resolveModelCacheProviderId("local"),
-		staticModels: seedModels<"local-inference">("local"),
-	};
+  return {
+    providerId: "local",
+    cacheProviderId: resolveModelCacheProviderId("local"),
+    staticModels: seedModels<"local-inference">("local"),
+  };
 }
 
 export function webModelManagerOptions(): ModelManagerOptions<"web-search"> {
-	return {
-		providerId: "web",
-		cacheProviderId: resolveModelCacheProviderId("web"),
-		staticModels: seedModels<"web-search">("web"),
-	};
+  return {
+    providerId: "web",
+    cacheProviderId: resolveModelCacheProviderId("web"),
+    staticModels: seedModels<"web-search">("web"),
+  };
 }
 
 /** Cloudflare Workers AI judges: the authored Clef rows; the account id resolves per request. */
 export function cloudflareWorkersAiModelManagerOptions(): ModelManagerOptions<"workers-ai-systemone"> {
-	return {
-		providerId: "cloudflare-workers-ai",
-		cacheProviderId: resolveModelCacheProviderId("cloudflare-workers-ai"),
-		staticModels: seedModels<"workers-ai-systemone">("cloudflare-workers-ai"),
-	};
+  return {
+    providerId: "cloudflare-workers-ai",
+    cacheProviderId: resolveModelCacheProviderId("cloudflare-workers-ai"),
+    staticModels: seedModels<"workers-ai-systemone">("cloudflare-workers-ai"),
+  };
 }
 
 /** Credentials and endpoint overrides for the TypeSafe catalog manager. */
 export interface TypeSafeModelManagerConfig {
-	apiKey?: string;
-	baseUrl?: string;
-	fetch?: FetchImpl;
+  apiKey?: string;
+  baseUrl?: string;
+  fetch?: FetchImpl;
 }
 
 /**
@@ -431,26 +431,26 @@ export interface TypeSafeModelManagerConfig {
  * pruning them as `dynamicModelsAuthoritative` otherwise would.
  */
 export function typesafeModelManagerOptions(config: TypeSafeModelManagerConfig = {}): ModelManagerOptions<"typesafe"> {
-	const { apiKey } = config;
-	const envBaseUrl = process.env.TYPESAFE_BASE_URL?.trim();
-	const baseUrl = (config.baseUrl ?? (envBaseUrl || TYPESAFE_DEFAULT_BASE_URL)).replace(/\/+$/, "");
-	const staticModels = seedModels<"typesafe">("typesafe").map(model => ({ ...model, baseUrl }));
-	return {
-		providerId: "typesafe",
-		cacheProviderId: resolveModelCacheProviderId("typesafe"),
-		staticModels,
-		...(apiKey ? { dynamicModelsAuthoritative: true } : undefined),
-		...(apiKey
-			? {
-					fetchDynamicModels: async () => {
-						const discovered = await fetchTypeSafeModels({ apiKey, baseUrl, fetch: config.fetch });
-						if (!discovered) return discovered;
-						const listed = new Set(discovered.map(model => model.id));
-						return [...discovered, ...staticModels.filter(model => !listed.has(model.id))];
-					},
-				}
-			: undefined),
-	};
+  const { apiKey } = config;
+  const envBaseUrl = process.env.TYPESAFE_BASE_URL?.trim();
+  const baseUrl = (config.baseUrl ?? (envBaseUrl || TYPESAFE_DEFAULT_BASE_URL)).replace(/\/+$/, "");
+  const staticModels = seedModels<"typesafe">("typesafe").map(model => ({ ...model, baseUrl }));
+  return {
+    providerId: "typesafe",
+    cacheProviderId: resolveModelCacheProviderId("typesafe"),
+    staticModels,
+    ...(apiKey ? { dynamicModelsAuthoritative: true } : undefined),
+    ...(apiKey
+      ? {
+          fetchDynamicModels: async () => {
+            const discovered = await fetchTypeSafeModels({ apiKey, baseUrl, fetch: config.fetch });
+            if (!discovered) return discovered;
+            const listed = new Set(discovered.map(model => model.id));
+            return [...discovered, ...staticModels.filter(model => !listed.has(model.id))];
+          },
+        }
+      : undefined),
+  };
 }
 // ---------------------------------------------------------------------------
 // Zai
@@ -460,7 +460,7 @@ export interface ZaiModelManagerConfig {}
 
 /** Creates model-manager options for Z.AI's mixed native and Anthropic transports. */
 export function zaiModelManagerOptions(
-	_config: ZaiModelManagerConfig = {},
+  _config: ZaiModelManagerConfig = {},
 ): ModelManagerOptions<"anthropic-messages" | "openai-completions"> {
-	return { providerId: "zai" };
+  return { providerId: "zai" };
 }

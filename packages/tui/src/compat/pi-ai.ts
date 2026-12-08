@@ -7,13 +7,13 @@
 
 /** A base64-encoded image ready to send to a model. */
 export interface ImageContent {
-	type: "image";
-	/** Base64-encoded image data. */
-	data: string;
-	/** MIME type such as `image/png`. */
-	mimeType: string;
-	/** Resolution hint understood by some providers. */
-	detail?: "auto" | "low" | "high" | "original";
-	/** Optional https mirror of `data`, served by a caller-run blob server. */
-	url?: string;
+  type: "image";
+  /** Base64-encoded image data. */
+  data: string;
+  /** MIME type such as `image/png`. */
+  mimeType: string;
+  /** Resolution hint understood by some providers. */
+  detail?: "auto" | "low" | "high" | "original";
+  /** Optional https mirror of `data`, served by a caller-run blob server. */
+  url?: string;
 }

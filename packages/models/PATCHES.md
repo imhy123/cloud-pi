@@ -17,8 +17,8 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
 
 - `package.json`: cloud-pi identity, Node 24 engines, tsup/Vitest scripts,
   and declared workspace/parser dependencies.
-- `src/config-file.ts`: `jsonc-parser`/`yaml` replace Bun JSONC/YAML; paths are
-  explicit rather than agent-derived, and empty YAML becomes `{}`. Parser and
+- `src/config-file.ts`: `jsonc-parser`/`yaml` replace Bun JSONC/YAML; the shared
+  `@cloud-pi/utils/node` writer handles publication. Paths are explicit rather than agent-derived, and empty YAML becomes `{}`. Parser and
   schema diagnostics omit source snippets and invalid values; original parse
   exceptions are not logged.
 - `src/models-config-schema-bundle.ts`, `src/models-config-schema.ts`: retain
@@ -45,10 +45,11 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
   AuthStorage/OAuth-account helpers remain host responsibilities.
 - `src/model-discovery.ts`: catalog types/imports, `process.env`, a discovery-only
   bearer helper, and an Apple availability host seam replace pi-ai dependencies.
-- `src/atomic-file.ts` is new: owner-only staged rename for legacy migration.
-  `src/index.ts` is new: the explicit public export surface.
+- `src/index.ts` is new: the explicit public export surface. The original local
+  atomic writer moved to `packages/utils/src/node/atomic-file.ts`; config-file
+  imports `@cloud-pi/utils/node` without changing migration write semantics.
 - Build: tsup emits ESM plus declarations. Vendored utils/omptype are bundled;
-  catalog, YAML and JSONC parsers remain declared external dependencies.
+  utils/node, catalog, YAML and JSONC parsers remain declared external dependencies.
 
 ## Tooling and host integration
 
@@ -126,3 +127,7 @@ behavior contracts inspected in the coding-agent tests:
   `SOURCES.json`; they are not classified as original new files.
 - README and modification notes describe the current port and its exceptions;
   English and Chinese versions carry the same structure and file inventory.
+
+- `src/registry.ts`: request auth now also exposes explicit keyless/authHeader policy,
+  allowing executors to preserve keyless and disabled automatic-header semantics.
+  This remains a lazy request boundary and does not change offline loading.

@@ -9,7 +9,7 @@ export const WORKER_HOST_SELECTOR_PREFIX = "__omp_worker_";
 
 /** Whether an argv value selects a worker hosted by the shared CLI entrypoint. */
 export function isWorkerHostSelector(value: string | undefined): value is string {
-	return value?.startsWith(WORKER_HOST_SELECTOR_PREFIX) ?? false;
+  return value?.startsWith(WORKER_HOST_SELECTOR_PREFIX) ?? false;
 }
 
 /**
@@ -24,12 +24,12 @@ let workerHostMain: string | null = null;
 
 /** Called by CLI entrypoints whose main module dispatches worker argv selectors. */
 export function declareWorkerHostEntry(): void {
-	workerHostMain = stripWindowsExtendedLengthPathPrefix(Bun.main);
+  workerHostMain = stripWindowsExtendedLengthPathPrefix(Bun.main);
 }
 
 /** Main-module path of the self-dispatching CLI host, or null outside it. */
 export function workerHostEntry(): string | null {
-	return workerHostMain;
+  return workerHostMain;
 }
 
 /**
@@ -54,13 +54,13 @@ export function workerHostEntry(): string | null {
  * `EventTarget` whose `emit` throws — so the inbox calls the handler directly.
  */
 export interface WorkerInbox {
-	/** Route buffered and subsequent messages to `handler`; returns an unbind fn. */
-	bind(handler: (message: unknown) => void): () => void;
+  /** Route buffered and subsequent messages to `handler`; returns an unbind fn. */
+  bind(handler: (message: unknown) => void): () => void;
 }
 
 /** Minimal `parentPort` surface the inbox needs (Node/Bun `MessagePort`). */
 interface MessageListenerPort {
-	on(event: "message", listener: (value: unknown) => void): unknown;
+  on(event: "message", listener: (value: unknown) => void): unknown;
 }
 
 let pendingInbox: WorkerInbox | null = null;
@@ -72,24 +72,24 @@ let pendingInbox: WorkerInbox | null = null;
  * imported — so the listener exists when Bun flushes pre-spawn messages.
  */
 export function installWorkerInbox(port: MessageListenerPort): WorkerInbox {
-	const queue: unknown[] = [];
-	let handler: ((message: unknown) => void) | null = null;
-	port.on("message", (data: unknown) => {
-		if (handler) handler(data);
-		else queue.push(data);
-	});
-	const inbox: WorkerInbox = {
-		bind(next) {
-			handler = next;
-			for (const data of queue) next(data);
-			queue.length = 0;
-			return () => {
-				if (handler === next) handler = null;
-			};
-		},
-	};
-	pendingInbox = inbox;
-	return inbox;
+  const queue: unknown[] = [];
+  let handler: ((message: unknown) => void) | null = null;
+  port.on("message", (data: unknown) => {
+    if (handler) handler(data);
+    else queue.push(data);
+  });
+  const inbox: WorkerInbox = {
+    bind(next) {
+      handler = next;
+      for (const data of queue) next(data);
+      queue.length = 0;
+      return () => {
+        if (handler === next) handler = null;
+      };
+    },
+  };
+  pendingInbox = inbox;
+  return inbox;
 }
 
 /**
@@ -98,7 +98,7 @@ export function installWorkerInbox(port: MessageListenerPort): WorkerInbox {
  * the module's own synchronous top-level listener already wins the flush).
  */
 export function consumeWorkerInbox(): WorkerInbox | null {
-	const inbox = pendingInbox;
-	pendingInbox = null;
-	return inbox;
+  const inbox = pendingInbox;
+  pendingInbox = null;
+  return inbox;
 }

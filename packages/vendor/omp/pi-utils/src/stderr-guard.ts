@@ -34,11 +34,13 @@ const STDOUT_FILENO = 1;
 const STDERR_FILENO = 2;
 
 interface LibcFdOps {
-	dup2(oldFd: number, newFd: number): number;
+  dup2(oldFd: number, newFd: number): number;
 }
 
 /** Node has no dup2 API; fd redirection remains explicitly unavailable. */
-function libcFdOps(): LibcFdOps | null { return null; }
+function libcFdOps(): LibcFdOps | null {
+  return null;
+}
 
 /**
  * True when fd 2 writes would land on the same terminal the TUI paints to:
@@ -47,14 +49,14 @@ function libcFdOps(): LibcFdOps | null { return null; }
  * keep flowing untouched.
  */
 function stderrSharesStdoutTerminal(): boolean {
-	if (!process.stdout.isTTY || !process.stderr.isTTY) return false;
-	try {
-		const stdoutStat = fs.fstatSync(STDOUT_FILENO);
-		const stderrStat = fs.fstatSync(STDERR_FILENO);
-		return stdoutStat.dev === stderrStat.dev && stdoutStat.ino === stderrStat.ino;
-	} catch {
-		return false;
-	}
+  if (!process.stdout.isTTY || !process.stderr.isTTY) return false;
+  try {
+    const stdoutStat = fs.fstatSync(STDOUT_FILENO);
+    const stderrStat = fs.fstatSync(STDERR_FILENO);
+    return stdoutStat.dev === stderrStat.dev && stdoutStat.ino === stderrStat.ino;
+  } catch {
+    return false;
+  }
 }
 
 /** Saved dup of the real stderr while suppression is active, else null. */
@@ -64,14 +66,14 @@ let savedStderrFd: number | null = null;
 let redirectTarget: string | null = null;
 
 export interface SuppressTerminalStderrOptions {
-	/**
-	 * Redirect target path; defaults to the log file the rotating sink last
-	 * reported (see {@link setStderrRedirectTarget}), then today's omp log
-	 * file, then /dev/null.
-	 */
-	redirectPath?: string;
-	/** Bypass the same-terminal gate. Tests only. */
-	force?: boolean;
+  /**
+   * Redirect target path; defaults to the log file the rotating sink last
+   * reported (see {@link setStderrRedirectTarget}), then today's omp log
+   * file, then /dev/null.
+   */
+  redirectPath?: string;
+  /** Bypass the same-terminal gate. Tests only. */
+  force?: boolean;
 }
 
 /**
@@ -81,46 +83,46 @@ export interface SuppressTerminalStderrOptions {
  * operations are unavailable.
  */
 export function suppressTerminalStderr(options?: SuppressTerminalStderrOptions): boolean {
-	if (savedStderrFd !== null) return true;
-	if (!options?.force && !stderrSharesStdoutTerminal()) return false;
-	const libc = libcFdOps();
-	if (!libc) return false;
+  if (savedStderrFd !== null) return true;
+  if (!options?.force && !stderrSharesStdoutTerminal()) return false;
+  const libc = libcFdOps();
+  if (!libc) return false;
 
-	// First, so a fd 2 that cannot be reopened (a socket: Linux refuses
-	// `/dev/fd/N` for those) leaves the guard inert with no redirect file made.
-	let saved: number;
-	try {
-		saved = fs.openSync(`/dev/fd/${STDERR_FILENO}`, fs.constants.O_WRONLY);
-	} catch {
-		return false;
-	}
+  // First, so a fd 2 that cannot be reopened (a socket: Linux refuses
+  // `/dev/fd/N` for those) leaves the guard inert with no redirect file made.
+  let saved: number;
+  try {
+    saved = fs.openSync(`/dev/fd/${STDERR_FILENO}`, fs.constants.O_WRONLY);
+  } catch {
+    return false;
+  }
 
-	let redirectFd: number;
-	try {
-		const redirectPath = options?.redirectPath ?? redirectTarget ?? getLogPath();
-		// getLogsDir() only computes the path; the logger creates it lazily, so
-		// on a fresh profile ~/.omp/logs may not exist yet. Create it here so
-		// diagnostics land in the log instead of falling through to /dev/null.
-		fs.mkdirSync(path.dirname(redirectPath), { recursive: true });
-		redirectFd = fs.openSync(redirectPath, "a");
-		redirectTarget = redirectPath;
-	} catch {
-		try {
-			redirectFd = fs.openSync("/dev/null", "w");
-		} catch {
-			fs.closeSync(saved);
-			return false;
-		}
-	}
+  let redirectFd: number;
+  try {
+    const redirectPath = options?.redirectPath ?? redirectTarget ?? getLogPath();
+    // getLogsDir() only computes the path; the logger creates it lazily, so
+    // on a fresh profile ~/.omp/logs may not exist yet. Create it here so
+    // diagnostics land in the log instead of falling through to /dev/null.
+    fs.mkdirSync(path.dirname(redirectPath), { recursive: true });
+    redirectFd = fs.openSync(redirectPath, "a");
+    redirectTarget = redirectPath;
+  } catch {
+    try {
+      redirectFd = fs.openSync("/dev/null", "w");
+    } catch {
+      fs.closeSync(saved);
+      return false;
+    }
+  }
 
-	if (libc.dup2(redirectFd, STDERR_FILENO) === -1) {
-		fs.closeSync(redirectFd);
-		fs.closeSync(saved);
-		return false;
-	}
-	fs.closeSync(redirectFd);
-	savedStderrFd = saved;
-	return true;
+  if (libc.dup2(redirectFd, STDERR_FILENO) === -1) {
+    fs.closeSync(redirectFd);
+    fs.closeSync(saved);
+    return false;
+  }
+  fs.closeSync(redirectFd);
+  savedStderrFd = saved;
+  return true;
 }
 
 /**
@@ -138,18 +140,18 @@ export function suppressTerminalStderr(options?: SuppressTerminalStderrOptions):
  * fd 2 keeps its current target.
  */
 export function setStderrRedirectTarget(logPath: string): void {
-	redirectTarget = logPath;
-	if (savedStderrFd === null) return;
-	const libc = libcFdOps();
-	if (!libc) return;
-	let redirectFd: number;
-	try {
-		redirectFd = fs.openSync(logPath, "a");
-	} catch {
-		return;
-	}
-	libc.dup2(redirectFd, STDERR_FILENO);
-	fs.closeSync(redirectFd);
+  redirectTarget = logPath;
+  if (savedStderrFd === null) return;
+  const libc = libcFdOps();
+  if (!libc) return;
+  let redirectFd: number;
+  try {
+    redirectFd = fs.openSync(logPath, "a");
+  } catch {
+    return;
+  }
+  libc.dup2(redirectFd, STDERR_FILENO);
+  fs.closeSync(redirectFd);
 }
 
 /**
@@ -159,18 +161,18 @@ export function setStderrRedirectTarget(logPath: string): void {
  * reports reach the real terminal.
  */
 export function restoreTerminalStderr(): void {
-	if (savedStderrFd === null) return;
-	const saved = savedStderrFd;
-	savedStderrFd = null;
-	libcFdOps()?.dup2(saved, STDERR_FILENO);
-	try {
-		fs.closeSync(saved);
-	} catch {
-		// The dup'ed fd is process-owned; a close failure leaves nothing to recover.
-	}
+  if (savedStderrFd === null) return;
+  const saved = savedStderrFd;
+  savedStderrFd = null;
+  libcFdOps()?.dup2(saved, STDERR_FILENO);
+  try {
+    fs.closeSync(saved);
+  } catch {
+    // The dup'ed fd is process-owned; a close failure leaves nothing to recover.
+  }
 }
 
 /** Whether fd 2 is currently redirected away from the terminal. */
 export function isTerminalStderrSuppressed(): boolean {
-	return savedStderrFd !== null;
+  return savedStderrFd !== null;
 }

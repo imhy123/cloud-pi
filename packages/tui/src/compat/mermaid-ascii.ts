@@ -15,10 +15,13 @@ export { renderMermaidAscii };
 export type MermaidAsciiRenderOptions = MermaidRenderOptions;
 
 /** {@link renderMermaidAscii}, returning `null` instead of throwing. */
-export async function renderMermaidAsciiSafe(source: string, options?: MermaidAsciiRenderOptions): Promise<string | null> {
-	try {
-		return await renderMermaidAscii(source, options);
-	} catch {
-		return null;
-	}
+export async function renderMermaidAsciiSafe(
+  source: string,
+  options?: MermaidAsciiRenderOptions,
+): Promise<string | null> {
+  try {
+    return await renderMermaidAscii(source, options);
+  } catch {
+    return null;
+  }
 }

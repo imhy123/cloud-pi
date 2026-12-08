@@ -16,40 +16,40 @@ import type { ModelSpec } from "@cloud-pi/catalog/types";
  */
 
 const baseModel: Omit<ModelSpec<"openai-completions">, "provider" | "baseUrl"> = {
-	api: "openai-completions",
-	id: "gemini-2.5-flash",
-	name: "Gemini 2.5 Flash",
-	input: ["text", "image"],
-	cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
-	maxTokens: 65_536,
-	contextWindow: 1_000_000,
-	reasoning: true,
+  api: "openai-completions",
+  id: "gemini-2.5-flash",
+  name: "Gemini 2.5 Flash",
+  input: ["text", "image"],
+  cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
+  maxTokens: 65_536,
+  contextWindow: 1_000_000,
+  reasoning: true,
 };
 
 function aistudioByBaseUrl(provider: string): ModelSpec<"openai-completions"> {
-	return {
-		...baseModel,
-		provider,
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-	};
+  return {
+    ...baseModel,
+    provider,
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+  };
 }
 
 describe("openai-completions compat — Google AI Studio openai-compat shim", () => {
-	it("matches regardless of the custom provider id", () => {
-		// users wire the host under arbitrary provider ids (models.yml `gemini`,
-		// `google-aistudio`, …); detection is URL-based, not provider-based.
-		const compat = resolveModelPolicy(aistudioByBaseUrl("my-custom-gemini")).compat;
+  it("matches regardless of the custom provider id", () => {
+    // users wire the host under arbitrary provider ids (models.yml `gemini`,
+    // `google-aistudio`, …); detection is URL-based, not provider-based.
+    const compat = resolveModelPolicy(aistudioByBaseUrl("my-custom-gemini")).compat;
 
-		expect(compat.supportsStore).toBe(false);
-	});
+    expect(compat.supportsStore).toBe(false);
+  });
 
-	it("leaves `store` enabled for standard OpenAI hosts", () => {
-		const compat = resolveModelPolicy({
-			...baseModel,
-			provider: "openai",
-			baseUrl: "https://api.openai.com/v1",
-		}).compat;
+  it("leaves `store` enabled for standard OpenAI hosts", () => {
+    const compat = resolveModelPolicy({
+      ...baseModel,
+      provider: "openai",
+      baseUrl: "https://api.openai.com/v1",
+    }).compat;
 
-		expect(compat.supportsStore).toBe(true);
-	});
+    expect(compat.supportsStore).toBe(true);
+  });
 });

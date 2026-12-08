@@ -1,0 +1,21 @@
+<!-- cloud-pi-client-electron: adapted copy of deepseek-harness apps/desktop/renderer/update-dialog.html
+     (commit da0d9842537f; dsh-v0.2.3-alpha.4). Minimal isolated update notice. -->
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>cloud-pi update</title>
+		<style>
+			body { margin: 0; padding: 20px; font: 14px system-ui, sans-serif; color: #ddd; background: #171717; }
+			button { margin-top: 12px; padding: 6px 12px; }
+		</style>
+	</head>
+	<body>
+		<div id="status">A new cloud-pi version is ready.</div>
+		<button id="close" type="button">Close</button>
+		<script>
+			document.getElementById('close').addEventListener('click', () => window.cloudPiUpdateDialog?.close());
+			window.cloudPiUpdateDialog?.ready();
+		</script>
+	</body>
+</html>

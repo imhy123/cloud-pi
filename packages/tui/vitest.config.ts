@@ -9,19 +9,22 @@ const vendor = (name: string) => path.resolve(root, "../vendor/omp/pi-utils/src"
 const compat = (name: string) => path.resolve(root, "src/compat", name);
 
 export default defineConfig({
-	resolve: {
-		alias: [
-			{ find: /^@oh-my-pi\/pi-utils$/, replacement: vendor("index.ts") },
-			{ find: /^@oh-my-pi\/pi-utils\/(.*)$/, replacement: path.resolve(root, "../vendor/omp/pi-utils/src/$1") },
-			{ find: /^@oh-my-pi\/pi-natives$/, replacement: compat("natives.ts") },
-			{ find: /^@oh-my-pi\/pi-natives\/path$/, replacement: path.resolve(root, "../vendor/omp/pi-utils/src/natives-path.ts") },
-			{ find: /^@oh-my-pi\/pi-ai$/, replacement: compat("pi-ai.ts") },
-			{ find: /^@oh-my-pi\/pi-agent-core$/, replacement: compat("pi-agent-core.ts") },
-		],
-	},
-	test: {
-		environment: "node",
-		include: ["test/**/*.test.ts"],
-		setupFiles: ["./test/setup.ts"],
-	},
+  resolve: {
+    alias: [
+      { find: /^@oh-my-pi\/pi-utils$/, replacement: vendor("index.ts") },
+      { find: /^@oh-my-pi\/pi-utils\/(.*)$/, replacement: path.resolve(root, "../vendor/omp/pi-utils/src/$1") },
+      { find: /^@oh-my-pi\/pi-natives$/, replacement: compat("natives.ts") },
+      {
+        find: /^@oh-my-pi\/pi-natives\/path$/,
+        replacement: path.resolve(root, "../vendor/omp/pi-utils/src/natives-path.ts"),
+      },
+      { find: /^@oh-my-pi\/pi-ai$/, replacement: compat("pi-ai.ts") },
+      { find: /^@oh-my-pi\/pi-agent-core$/, replacement: compat("pi-agent-core.ts") },
+    ],
+  },
+  test: {
+    environment: "node",
+    include: ["test/**/*.test.ts"],
+    setupFiles: ["./test/setup.ts"],
+  },
 });

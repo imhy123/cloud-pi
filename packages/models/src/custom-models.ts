@@ -5,9 +5,9 @@ import type { Api, Model, ModelSpec, RemoteCompactionConfig } from "@cloud-pi/ca
 import { buildModel } from "@cloud-pi/catalog/build";
 import { getVariantAliasSources, resolveVariantSelector } from "@cloud-pi/catalog/compat/collapse";
 import {
-	getBundledModelReferenceIndex,
-	inheritReferenceThinking,
-	resolveModelReference,
+  getBundledModelReferenceIndex,
+  inheritReferenceThinking,
+  resolveModelReference,
 } from "@cloud-pi/catalog/identity";
 import { runnerApiKind } from "@cloud-pi/catalog/types";
 import { logger } from "@oh-my-pi/pi-utils";
@@ -16,40 +16,40 @@ import { type ModelPatch, mergeCompat, mergeRemoteCompactionConfig } from "./mod
 import { parseModelString } from "./model-string";
 import type { ModelOverride, ProviderAuthMode } from "./models-config-schema";
 export interface CustomModelDefinitionLike extends ModelPatch {
-	id: string;
-	api?: Api;
-	baseUrl?: string;
-	cost?: Model<Api>["cost"];
+  id: string;
+  api?: Api;
+  baseUrl?: string;
+  cost?: Model<Api>["cost"];
 }
 
 export interface CustomModelBuildOptions {
-	useDefaults: boolean;
+  useDefaults: boolean;
 }
 
 export interface CustomModelOverlay extends ModelPatch {
-	id: string;
-	provider: string;
-	api: Api;
-	baseUrl: string;
-	cost?: Model<Api>["cost"];
-	isOAuth?: boolean;
+  id: string;
+  provider: string;
+  api: Api;
+  baseUrl: string;
+  cost?: Model<Api>["cost"];
+  isOAuth?: boolean;
 }
 
 function mergeCustomModelHeaders(
-	providerHeaders: Record<string, string> | undefined,
-	modelHeaders: Record<string, string> | undefined,
-	authHeader: boolean | undefined,
-	apiKeyConfig: string | undefined,
+  providerHeaders: Record<string, string> | undefined,
+  modelHeaders: Record<string, string> | undefined,
+  authHeader: boolean | undefined,
+  apiKeyConfig: string | undefined,
 ): ConfigHeaderResolver | undefined {
-	return createConfigHeaderResolver([providerHeaders, modelHeaders], { authHeader, apiKeyConfig });
+  return createConfigHeaderResolver([providerHeaders, modelHeaders], { authHeader, apiKeyConfig });
 }
 
 export function mergeAuthHeaderSources(
-	sources: readonly ConfigHeaderSource[],
-	authHeader: boolean | undefined,
-	apiKeyConfig: string | undefined,
+  sources: readonly ConfigHeaderSource[],
+  authHeader: boolean | undefined,
+  apiKeyConfig: string | undefined,
 ): ConfigHeaderResolver | undefined {
-	return createConfigHeaderResolver(sources, { authHeader, apiKeyConfig });
+  return createConfigHeaderResolver(sources, { authHeader, apiKeyConfig });
 }
 
 /**
@@ -60,125 +60,125 @@ export function mergeAuthHeaderSources(
  * - Otherwise → unset.
  */
 function resolveCustomModelIsOAuth(api: Api, providerAuth: ProviderAuthMode | undefined): boolean | undefined {
-	if (providerAuth === "oauth") return true;
-	if (providerAuth !== undefined) return undefined;
-	if (api === "anthropic-messages") return true;
-	return undefined;
+  if (providerAuth === "oauth") return true;
+  if (providerAuth !== undefined) return undefined;
+  if (api === "anthropic-messages") return true;
+  return undefined;
 }
 
 export function buildCustomModelOverlay(
-	providerName: string,
-	providerBaseUrl: string,
-	providerApi: Api | undefined,
-	providerHeaders: Record<string, string> | undefined,
-	providerApiKey: string | undefined,
-	authHeader: boolean | undefined,
-	providerCompat: ModelSpec<Api>["compat"] | undefined,
-	providerAuth: ProviderAuthMode | undefined,
-	providerRemoteCompaction: RemoteCompactionConfig<Api> | undefined,
-	modelDef: CustomModelDefinitionLike,
+  providerName: string,
+  providerBaseUrl: string,
+  providerApi: Api | undefined,
+  providerHeaders: Record<string, string> | undefined,
+  providerApiKey: string | undefined,
+  authHeader: boolean | undefined,
+  providerCompat: ModelSpec<Api>["compat"] | undefined,
+  providerAuth: ProviderAuthMode | undefined,
+  providerRemoteCompaction: RemoteCompactionConfig<Api> | undefined,
+  modelDef: CustomModelDefinitionLike,
 ): CustomModelOverlay | undefined {
-	const api = modelDef.api ?? providerApi;
-	if (!api) return undefined;
-	return {
-		id: modelDef.id,
-		provider: providerName,
-		api,
-		baseUrl: modelDef.baseUrl ?? providerBaseUrl,
-		name: modelDef.name,
-		kind: modelDef.kind ?? runnerApiKind(api),
-		reasoning: modelDef.reasoning,
-		thinking: modelDef.thinking,
-		input: modelDef.input,
-		imageInputDecoder: modelDef.imageInputDecoder,
-		imageCountBudget: modelDef.imageCountBudget,
-		tokenizer: modelDef.tokenizer,
-		supportsTools: modelDef.supportsTools,
-		cost: modelDef.cost,
-		promptCache: modelDef.promptCache,
-		contextWindow: modelDef.contextWindow,
-		maxContextWindow: modelDef.maxContextWindow,
-		maxTokens: modelDef.maxTokens,
-		omitMaxOutputTokens: modelDef.omitMaxOutputTokens,
-		preferWebsockets: modelDef.preferWebsockets,
-		resolveHeaders: mergeCustomModelHeaders(providerHeaders, modelDef.headers, authHeader, providerApiKey),
-		compat: mergeCompat(providerCompat, modelDef.compat),
-		contextPromotionTarget: modelDef.contextPromotionTarget,
-		compactionModel: modelDef.compactionModel,
-		remoteCompaction: mergeRemoteCompactionConfig(providerRemoteCompaction, modelDef.remoteCompaction),
-		premiumMultiplier: modelDef.premiumMultiplier,
-		isOAuth: resolveCustomModelIsOAuth(api, providerAuth),
-	};
+  const api = modelDef.api ?? providerApi;
+  if (!api) return undefined;
+  return {
+    id: modelDef.id,
+    provider: providerName,
+    api,
+    baseUrl: modelDef.baseUrl ?? providerBaseUrl,
+    name: modelDef.name,
+    kind: modelDef.kind ?? runnerApiKind(api),
+    reasoning: modelDef.reasoning,
+    thinking: modelDef.thinking,
+    input: modelDef.input,
+    imageInputDecoder: modelDef.imageInputDecoder,
+    imageCountBudget: modelDef.imageCountBudget,
+    tokenizer: modelDef.tokenizer,
+    supportsTools: modelDef.supportsTools,
+    cost: modelDef.cost,
+    promptCache: modelDef.promptCache,
+    contextWindow: modelDef.contextWindow,
+    maxContextWindow: modelDef.maxContextWindow,
+    maxTokens: modelDef.maxTokens,
+    omitMaxOutputTokens: modelDef.omitMaxOutputTokens,
+    preferWebsockets: modelDef.preferWebsockets,
+    resolveHeaders: mergeCustomModelHeaders(providerHeaders, modelDef.headers, authHeader, providerApiKey),
+    compat: mergeCompat(providerCompat, modelDef.compat),
+    contextPromotionTarget: modelDef.contextPromotionTarget,
+    compactionModel: modelDef.compactionModel,
+    remoteCompaction: mergeRemoteCompactionConfig(providerRemoteCompaction, modelDef.remoteCompaction),
+    premiumMultiplier: modelDef.premiumMultiplier,
+    isOAuth: resolveCustomModelIsOAuth(api, providerAuth),
+  };
 }
 
 export function finalizeCustomModel(resolvedModel: CustomModelOverlay, options: CustomModelBuildOptions): Model<Api> {
-	const reference = options.useDefaults
-		? resolveModelReference(resolvedModel.id, getBundledModelReferenceIndex())
-		: undefined;
-	const cost =
-		resolvedModel.cost ??
-		reference?.cost ??
-		(options.useDefaults ? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } : undefined);
-	const input = resolvedModel.input ?? reference?.input ?? (options.useDefaults ? ["text"] : undefined);
-	const supportsTools = resolvedModel.supportsTools ?? reference?.supportsTools;
-	const built = buildModel({
-		id: resolvedModel.id,
-		name: resolvedModel.name ?? (options.useDefaults ? resolvedModel.id : undefined),
-		api: resolvedModel.api,
-		kindConfig: resolvedModel.kind,
-		provider: resolvedModel.provider,
-		baseUrl: resolvedModel.baseUrl,
-		reasoning: resolvedModel.reasoning ?? reference?.reasoning ?? (options.useDefaults ? false : undefined),
-		thinking: inheritReferenceThinking(resolvedModel.thinking, reference, resolvedModel.provider),
-		input: input as ("text" | "image")[],
-		imageInputDecoder: resolvedModel.imageInputDecoder,
-		imageCountBudget: resolvedModel.imageCountBudget,
-		...(supportsTools !== undefined ? { supportsTools } : {}),
-		cost,
-		promptCache: resolvedModel.promptCache,
-		promptCacheConfig: resolvedModel.promptCache,
-		contextWindow: resolvedModel.contextWindow ?? reference?.contextWindow ?? (options.useDefaults ? 128000 : null),
-		maxTokens: resolvedModel.maxTokens ?? reference?.maxTokens ?? (options.useDefaults ? 16384 : null),
-		headers: resolvedModel.headers,
-		resolveHeaders: resolvedModel.resolveHeaders,
-		omitMaxOutputTokens: resolvedModel.omitMaxOutputTokens ?? reference?.omitMaxOutputTokens,
-		preferWebsockets: resolvedModel.preferWebsockets,
-		compat: mergeCompat(reference?.compatConfig, resolvedModel.compat),
-		tokenizer: resolvedModel.tokenizer,
-		contextPromotionTarget: resolvedModel.contextPromotionTarget,
-		compactionModel: resolvedModel.compactionModel,
-		remoteCompaction: resolvedModel.remoteCompaction,
-		premiumMultiplier: resolvedModel.premiumMultiplier,
-		isOAuth: resolvedModel.isOAuth,
-	} as ModelSpec<Api>);
-	if (resolvedModel.cost) {
-		// Explicit custom prices outrank catalog corrections and schedules, just
-		// as they do for same-id model patches.
-		built.cost = { ...resolvedModel.cost };
-		delete built.cost.timeBased;
-	}
-	// Explicit custom limits outrank the catalog `limits-patch` buildModel applied.
-	if (resolvedModel.contextWindow !== undefined) built.contextWindow = resolvedModel.contextWindow;
-	if (resolvedModel.maxTokens !== undefined) built.maxTokens = resolvedModel.maxTokens;
-	return built;
+  const reference = options.useDefaults
+    ? resolveModelReference(resolvedModel.id, getBundledModelReferenceIndex())
+    : undefined;
+  const cost =
+    resolvedModel.cost ??
+    reference?.cost ??
+    (options.useDefaults ? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } : undefined);
+  const input = resolvedModel.input ?? reference?.input ?? (options.useDefaults ? ["text"] : undefined);
+  const supportsTools = resolvedModel.supportsTools ?? reference?.supportsTools;
+  const built = buildModel({
+    id: resolvedModel.id,
+    name: resolvedModel.name ?? (options.useDefaults ? resolvedModel.id : undefined),
+    api: resolvedModel.api,
+    kindConfig: resolvedModel.kind,
+    provider: resolvedModel.provider,
+    baseUrl: resolvedModel.baseUrl,
+    reasoning: resolvedModel.reasoning ?? reference?.reasoning ?? (options.useDefaults ? false : undefined),
+    thinking: inheritReferenceThinking(resolvedModel.thinking, reference, resolvedModel.provider),
+    input: input as ("text" | "image")[],
+    imageInputDecoder: resolvedModel.imageInputDecoder,
+    imageCountBudget: resolvedModel.imageCountBudget,
+    ...(supportsTools !== undefined ? { supportsTools } : {}),
+    cost,
+    promptCache: resolvedModel.promptCache,
+    promptCacheConfig: resolvedModel.promptCache,
+    contextWindow: resolvedModel.contextWindow ?? reference?.contextWindow ?? (options.useDefaults ? 128000 : null),
+    maxTokens: resolvedModel.maxTokens ?? reference?.maxTokens ?? (options.useDefaults ? 16384 : null),
+    headers: resolvedModel.headers,
+    resolveHeaders: resolvedModel.resolveHeaders,
+    omitMaxOutputTokens: resolvedModel.omitMaxOutputTokens ?? reference?.omitMaxOutputTokens,
+    preferWebsockets: resolvedModel.preferWebsockets,
+    compat: mergeCompat(reference?.compatConfig, resolvedModel.compat),
+    tokenizer: resolvedModel.tokenizer,
+    contextPromotionTarget: resolvedModel.contextPromotionTarget,
+    compactionModel: resolvedModel.compactionModel,
+    remoteCompaction: resolvedModel.remoteCompaction,
+    premiumMultiplier: resolvedModel.premiumMultiplier,
+    isOAuth: resolvedModel.isOAuth,
+  } as ModelSpec<Api>);
+  if (resolvedModel.cost) {
+    // Explicit custom prices outrank catalog corrections and schedules, just
+    // as they do for same-id model patches.
+    built.cost = { ...resolvedModel.cost };
+    delete built.cost.timeBased;
+  }
+  // Explicit custom limits outrank the catalog `limits-patch` buildModel applied.
+  if (resolvedModel.contextWindow !== undefined) built.contextWindow = resolvedModel.contextWindow;
+  if (resolvedModel.maxTokens !== undefined) built.maxTokens = resolvedModel.maxTokens;
+  return built;
 }
 
 export function normalizeSuppressedSelector(
-	selector: string,
-	hasLiveModel?: (provider: string, id: string) => boolean,
+  selector: string,
+  hasLiveModel?: (provider: string, id: string) => boolean,
 ): string {
-	const trimmed = selector.trim();
-	if (!trimmed) return trimmed;
-	const parsed = parseModelString(trimmed, {
-		allowMaxSuffix: true,
-		allowAutoAlias: true,
-		isLiteralModelId: (provider, id) => hasLiveModel?.(provider, id) === true,
-	});
-	if (!parsed) return trimmed;
-	// Retired effort-tier variant ids normalize to their collapsed logical id
-	// so persisted suppressions keyed by raw member ids still bind.
-	const aliasId = resolveVariantSelector(parsed.provider, parsed.id);
-	return `${parsed.provider}/${aliasId ?? parsed.id}`;
+  const trimmed = selector.trim();
+  if (!trimmed) return trimmed;
+  const parsed = parseModelString(trimmed, {
+    allowMaxSuffix: true,
+    allowAutoAlias: true,
+    isLiteralModelId: (provider, id) => hasLiveModel?.(provider, id) === true,
+  });
+  if (!parsed) return trimmed;
+  // Retired effort-tier variant ids normalize to their collapsed logical id
+  // so persisted suppressions keyed by raw member ids still bind.
+  const aliasId = resolveVariantSelector(parsed.provider, parsed.id);
+  return `${parsed.provider}/${aliasId ?? parsed.id}`;
 }
 
 /**
@@ -187,23 +187,23 @@ export function normalizeSuppressedSelector(
  * only re-binds when no live model holds that id.
  */
 export function resolveModelOverrideWithAliases(
-	overrides: Map<string, ModelOverride>,
-	model: Model<Api>,
-	hasLiveModel: (provider: string, id: string) => boolean,
+  overrides: Map<string, ModelOverride>,
+  model: Model<Api>,
+  hasLiveModel: (provider: string, id: string) => boolean,
 ): ModelOverride | undefined {
-	const direct = overrides.get(model.id);
-	if (direct) return direct;
-	for (const rawId of getVariantAliasSources(model.provider, model.id)) {
-		if (hasLiveModel(model.provider, rawId)) continue;
-		const remapped = overrides.get(rawId);
-		if (remapped) {
-			logger.debug("model override re-keyed through variant alias", {
-				provider: model.provider,
-				from: rawId,
-				to: model.id,
-			});
-			return remapped;
-		}
-	}
-	return undefined;
+  const direct = overrides.get(model.id);
+  if (direct) return direct;
+  for (const rawId of getVariantAliasSources(model.provider, model.id)) {
+    if (hasLiveModel(model.provider, rawId)) continue;
+    const remapped = overrides.get(rawId);
+    if (remapped) {
+      logger.debug("model override re-keyed through variant alias", {
+        provider: model.provider,
+        from: rawId,
+        to: model.id,
+      });
+      return remapped;
+    }
+  }
+  return undefined;
 }

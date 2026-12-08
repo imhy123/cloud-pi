@@ -34,6 +34,12 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
 - Build: tsup emits ESM plus declarations for the root, documented subpaths, and
   every `src/**` module. `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` are bundled
   from workspace source rather than resolved through private source paths.
+- Verbatim JSON imports in `src/compat/{auth,behavior,cascade,providers,taxonomy}.ts`:
+  these five files intentionally retain upstream bare `import rules from "./rules.json"`
+  without `with { type: "json" }` so they remain `verbatim` in `SOURCES.json`.
+  Consumers and tests load `@cloud-pi/catalog` via the tsup-built `dist/` output
+  or Vitest (both inline JSON); direct native Node ESM execution of raw `src/compat/*.ts`
+  is intentionally unsupported.
 
 ## Tooling and host integration
 
@@ -50,7 +56,7 @@ checkout (or `OH_MY_PI_DIR`). It is read-only unless `--write` is passed.
   CLI `--host` loads a local ESM default export; invalid hooks fail before
   generation. Missing hooks use environment credentials and snapshot/seed
   fallback instead of throwing stub errors. CLI startup explicitly initializes
-  dotenv with the `agent` role, without loading client dotenv files;
+  dotenv using the vendored agent bootstrap, without loading client dotenv files;
   programmatic calls leave initialization to their host.
   The retained generator is not currently used by cloud-pi application startup
   or its development workflow. Live generation is not a build/test prerequisite. `buildGeneratedModel` and

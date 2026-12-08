@@ -9,7 +9,7 @@ export { wrapTmuxPassthrough } from "./multiplexers/tmux";
 
 /** Pass a control sequence through tmux, leaving direct-terminal output unchanged. */
 export function wrapTmuxPassthroughIfNeeded(payload: string, env: NodeJS.ProcessEnv = Bun.env): string {
-	return tmuxMultiplexer.isInside(env) ? wrapTmuxPassthrough(payload) : payload;
+  return tmuxMultiplexer.isInside(env) ? wrapTmuxPassthrough(payload) : payload;
 }
 
 const CLIENT_TERMTYPE_NAME = /^([A-Za-z][A-Za-z0-9._+-]*)(?=\s|\(|$)/u;
@@ -22,10 +22,10 @@ const CLIENT_TERMTYPE_NAME = /^([A-Za-z][A-Za-z0-9._+-]*)(?=\s|\(|$)/u;
 const CLIENT_TERMINAL_TIMEOUT_MS = 2_000;
 /** Client `TERM` values that name their emulator; tmux records this on every version. */
 const CLIENT_TERMNAME_PROGRAMS: ReadonlyArray<readonly [RegExp, string]> = [
-	[/^xterm-kitty$/u, "kitty"],
-	[/^xterm-ghostty$/u, "ghostty"],
-	[/^xterm-rex$/u, "rex"],
-	[/^wezterm$/u, "wezterm"],
+  [/^xterm-kitty$/u, "kitty"],
+  [/^xterm-ghostty$/u, "ghostty"],
+  [/^xterm-rex$/u, "rex"],
+  [/^wezterm$/u, "wezterm"],
 ];
 let cachedClientTerminalNames: readonly string[] | undefined;
 
@@ -37,53 +37,53 @@ let cachedClientTerminalNames: readonly string[] | undefined;
  * answers `tmux 3.4`) while `TERM` still identifies the emulator.
  */
 export function tmuxClientProgramsFromReport(report: string): string[] {
-	// Split before trimming: an empty terminal type leaves the line starting with the tab.
-	const [termtype = "", termname = ""] = report.split("\t");
-	const programs: string[] = [];
-	const program = CLIENT_TERMTYPE_NAME.exec(termtype.trim())?.[1];
-	if (program) programs.push(program);
-	const term = termname.trim().toLowerCase();
-	const termProgram = CLIENT_TERMNAME_PROGRAMS.find(([pattern]) => pattern.test(term))?.[1];
-	if (termProgram) programs.push(termProgram);
-	return programs;
+  // Split before trimming: an empty terminal type leaves the line starting with the tab.
+  const [termtype = "", termname = ""] = report.split("\t");
+  const programs: string[] = [];
+  const program = CLIENT_TERMTYPE_NAME.exec(termtype.trim())?.[1];
+  if (program) programs.push(program);
+  const term = termname.trim().toLowerCase();
+  const termProgram = CLIENT_TERMNAME_PROGRAMS.find(([pattern]) => pattern.test(term))?.[1];
+  if (termProgram) programs.push(termProgram);
+  return programs;
 }
 
 function queryTmuxClientTerminalNames(env: NodeJS.ProcessEnv): readonly string[] {
-	const tmux = $which("tmux", { PATH: env.PATH });
-	if (!tmux) return [];
-	try {
-		const result = Bun.spawnSync([tmux, "display-message", "-p", "#{client_termtype}\t#{client_termname}"], {
-			env,
-			stdout: "pipe",
-			stderr: "ignore",
-			timeout: CLIENT_TERMINAL_TIMEOUT_MS,
-			killSignal: "SIGKILL",
-		});
-		if (result.exitCode !== 0) return [];
-		return tmuxClientProgramsFromReport(result.stdout.toString());
-	} catch {
-		return [];
-	}
+  const tmux = $which("tmux", { PATH: env.PATH });
+  if (!tmux) return [];
+  try {
+    const result = Bun.spawnSync([tmux, "display-message", "-p", "#{client_termtype}\t#{client_termname}"], {
+      env,
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: CLIENT_TERMINAL_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
+    if (result.exitCode !== 0) return [];
+    return tmuxClientProgramsFromReport(result.stdout.toString());
+  } catch {
+    return [];
+  }
 }
 
 const TMUX_COMMAND_TIMEOUT_MS = 500;
 
 /** Run a tmux command against the current server; its stdout, or null on failure. */
 function runTmux(args: string[], env: NodeJS.ProcessEnv): string | null {
-	const tmux = $which("tmux", { PATH: env.PATH });
-	if (!tmux) return null;
-	try {
-		const result = Bun.spawnSync([tmux, ...args], {
-			env,
-			stdout: "pipe",
-			stderr: "ignore",
-			timeout: TMUX_COMMAND_TIMEOUT_MS,
-			killSignal: "SIGKILL",
-		});
-		return result.exitCode === 0 ? result.stdout.toString() : null;
-	} catch {
-		return null;
-	}
+  const tmux = $which("tmux", { PATH: env.PATH });
+  if (!tmux) return null;
+  try {
+    const result = Bun.spawnSync([tmux, ...args], {
+      env,
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: TMUX_COMMAND_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
+    return result.exitCode === 0 ? result.stdout.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -95,21 +95,21 @@ function runTmux(args: string[], env: NodeJS.ProcessEnv): string | null {
  * IPC query runs once per process and degrades to `[]` when unavailable.
  */
 export function resolveTmuxClientTerminalNames(env: NodeJS.ProcessEnv = Bun.env): readonly string[] {
-	if (!tmuxMultiplexer.isInside(env) || isBunTestRuntime()) return [];
-	cachedClientTerminalNames ??= queryTmuxClientTerminalNames(env);
-	return cachedClientTerminalNames;
+  if (!tmuxMultiplexer.isInside(env) || isBunTestRuntime()) return [];
+  cachedClientTerminalNames ??= queryTmuxClientTerminalNames(env);
+  return cachedClientTerminalNames;
 }
 
 let cachedPanePassthrough: { key: string; allowed: boolean } | undefined;
 
 function queryTmuxPaneAllowsPassthrough(env: NodeJS.ProcessEnv): boolean {
-	const pane = env.TMUX_PANE;
-	const target = pane ? ["-t", pane] : [];
-	const value = runTmux(["show-options", "-Apqv", ...target, "allow-passthrough"], env)?.trim();
-	if (value === undefined) return false;
-	// tmux before 3.3 has no `allow-passthrough` option (`-q` prints nothing)
-	// and always forwards DCS passthrough.
-	return value === "" || value === "on" || value === "all";
+  const pane = env.TMUX_PANE;
+  const target = pane ? ["-t", pane] : [];
+  const value = runTmux(["show-options", "-Apqv", ...target, "allow-passthrough"], env)?.trim();
+  if (value === undefined) return false;
+  // tmux before 3.3 has no `allow-passthrough` option (`-q` prints nothing)
+  // and always forwards DCS passthrough.
+  return value === "" || value === "on" || value === "all";
 }
 
 /**
@@ -121,11 +121,11 @@ function queryTmuxPaneAllowsPassthrough(env: NodeJS.ProcessEnv): boolean {
  * `false` outside tmux or when the query fails.
  */
 export function tmuxPaneAllowsPassthrough(env: NodeJS.ProcessEnv = Bun.env): boolean {
-	const tmux = env.TMUX;
-	if (!tmux) return false;
-	const key = `${tmux}\0${env.TMUX_PANE ?? ""}`;
-	if (cachedPanePassthrough?.key !== key) {
-		cachedPanePassthrough = { key, allowed: queryTmuxPaneAllowsPassthrough(env) };
-	}
-	return cachedPanePassthrough.allowed;
+  const tmux = env.TMUX;
+  if (!tmux) return false;
+  const key = `${tmux}\0${env.TMUX_PANE ?? ""}`;
+  if (cachedPanePassthrough?.key !== key) {
+    cachedPanePassthrough = { key, allowed: queryTmuxPaneAllowsPassthrough(env) };
+  }
+  return cachedPanePassthrough.allowed;
 }

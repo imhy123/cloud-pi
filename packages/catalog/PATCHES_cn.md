@@ -32,6 +32,10 @@ JSON 保持无注释，KDL 保留上游注释；两者均纳入清单。
 - 构建：tsup 输出 ESM 与声明文件，覆盖根入口、文档化子路径及所有
   `src/**` 模块。`@oh-my-pi/pi-utils` 与 `@oh-my-pi/omptype` 从 workspace 源码
   打包，不通过私有源码路径解析。
+- `src/compat/{auth,behavior,cascade,providers,taxonomy}.ts` 的裸 JSON 导入：
+  这 5 个文件刻意保留上游不带 `with { type: "json" }` 的 `import rules from "./rules.json"`，
+  以在 `SOURCES.json` 中维持 `verbatim` 状态。调用方与测试统一通过 tsup 构建的 `dist/`
+  或 Vitest（两者均内联 JSON）加载 `@cloud-pi/catalog`，刻意不支持原生 Node ESM 直接执行原始 `src/compat/*.ts`。
 
 ## 工具与宿主集成
 
@@ -46,7 +50,7 @@ JSON 保持无注释，KDL 保留上游注释；两者均纳入清单。
   `generateModels({ provider?, host?, outputPath? })` 接受 `generation-host.ts`
   定义的可选凭证、发现预处理和 GitLab 模型 hook。CLI `--host` 加载本地 ESM
   默认导出，错误 hook 在生成前拒绝。缺少 hook 时使用环境凭证与快照/种子回退，
-  不再由占位函数抛错。CLI 以 `agent` 角色显式初始化 dotenv，
+  不再由占位函数抛错。CLI 使用 vendored agent 初始化器显式加载 dotenv，
   不加载客户端 dotenv；程序调用由宿主决定初始化。
   该生成器保留用于维护，cloud-pi 的应用启动与开发流程暂未使用；
   在线生成不是构建/测试前置条件；保留 `buildGeneratedModel` 和

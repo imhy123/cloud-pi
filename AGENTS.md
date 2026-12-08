@@ -15,10 +15,19 @@ research-phase part of cloud-pi.
 ## Repository layout
 
 - `packages/*` — workspace packages; `packages/tui` is `@cloud-pi/tui`,
-  `packages/catalog` is `@cloud-pi/catalog`, and `packages/models` is
-  `@cloud-pi/models`.
+  `packages/catalog` is `@cloud-pi/catalog`, `packages/models` is
+  `@cloud-pi/models`, `packages/protocol` is `@cloud-pi/protocol`, and
+  `packages/pi-ai-adapter` is `@cloud-pi/pi-ai-adapter`.
+- `packages/web-ui` — `@cloud-pi/web-ui`, the shared React web UI, design
+  primitives, and browser protocol adapter.
 - `packages/vendor/omp/*` — private Node.js workspaces vendoring the shared
   `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` dependency closure.
+- `packages/utils` — original cloud-pi utilities; the root entry is platform-neutral,
+  and `@cloud-pi/utils/node` is Node-only. Keep Node imports out of the root graph.
+  Applications use common/utils for shared host behavior; vendor pi-utils is
+  reserved for migrated TUI/catalog/models code, not direct application imports.
+- `apps/client-web` — `@cloud-pi/client-web`, the Vite React SPA.
+- `apps/client-electron` — `@cloud-pi/client-electron`, the Electron client shell (with shared `~/.cloud-pi/client` config and local tool/LLM runtime).
 - `apps/*` — workspace applications.
 - `demo/` — research demos, outside the npm workspaces.
 
@@ -78,7 +87,15 @@ headers remain authoritative for individual files and exceptions.
 | `packages/vendor/omp/omptype` | omp `packages/omptype` | omp v18.18.7 |
 | `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
 | client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
-| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.5.2 dependencies, not vendored source |
+| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.7.0 dependencies, not vendored source |
+| Web/Electron clients | DeepSeek Harness (`dsh`) `apps/web`, `apps/desktop`, selected `packages/client/*` | dsh `v0.2.3-alpha.4`; no Cordis runtime; consumes `@cloud-pi/protocol` directly |
+
+Partner distributions (server, CLI, Electron, future mobile) must remain
+zero-fork via declarative brand/bundle manifests (`cloud-pi.brand.yaml` and
+`BrandConfig` injection, including configurable auto-update feeds per install
+method). `cloud-pi` stays the primary product identity; partner branding
+(partner name, logo, icon, theme, bundled capabilities) is additive/co-branded
+on top of it (following the `Welcome` component pattern in `client-tui`).
 
 New cloud-pi code must not acquire an upstream attribution merely because it
 imports a migrated package. Conversely, copied fragments must not lose their
@@ -110,13 +127,16 @@ Run from the repository root:
 
 ```sh
 npm install
+npm run format        # format non-verbatim source/config/style files with Biome (excludes SOURCES.json verbatim)
+npm run format:check  # check formatting without modifying files
+npm run test:format   # verify SOURCES.json verbatim exclusion rules
 npm run typecheck   # typecheck every workspace package
 npm run test        # test every workspace package
 npm run verify      # typecheck + build + tests + distribution smoke tests
 ```
 
 The root `build` builds migrated libraries in dependency order; `test:dist`
-checks TUI, catalog and models distributions. `example` targets the TUI examples.
+checks utils, TUI, catalog and models distributions. `example` targets the TUI examples.
 Use `-w <package>` to address one workspace directly:
 
 ```sh
@@ -130,6 +150,9 @@ npm run gen:compat -w @cloud-pi/catalog   # offline KDL regeneration
 npm run build -w @cloud-pi/models
 npm run test -w @cloud-pi/models
 npm run test:dist -w @cloud-pi/models
+npm run build -w @cloud-pi/protocol
+npm run test -w @cloud-pi/protocol
+npm run test:dist -w @cloud-pi/protocol
 ```
 
 ### Examples
@@ -141,3 +164,47 @@ no build or package install is required:
 npm run example -- 08-image   # from the repository root
 npm run 08-image              # from packages/tui/examples
 ```
+
+## Web and Electron migration
+
+The web UI and Electron shell use the DeepSeek Harness (`dsh`) baseline
+`dsh-v0.2.3-alpha.4` (`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`). Keep the
+`cloud-pi` provenance headers, `SOURCES.json`, `PATCHES.md`, and
+`PATCHES_cn.md` in each package synchronized with retained files. Do not import
+`@deepseek-ai/*` or Cordis; the web/Electron clients consume
+`@cloud-pi/protocol` directly. Browser (`web`) attachments use server
+`models.yml` and a server-local execution environment, while TUI, headless, and
+Electron clients share `~/.cloud-pi/client` (`models.yml`, `client.yml`, and
+optional per-type `client.<type>.yml` overrides initialized under an exclusive
+file lock) and negotiate client-side model and tool execution via
+`hello.commands.accepts`.
+
+## Multi-client identity, concurrency, and long-term auth/control plane
+
+- **Layered client configuration**: `~/.cloud-pi/client/client.yml` holds shared
+  `common` settings (including the persistent `common.clientId` UUID) alongside
+  `tui` and `electron` sections; optional `client.<type>.yml` files override
+  matching YAML paths. All writes run under `.client.yml.lock` + atomic rename.
+- **Two-tier identity**:
+  - `clientId` (`common.clientId`): persistent owner identity shared across
+    client types on the same machine so TUI and Electron can list and hand off
+    their sessions.
+  - `instanceId` (`${clientId}.${clientType}.${pid}`): per-process participant
+    identifier passed in `hello`. TCP `remoteAddress:remotePort` is attached to
+    the Chord connection principal purely for logging/debugging and never used as
+    a durable identity key.
+- **Per-conversation server isolation**: Server `AttachmentManager` tracks
+  concurrent connections via per-conversation `ConversationSlot`s (currently
+  enforcing `exclusive` single-writer ownership while reserving `writers`/`readers`
+  sets for future multi-writer or single-writer-multi-reader collaboration),
+  persists bindings (`ownerClientId`, `ownerUserId`, `acl`, `epoch`, `lastInstanceId`)
+  in SQLite via `ConversationBindingDoc` (no JSON binding file), installs
+  per-conversation virtual providers (`cloud-pi-client:conv:<id>`) that stay
+  invisible to other attachments, and routes `envFor(conversationId, cwd)` per
+  conversation.
+- **Long-term User Auth / ACL & distributed directory**: Future releases will
+  introduce an authentication and ACL layer above `clientId`. Authenticated users
+  will access all conversations associated with their `ownerUserId` or ACL
+  grants (plus transition-era multi-`clientId` lookup) across multiple distributed
+  `cloud-pi` server/SQLite nodes indexed by a centralized control-plane/directory
+  database.

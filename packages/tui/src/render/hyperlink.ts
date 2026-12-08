@@ -28,15 +28,15 @@ type HyperlinkMode = "off" | "auto" | "always";
 let hyperlinkMode: HyperlinkMode = "auto";
 
 export interface FileLinkConfig {
-	scheme?: string;
-	host?: string;
+  scheme?: string;
+  host?: string;
 }
 
 interface FileUriOptions {
-	line?: number;
-	col?: number;
-	/** Native image open actions need a local file URL rather than a desktop handler. */
-	local?: boolean;
+  line?: number;
+  col?: number;
+  /** Native image open actions need a local file URL rather than a desktop handler. */
+  local?: boolean;
 }
 
 let fileLinkTarget: { scheme: string; host: string } | undefined;
@@ -53,34 +53,34 @@ const FILE_LINK_HOST = /^[A-Za-z0-9._-]+(?::\d{1,5})?$/;
  * scheme or host logs a warning and keeps ordinary links.
  */
 export function applyFileLinkSetting(
-	config: FileLinkConfig = {
-		scheme: Bun.env.PI_LINK_SCHEME,
-		host: Bun.env.PI_LINK_HOST,
-	},
+  config: FileLinkConfig = {
+    scheme: Bun.env.PI_LINK_SCHEME,
+    host: Bun.env.PI_LINK_HOST,
+  },
 ): void {
-	fileLinkTarget = undefined;
-	if (!config.scheme) return;
-	const scheme = config.scheme.toLowerCase();
-	if (!FILE_LINK_SCHEME.test(scheme)) {
-		logger.warn("Invalid PI_LINK_SCHEME; using ordinary file links", { scheme: config.scheme });
-		return;
-	}
-	const host = config.host || os.hostname();
-	if (!FILE_LINK_HOST.test(host)) {
-		logger.warn("Invalid PI_LINK_HOST; using ordinary file links", { host });
-		return;
-	}
-	fileLinkTarget = { scheme, host };
+  fileLinkTarget = undefined;
+  if (!config.scheme) return;
+  const scheme = config.scheme.toLowerCase();
+  if (!FILE_LINK_SCHEME.test(scheme)) {
+    logger.warn("Invalid PI_LINK_SCHEME; using ordinary file links", { scheme: config.scheme });
+    return;
+  }
+  const host = config.host || os.hostname();
+  if (!FILE_LINK_HOST.test(host)) {
+    logger.warn("Invalid PI_LINK_HOST; using ordinary file links", { host });
+    return;
+  }
+  fileLinkTarget = { scheme, host };
 }
 
 /** Stable 8-char hex ID derived from a URI — hints terminals to coalesce identical adjacent links. */
 function buildLinkId(uri: string): string {
-	let h = 0;
-	for (let i = 0; i < uri.length; i++) {
-		// FNV-1a-inspired mix — good enough for a UI hint, no deps
-		h = (Math.imul(31, h) + uri.charCodeAt(i)) | 0;
-	}
-	return (h >>> 0).toString(16).padStart(8, "0");
+  let h = 0;
+  for (let i = 0; i < uri.length; i++) {
+    // FNV-1a-inspired mix — good enough for a UI hint, no deps
+    h = (Math.imul(31, h) + uri.charCodeAt(i)) | 0;
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
 }
 
 /**
@@ -92,19 +92,19 @@ function buildLinkId(uri: string): string {
  * render such a path without a link rather than throw while it rebuilds.
  */
 export function tryFileUri(filePath: string, opts?: FileUriOptions): string | undefined {
-	try {
-		const fileUrl = url.pathToFileURL(filePath);
-		if (!fileLinkTarget || opts?.local) return fileUrl.href;
-		// Preserve UNC servers so the handler can reconstruct the network path.
-		const targetPath = fileUrl.host ? `//${fileUrl.host}${fileUrl.pathname}` : fileUrl.pathname;
-		const position = new URLSearchParams();
-		if (opts?.line !== undefined) position.set("line", String(opts.line));
-		if (opts?.col !== undefined) position.set("col", String(opts.col));
-		const query = position.size ? `?${position}` : "";
-		return `${fileLinkTarget.scheme}://${fileLinkTarget.host}${targetPath}${query}`;
-	} catch {
-		return undefined;
-	}
+  try {
+    const fileUrl = url.pathToFileURL(filePath);
+    if (!fileLinkTarget || opts?.local) return fileUrl.href;
+    // Preserve UNC servers so the handler can reconstruct the network path.
+    const targetPath = fileUrl.host ? `//${fileUrl.host}${fileUrl.pathname}` : fileUrl.pathname;
+    const position = new URLSearchParams();
+    if (opts?.line !== undefined) position.set("line", String(opts.line));
+    if (opts?.col !== undefined) position.set("col", String(opts.col));
+    const query = position.size ? `?${position}` : "";
+    return `${fileLinkTarget.scheme}://${fileLinkTarget.host}${targetPath}${query}`;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -128,28 +128,28 @@ export function tryFileUri(filePath: string, opts?: FileUriOptions): string | un
  * target on the `file:` branch, or a lone surrogate on the `vscode://` branch.
  */
 export function fileUriForTerminal(
-	filePath: string,
-	opts: { line?: number; col?: number } | undefined,
-	terminalId: TerminalId,
+  filePath: string,
+  opts: { line?: number; col?: number } | undefined,
+  terminalId: TerminalId,
 ): string | undefined {
-	if (fileLinkTarget || terminalId !== "vscode") return tryFileUri(filePath, opts);
-	// vscode:// takes a filesystem path with forward slashes. Encode each
-	// segment independently so separators and a Windows drive colon stay
-	// structural while reserved bytes in file names cannot become URI syntax.
-	try {
-		const asPath = filePath.replace(/\\/gu, "/");
-		const encodedPath = asPath
-			.split("/")
-			.map((segment, index) => (index === 0 && /^[a-z]:$/iu.test(segment) ? segment : encodeURIComponent(segment)))
-			.join("/");
-		const position =
-			opts?.line === undefined ? "" : opts.col === undefined ? `:${opts.line}` : `:${opts.line}:${opts.col}`;
-		return `vscode://file${encodedPath.startsWith("/") ? "" : "/"}${encodedPath}${position}`;
-	} catch {
-		// `encodeURIComponent` throws URIError on a lone surrogate, which a
-		// model-authored path can carry; the row keeps its text and loses the link.
-		return undefined;
-	}
+  if (fileLinkTarget || terminalId !== "vscode") return tryFileUri(filePath, opts);
+  // vscode:// takes a filesystem path with forward slashes. Encode each
+  // segment independently so separators and a Windows drive colon stay
+  // structural while reserved bytes in file names cannot become URI syntax.
+  try {
+    const asPath = filePath.replace(/\\/gu, "/");
+    const encodedPath = asPath
+      .split("/")
+      .map((segment, index) => (index === 0 && /^[a-z]:$/iu.test(segment) ? segment : encodeURIComponent(segment)))
+      .join("/");
+    const position =
+      opts?.line === undefined ? "" : opts.col === undefined ? `:${opts.line}` : `:${opts.line}:${opts.col}`;
+    return `vscode://file${encodedPath.startsWith("/") ? "" : "/"}${encodedPath}${position}`;
+  } catch {
+    // `encodeURIComponent` throws URIError on a lone surrogate, which a
+    // model-authored path can carry; the row keeps its text and loses the link.
+    return undefined;
+  }
 }
 
 /**
@@ -162,17 +162,17 @@ export function fileUriForTerminal(
  * Uses the last policy pushed by the host, defaulting to `"auto"`.
  */
 export function isHyperlinkEnabled(): boolean {
-	return resolveHyperlinkMode(hyperlinkMode);
+  return resolveHyperlinkMode(hyperlinkMode);
 }
 
 function resolveHyperlinkMode(mode: HyperlinkMode): boolean {
-	if (mode === "off") return false;
-	if (mode === "always") return true;
-	// auto: respect the detected capability (immutable snapshot, not the mutable
-	// runtime flag that applyHyperlinkSetting overwrites) and NO_COLOR.
-	if (Bun.env.NO_COLOR) return false;
-	if (!process.stdout.isTTY) return false;
-	return DETECTED_TERMINAL_HYPERLINKS;
+  if (mode === "off") return false;
+  if (mode === "always") return true;
+  // auto: respect the detected capability (immutable snapshot, not the mutable
+  // runtime flag that applyHyperlinkSetting overwrites) and NO_COLOR.
+  if (Bun.env.NO_COLOR) return false;
+  if (!process.stdout.isTTY) return false;
+  return DETECTED_TERMINAL_HYPERLINKS;
 }
 
 /**
@@ -188,27 +188,27 @@ function resolveHyperlinkMode(mode: HyperlinkMode): boolean {
  * back to the last policy pushed by the host.
  */
 export function applyHyperlinkSetting(mode?: unknown): void {
-	if (mode === "off" || mode === "auto" || mode === "always") hyperlinkMode = mode;
-	setTerminalHyperlinks(isHyperlinkEnabled());
+  if (mode === "off" || mode === "auto" || mode === "always") hyperlinkMode = mode;
+  setTerminalHyperlinks(isHyperlinkEnabled());
 }
 
 function safeHyperlinkUri(uri: string): string | undefined {
-	if (!uri || /[\x00-\x1f\x7f]/.test(uri)) return undefined;
-	return uri;
+  if (!uri || /[\x00-\x1f\x7f]/.test(uri)) return undefined;
+  return uri;
 }
 
 function wrapHyperlinkCore(uri: string, displayText: string, terminator: typeof ST | typeof BEL): string {
-	// Do not double-wrap if the text already embeds an OSC 8 sequence.
-	if (displayText.includes("\x1b]8;")) return displayText;
-	const safeUri = safeHyperlinkUri(uri);
-	if (!safeUri) return displayText;
-	const id = buildLinkId(safeUri);
-	return `${OSC}8;id=${id};${safeUri}${terminator}${displayText}${OSC}8;;${terminator}`;
+  // Do not double-wrap if the text already embeds an OSC 8 sequence.
+  if (displayText.includes("\x1b]8;")) return displayText;
+  const safeUri = safeHyperlinkUri(uri);
+  if (!safeUri) return displayText;
+  const id = buildLinkId(safeUri);
+  return `${OSC}8;id=${id};${safeUri}${terminator}${displayText}${OSC}8;;${terminator}`;
 }
 
 function wrapHyperlink(uri: string, displayText: string): string {
-	if (!isHyperlinkEnabled()) return displayText;
-	return wrapHyperlinkCore(uri, displayText, ST);
+  if (!isHyperlinkEnabled()) return displayText;
+  return wrapHyperlinkCore(uri, displayText, ST);
 }
 
 /**
@@ -218,7 +218,7 @@ function wrapHyperlink(uri: string, displayText: string): string {
  * terminal control bytes, or `displayText` already contains an OSC 8 sequence.
  */
 export function uriHyperlink(uri: string, displayText: string): string {
-	return wrapHyperlink(uri, displayText);
+  return wrapHyperlink(uri, displayText);
 }
 
 /**
@@ -226,14 +226,14 @@ export function uriHyperlink(uri: string, displayText: string): string {
  * `www.example.com` inputs are linked as `https://www.example.com`.
  */
 export function urlHyperlink(url: string, displayText: string): string {
-	const normalized = url.match(/^www\./i) ? `https://${url}` : url;
-	try {
-		const parsed = new URL(normalized);
-		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return displayText;
-		return wrapHyperlink(parsed.href, displayText);
-	} catch {
-		return displayText;
-	}
+  const normalized = url.match(/^www\./i) ? `https://${url}` : url;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return displayText;
+    return wrapHyperlink(parsed.href, displayText);
+  } catch {
+    return displayText;
+  }
 }
 
 /**
@@ -244,15 +244,15 @@ export function urlHyperlink(url: string, displayText: string): string {
  * out by pushing the `"off"` policy.
  */
 export function urlHyperlinkAlways(url: string, displayText: string): string {
-	if (hyperlinkMode === "off") return displayText;
-	const normalized = url.match(/^www\./i) ? `https://${url}` : url;
-	try {
-		const parsed = new URL(normalized);
-		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return displayText;
-		return wrapHyperlinkCore(parsed.href, displayText, BEL);
-	} catch {
-		return displayText;
-	}
+  if (hyperlinkMode === "off") return displayText;
+  const normalized = url.match(/^www\./i) ? `https://${url}` : url;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return displayText;
+    return wrapHyperlinkCore(parsed.href, displayText, BEL);
+  } catch {
+    return displayText;
+  }
 }
 
 /**
@@ -269,6 +269,6 @@ export function urlHyperlinkAlways(url: string, displayText: string): string {
  * @param opts - Optional line/col position (custom handlers use query params; VS Code uses a path suffix)
  */
 export function fileHyperlink(filePath: string, displayText: string, opts?: { line?: number; col?: number }): string {
-	const uri = fileUriForTerminal(filePath, opts, TERMINAL.id);
-	return uri ? wrapHyperlink(uri, displayText) : displayText;
+  const uri = fileUriForTerminal(filePath, opts, TERMINAL.id);
+  return uri ? wrapHyperlink(uri, displayText) : displayText;
 }

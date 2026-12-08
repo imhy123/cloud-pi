@@ -4,8 +4,8 @@
 import type { ParsedSlashCommand } from "../types";
 
 export interface ParsedSubcommand {
-	verb: string;
-	rest: string;
+  verb: string;
+  rest: string;
 }
 
 /**
@@ -15,27 +15,26 @@ export interface ParsedSubcommand {
  * `/foo bar` and `/foo:bar` map to `{ name: "foo", args: "bar" }`.
  */
 export function parseSlashCommand(text: string): ParsedSlashCommand | null {
-	if (!text.startsWith("/")) return null;
-	const body = text.slice(1);
-	if (!body) return null;
-	const firstWhitespace = body.search(/\s/);
-	const firstColon = body.indexOf(":");
-	const firstSeparator =
-		firstWhitespace === -1 ? firstColon : firstColon === -1 ? firstWhitespace : Math.min(firstWhitespace, firstColon);
-	if (firstSeparator === -1) return { name: body, args: "", text };
-	return {
-		name: body.slice(0, firstSeparator),
-		args: body.slice(firstSeparator + 1).trim(),
-		text,
-	};
+  if (!text.startsWith("/")) return null;
+  const body = text.slice(1);
+  if (!body) return null;
+  const firstWhitespace = body.search(/\s/);
+  const firstColon = body.indexOf(":");
+  const firstSeparator =
+    firstWhitespace === -1 ? firstColon : firstColon === -1 ? firstWhitespace : Math.min(firstWhitespace, firstColon);
+  if (firstSeparator === -1) return { name: body, args: "", text };
+  return {
+    name: body.slice(0, firstSeparator),
+    args: body.slice(firstSeparator + 1).trim(),
+    text,
+  };
 }
 
 /** Split `<verb> <rest>` on the first whitespace; lowercases `verb`. */
 export function parseSubcommand(input: string): ParsedSubcommand {
-	const trimmed = input.trim();
-	if (!trimmed) return { verb: "", rest: "" };
-	const spaceIdx = trimmed.search(/\s/);
-	if (spaceIdx === -1) return { verb: trimmed.toLowerCase(), rest: "" };
-	return { verb: trimmed.slice(0, spaceIdx).toLowerCase(), rest: trimmed.slice(spaceIdx + 1).trim() };
+  const trimmed = input.trim();
+  if (!trimmed) return { verb: "", rest: "" };
+  const spaceIdx = trimmed.search(/\s/);
+  if (spaceIdx === -1) return { verb: trimmed.toLowerCase(), rest: "" };
+  return { verb: trimmed.slice(0, spaceIdx).toLowerCase(), rest: trimmed.slice(spaceIdx + 1).trim() };
 }
-

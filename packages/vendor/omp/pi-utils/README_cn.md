@@ -25,19 +25,15 @@
 ```ts
 import { initializeEnvironment } from "@oh-my-pi/pi-utils";
 
-initializeEnvironment({ role: "client" }); // or role: "agent"
+initializeEnvironment();
 ```
 
-`role` 选择 `client` 或 `agent`（兼容默认值为 `agent`）。
-文件优先级从低到高：`~/.env`、`~/.cloud-pi/.env`、
-`~/.cloud-pi/<role>/.env`、工作目录的 `.env`；已有非空进程环境变量优先于全部文件。
-不加载另一角色的目录。`cwd`、`home` 覆盖项目与 home dotenv 目录。
-`configDir` 仅覆盖公共 dotenv 目录及 client 的基目录：client 使用
-`<configDir>/client`，不受 `PI_CODING_AGENT_DIR` 影响。agent 使用 `getAgentDir()`，
-保留上游 `PI_CODING_AGENT_DIR`、profile、XDG 解析规则，不受 `configDir` 覆盖。
-`roleDir` 可显式覆盖任意角色目录。
-重复初始化忽略。客户端和服务端 CLI 在动态加载应用前初始化；示例源码 preload
-只安装运行时加载支持。导入 catalog 不初始化环境；其生成 CLI 显式选择 `agent`。
+文件优先级从低到高为 home `.env`、公共配置 `.env`、由 `getAgentDir()`
+解析的 agent `.env`、项目 `.env`，已有非空进程值优先。
+`cwd`、`home`、`configDir`、`agentDir` 可分别覆盖对应来源，重复初始化忽略。
+vendored 辅助保留上游 agent 目录及 profile 解析，不增加 client 角色。
+应用 CLI 使用独立的 `@cloud-pi/utils/node` 初始化和目录规则。
+导入 catalog 不初始化环境，其维护用生成 CLI 显式调用此初始化器。
 
 TODO：后续评估保留的上游 `APP_URL`（`https://omp.sh/`）、工具包 `VERSION`
 与 `USER_AGENT`（`omp/<version>`），核实网关归属和 provider 兼容要求后再调整。

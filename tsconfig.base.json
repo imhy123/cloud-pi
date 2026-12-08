@@ -1,24 +1,24 @@
 {
-	"compilerOptions": {
-		"target": "ES2024",
-		"module": "ESNext",
-		"lib": ["ES2025", "DOM", "DOM.AsyncIterable"],
-		"moduleResolution": "Bundler",
-		"paths": {
-			"@cloud-pi/common": ["./packages/common/src/index.ts"]
-		},
-		"allowImportingTsExtensions": true,
-		"moduleDetection": "force",
-		"strict": true,
-		"noImplicitOverride": true,
-		"noFallthroughCasesInSwitch": true,
-		"skipLibCheck": true,
-		"allowArbitraryExtensions": true,
-		"verbatimModuleSyntax": true,
-		"resolveJsonModule": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"noEmit": true,
-		"types": ["node"]
-	}
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "ESNext",
+    "lib": ["ES2025", "DOM", "DOM.AsyncIterable"],
+    "moduleResolution": "Bundler",
+    "paths": {
+      "@cloud-pi/common": ["./packages/common/src/index.ts"]
+    },
+    "allowImportingTsExtensions": true,
+    "moduleDetection": "force",
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "allowArbitraryExtensions": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"]
+  }
 }

@@ -12,17 +12,17 @@
 import type { BunShim } from "./bun";
 
 declare global {
-	const Bun: BunShim;
+  const Bun: BunShim;
 
-	type Timer = NodeJS.Timeout;
-	type Dict<T = unknown> = Record<string, T>;
+  type Timer = NodeJS.Timeout;
+  type Dict<T = unknown> = Record<string, T>;
 
-	namespace Bun {
-		interface WhichOptions {
-			cwd?: string;
-			PATH?: string;
-		}
-	}
+  namespace Bun {
+    interface WhichOptions {
+      cwd?: string;
+      PATH?: string;
+    }
+  }
 }
 
 export {};

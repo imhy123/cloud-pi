@@ -1,22 +1,22 @@
 {
-	"extends": "../tsconfig.json",
-	"compilerOptions": {
-		"paths": {
-			"@oh-my-pi/pi-utils": ["../../vendor/omp/pi-utils/src/index.ts"],
-			"@oh-my-pi/pi-utils/*": ["../../vendor/omp/pi-utils/src/*"],
-			"@oh-my-pi/pi-natives": ["../src/compat/natives.ts"],
-			"@oh-my-pi/pi-natives/path": ["../../vendor/omp/pi-utils/src/natives-path.ts"],
-			"@oh-my-pi/pi-ai": ["../src/compat/pi-ai.ts"],
-			"@oh-my-pi/pi-agent-core": ["../src/compat/pi-agent-core.ts"],
-			"@cloud-pi/tui": ["../src/index.ts"],
-			"@cloud-pi/tui/theme": ["../src/theme/index.ts"],
-			"@cloud-pi/tui/components": ["../entries/components.ts"],
-			"@cloud-pi/tui/render": ["../src/render/index.ts"],
-			"@cloud-pi/tui/image": ["../entries/image.ts"],
-			"@cloud-pi/tui/notifications": ["../entries/notifications.ts"],
-			"@cloud-pi/tui/multiplexers": ["../entries/multiplexers.ts"],
-			"@cloud-pi/tui/keys": ["../src/keys.ts"]
-		}
-	},
-	"include": ["**/*.ts", "../src/compat/bun-globals.d.ts"]
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@oh-my-pi/pi-utils": ["../../vendor/omp/pi-utils/src/index.ts"],
+      "@oh-my-pi/pi-utils/*": ["../../vendor/omp/pi-utils/src/*"],
+      "@oh-my-pi/pi-natives": ["../src/compat/natives.ts"],
+      "@oh-my-pi/pi-natives/path": ["../../vendor/omp/pi-utils/src/natives-path.ts"],
+      "@oh-my-pi/pi-ai": ["../src/compat/pi-ai.ts"],
+      "@oh-my-pi/pi-agent-core": ["../src/compat/pi-agent-core.ts"],
+      "@cloud-pi/tui": ["../src/index.ts"],
+      "@cloud-pi/tui/theme": ["../src/theme/index.ts"],
+      "@cloud-pi/tui/components": ["../entries/components.ts"],
+      "@cloud-pi/tui/render": ["../src/render/index.ts"],
+      "@cloud-pi/tui/image": ["../entries/image.ts"],
+      "@cloud-pi/tui/notifications": ["../entries/notifications.ts"],
+      "@cloud-pi/tui/multiplexers": ["../entries/multiplexers.ts"],
+      "@cloud-pi/tui/keys": ["../src/keys.ts"]
+    }
+  },
+  "include": ["**/*.ts", "../src/compat/bun-globals.d.ts"]
 }

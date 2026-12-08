@@ -1,13 +1,4 @@
-import {
-  Container,
-	Editor,
-	getEditorTheme,
-	initTheme,
-	matchesKey,
-	ProcessTerminal,
-	Text,
-	TUI,
-} from "@cloud-pi/tui";
+import { Container, Editor, getEditorTheme, initTheme, matchesKey, ProcessTerminal, Text, TUI } from "@cloud-pi/tui";
 
 await initTheme();
 
@@ -24,17 +15,16 @@ tui.setFocus(editor);
 
 editor.setBorderStyle("claude");
 editor.onSubmit = text => {
-	transcript.addChild(new Text(`You said: ${text}`, 1, 0));
-	tui.requestRender();
+  transcript.addChild(new Text(`You said: ${text}`, 1, 0));
+  tui.requestRender();
 };
 
-
 tui.addInputListener(data => {
-	if (matchesKey(data, "ctrl+c")) {
-		tui.stop();
-		process.exit(0);
-	}
-	return undefined;
+  if (matchesKey(data, "ctrl+c")) {
+    tui.stop();
+    process.exit(0);
+  }
+  return undefined;
 });
 
 tui.start();

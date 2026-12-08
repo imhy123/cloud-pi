@@ -7,14 +7,14 @@
  */
 
 export const ThinkingLevel = {
-	Inherit: "inherit",
-	Off: "off",
-	Minimal: "minimal",
-	Low: "low",
-	Medium: "medium",
-	High: "high",
-	XHigh: "xhigh",
-	Max: "max",
+  Inherit: "inherit",
+  Off: "off",
+  Minimal: "minimal",
+  Low: "low",
+  Medium: "medium",
+  High: "high",
+  XHigh: "xhigh",
+  Max: "max",
 } as const;
 
 export type ThinkingLevel = (typeof ThinkingLevel)[keyof typeof ThinkingLevel];
