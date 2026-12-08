@@ -1,5 +1,5 @@
 // cloud-pi-vendor: adapted copy of oh-my-pi packages/utils/src/env.ts
-// (commit e325ffc73ab8; v18.18.7). Node environment access; explicit role bootstrap preserves upstream agent directory resolution and isolates client dotenv.
+// (commit e325ffc73ab8; v18.18.7). Node environment access and opt-in bootstrap; retain upstream agent dotenv resolution with explicit host path overrides.
 // See PATCHES.md.
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -372,10 +372,8 @@ export function withOmpOtelEnv<T>(fn: () => T): T {
 }
 
 export interface EnvironmentOptions {
-	/** Selects the role directory; omitted retains the agent default. */
-	role?: "client" | "agent";
-	/** Overrides the selected role directory, independently of configDir. */
-	roleDir?: string;
+	/** Overrides the agent dotenv directory; defaults to upstream getAgentDir(). */
+	agentDir?: string;
 	cwd?: string;
 	home?: string;
 	/** Overrides the shared dotenv directory; agent defaults still follow getAgentDir(). */
@@ -395,11 +393,7 @@ export function initializeEnvironment(options: EnvironmentOptions = {}): void {
 	const homeEnv = parseEnvFile(path.join(options.home ?? os.homedir(), ".env"));
 	const configDir = options.configDir ?? getConfigRootDir();
 	const piEnv = parseEnvFile(path.join(configDir, ".env"));
-	const role = options.role ?? "agent";
-	const roleDir = options.roleDir ?? (
-		role === "agent" ? getAgentDir() : path.join(configDir, "client")
-	);
-	const roleEnv = parseEnvFile(path.join(roleDir, ".env"));
+	const agentEnv = parseEnvFile(path.join(options.agentDir ?? getAgentDir(), ".env"));
 	const projectEnv = parseEnvFile(path.join(options.cwd ?? getProjectDir(), ".env"));
 
 	for (const key of Object.keys(process.env)) {
@@ -409,7 +403,7 @@ export function initializeEnvironment(options: EnvironmentOptions = {}): void {
 		}
 	}
 
-	for (const file of [projectEnv, roleEnv, piEnv, homeEnv]) {
+	for (const file of [projectEnv, agentEnv, piEnv, homeEnv]) {
 		for (const key in file) {
 			if (isMacosMallocStackLoggingEnvName(key)) {
 				continue;

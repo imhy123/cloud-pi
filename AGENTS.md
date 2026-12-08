@@ -15,10 +15,14 @@ research-phase part of cloud-pi.
 ## Repository layout
 
 - `packages/*` — workspace packages; `packages/tui` is `@cloud-pi/tui`,
-  `packages/catalog` is `@cloud-pi/catalog`, and `packages/models` is
-  `@cloud-pi/models`.
+  `packages/catalog` is `@cloud-pi/catalog`, `packages/models` is
+  `@cloud-pi/models`, and `packages/protocol` is `@cloud-pi/protocol`.
 - `packages/vendor/omp/*` — private Node.js workspaces vendoring the shared
   `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` dependency closure.
+- `packages/utils` — original cloud-pi utilities; the root entry is platform-neutral,
+  and `@cloud-pi/utils/node` is Node-only. Keep Node imports out of the root graph.
+  Applications use common/utils for shared host behavior; vendor pi-utils is
+  reserved for migrated TUI/catalog/models code, not direct application imports.
 - `apps/*` — workspace applications.
 - `demo/` — research demos, outside the npm workspaces.
 
@@ -78,7 +82,7 @@ headers remain authoritative for individual files and exceptions.
 | `packages/vendor/omp/omptype` | omp `packages/omptype` | omp v18.18.7 |
 | `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
 | client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
-| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.5.2 dependencies, not vendored source |
+| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.7.0 dependencies, not vendored source |
 
 New cloud-pi code must not acquire an upstream attribution merely because it
 imports a migrated package. Conversely, copied fragments must not lose their
@@ -116,7 +120,7 @@ npm run verify      # typecheck + build + tests + distribution smoke tests
 ```
 
 The root `build` builds migrated libraries in dependency order; `test:dist`
-checks TUI, catalog and models distributions. `example` targets the TUI examples.
+checks utils, TUI, catalog and models distributions. `example` targets the TUI examples.
 Use `-w <package>` to address one workspace directly:
 
 ```sh
@@ -130,6 +134,9 @@ npm run gen:compat -w @cloud-pi/catalog   # offline KDL regeneration
 npm run build -w @cloud-pi/models
 npm run test -w @cloud-pi/models
 npm run test:dist -w @cloud-pi/models
+npm run build -w @cloud-pi/protocol
+npm run test -w @cloud-pi/protocol
+npm run test:dist -w @cloud-pi/protocol
 ```
 
 ### Examples

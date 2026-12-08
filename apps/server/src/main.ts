@@ -3,19 +3,26 @@ import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
+import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { getAgentDir } from "@oh-my-pi/pi-utils/dirs";
+import { getAgentDir, closeModelExchangeLog, configureLogging, configureModelExchangeLog, flushLogging } from "@cloud-pi/utils/node";
+import { createChordService, type ChordService } from "./chord/service.ts";
 import { createDemoServer } from "./http-server.ts";
+import { SERVER_TOKEN_ENV } from "@cloud-pi/protocol";
 import { claimInstance, stopInstance } from "./instance.ts";
+import { installServerProviders } from "./models/providers.ts";
+import { ServerModelsService } from "./models/service.ts";
 import type { ServerOptions } from "./options.ts";
 
 export async function runServer(options: ServerOptions): Promise<void> {
-	const agentDirectory = getAgentDir();
+	const agentDirectory = options.dir ?? getAgentDir();
 	if (options.command === "stop") {
 		console.log(await stopInstance(agentDirectory) ? "cloud-pi server stopped" : "cloud-pi server is not running");
 		return;
 	}
 	let harness: Harness | undefined;
+	let serverModels: ServerModelsService | undefined;
+	let chord: ChordService | undefined;
 	let transport: ReturnType<typeof createDemoServer> | undefined;
 	let instance: Awaited<ReturnType<typeof claimInstance>> | undefined;
 	let closing: Promise<void> | undefined;
@@ -30,12 +37,31 @@ export async function runServer(options: ServerOptions): Promise<void> {
 			process.off("SIGINT", onSignal);
 			process.off("SIGTERM", onSignal);
 			try {
-				await transport?.close();
+				try {
+					instance?.markStopping();
+				} finally {
+					try {
+						await transport?.close();
+					} finally {
+						await chord?.close();
+					}
+				}
 			} finally {
 				try {
 					await harness?.close(BACKGROUND_CONTEXT);
 				} finally {
-					await instance?.close();
+					try {
+						// Close all model streams before closing the standalone LLM log so the final response is not lost.
+						closeModelExchangeLog();
+						flushLogging();
+					} finally {
+						try {
+							// Dispose the server model registry cache before releasing the instance lock.
+							serverModels?.dispose();
+						} finally {
+							await instance?.close();
+						}
+					}
 				}
 			}
 		})();
@@ -43,16 +69,49 @@ export async function runServer(options: ServerOptions): Promise<void> {
 	}
 	try {
 		instance = await claimInstance(agentDirectory, close);
-		const dataDirectory = process.env.CLOUD_PI_DATA_DIR ?? agentDirectory;
-		await mkdir(dataDirectory, { recursive: true });
+		await mkdir(agentDirectory, { recursive: true });
+		const logsDirectory = join(agentDirectory, "logs");
+		configureLogging({ directory: logsDirectory });
+		configureModelExchangeLog({
+			directory: logsDirectory,
+			enabled: /^(?:1|true|yes|on)$/i.test(process.env.CLOUD_PI_LOG_LLM?.trim() ?? ""),
+		});
+		// Load server-owned agentDir/models.yml offline before opening Harness; missing or invalid configs never block startup.
+		serverModels = new ServerModelsService({ agentDir: agentDirectory });
+		await serverModels.load();
+		const currentServerModels = serverModels;
+		const modelsSummary = currentServerModels.summary();
+		if (modelsSummary.error || modelsSummary.diagnostics.length > 0) {
+			const codes = modelsSummary.diagnostics.map(item => item.code).join(", ") || modelsSummary.error;
+			console.warn(`server models.yml diagnostics: ${codes}`);
+		}
+		const models = createModels();
+		installServerProviders(models, currentServerModels.registry, currentServerModels.configured);
+		const registry = createRegistry();
+		registry.install(CodingTools);
 		harness = await Harness.open(
-			await openNodeSqliteStorage(join(dataDirectory, "server.sqlite")),
-			{ models: createModels(), registry: createRegistry() },
+			await openNodeSqliteStorage(join(agentDirectory, "server.sqlite")),
+			{
+				models,
+				registry,
+				env: ({ cwd }) => {
+					if (!chord) throw new Error("client execution attachment is not available");
+					return chord.manager.envFor(cwd);
+				},
+			},
 			BACKGROUND_CONTEXT,
 		);
 		const currentHarness = harness;
 		const conversation = await harness.root(BACKGROUND_CONTEXT);
-		harness.resume();
+		chord = await createChordService({
+			harness,
+			models,
+			agentDir: agentDirectory,
+			context: BACKGROUND_CONTEXT,
+			serverModels: currentServerModels.protocolModels(),
+		});
+		const token = process.env[SERVER_TOKEN_ENV];
+		if (!token) console.warn(`${SERVER_TOKEN_ENV} is not set; Chord clients cannot attach`);
 		transport = createDemoServer(async () => {
 			const inspection = await currentHarness.inspect(BACKGROUND_CONTEXT);
 			return {
@@ -61,8 +120,9 @@ export async function runServer(options: ServerOptions): Promise<void> {
 				scheduling: inspection.scheduling,
 				tasks: inspection.tasks.length,
 				submissions: inspection.submissions.length,
+				models: modelsSummary,
 			};
-		});
+		}, chord, token);
 		const server = transport.server;
 		await new Promise<void>((resolve, reject) => {
 			server.once("error", reject);
@@ -71,11 +131,14 @@ export async function runServer(options: ServerOptions): Promise<void> {
 				resolve();
 			});
 		});
-		instance.markReady();
+		const host = options.listen.includes(":") ? `[${options.listen}]` : options.listen;
+		const address = server.address();
+		if (!address || typeof address === "string") throw new Error("Missing server address");
+		const url = `http://${host}:${address.port}`;
+		instance.markReady(url);
 		process.once("SIGINT", onSignal);
 		process.once("SIGTERM", onSignal);
-		const host = options.listen.includes(":") ? `[${options.listen}]` : options.listen;
-		console.log(`cloud-pi server listening on http://${host}:${options.port} (WebSocket at /)`);
+		console.log(`cloud-pi server listening on ${url} (Chord at /chord)`);
 	} catch (error) {
 		await close();
 		throw error;

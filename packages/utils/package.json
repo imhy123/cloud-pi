@@ -1,0 +1,46 @@
+{
+	"name": "@cloud-pi/utils",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Shared cloud-pi utilities with separate platform-neutral and Node entries",
+	"type": "module",
+	"license": "MIT",
+	"sideEffects": false,
+	"engines": {
+		"node": ">=24.0.0"
+	},
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./node": {
+			"browser": null,
+			"types": "./dist/node/index.d.ts",
+			"import": "./dist/node/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"src",
+		"LICENSE",
+		"README.md",
+		"README_cn.md",
+		"SOURCES.json"
+	],
+	"scripts": {
+		"build": "tsup",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"test:dist": "node scripts/test-dist.mjs",
+		"test": "node --test test/*.test.ts"
+	},
+	"dependencies": {
+		"@oh-my-pi/pi-utils": "18.18.7"
+	},
+	"devDependencies": {
+		"tsup": "^9.0.0",
+		"esbuild": "0.28.2"
+	}
+}

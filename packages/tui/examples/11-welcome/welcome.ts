@@ -9,7 +9,7 @@
 // Directives above `### art` configure the banner:
 //
 //   @color gradient|text   gradient = animated gradient + shine (default)
-//   @version v0.1.0
+//   @version v0.0.1
 //   @tip Tip: Ctrl+C exits Cloud-Pi.
 import { readFile } from "node:fs/promises";
 import {
@@ -26,14 +26,14 @@ import {
 await initTheme();
 
 const APP_NAME = "Cloud-Pi";
-const DEFAULT_VERSION = "v0.1.0";
+const DEFAULT_VERSION = "v0.0.1";
 const DEFAULT_TIP = "Tip: Ctrl+C exits Cloud-Pi.";
 
 /** Homepage shown beside the version, in plain text. */
 const HOMEPAGE = "cloud-pi.com";
 
 /** Partner / custom-edition label shown beside the wordmark; empty hides it. */
-const EDITION: string = "Vibyte Buddy";
+const EDITION: string = "Vibyte Code";
 /** Partner version shown on the row under the label; empty hides just that row. */
 const EDITION_VERSION: string = "v0.0.1";
 /** Columns between the wordmark and the partner block. */

@@ -94,6 +94,11 @@ export class Database {
 	constructor(file: string, options: DatabaseOptions = {}) {
 		const busyTimeoutMs = options.busyTimeoutMs ?? getDbBusyTimeoutMs();
 		validateInteger("busyTimeoutMs", busyTimeoutMs, 0);
+		if (options.create === false && file !== ":memory:" && !fs.existsSync(file)) {
+			const error = new Error(`SQLITE_CANTOPEN: unable to open database file: ${file}`) as NodeJS.ErrnoException;
+			error.code = "SQLITE_CANTOPEN";
+			throw error;
+		}
 		this.#db = new DatabaseSync(file, { readOnly: options.readonly === true });
 		try {
 			this.#db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
@@ -127,7 +132,11 @@ export class Database {
 				this.#db.exec("COMMIT");
 				return result;
 			} catch (error) {
-				this.#db.exec("ROLLBACK");
+				try {
+					this.#db.exec("ROLLBACK");
+				} catch {
+					// Transaction may already be rolled back by SQLite (e.g. ON CONFLICT ROLLBACK / I/O error).
+				}
 				throw error;
 			}
 		};

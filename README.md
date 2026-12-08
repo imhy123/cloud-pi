@@ -3,8 +3,122 @@
 A team- and device-shared coding agent: pi's core runs in the cloud, thin clients run
 locally, and a session can be handed between a laptop and the cloud at any moment.
 
-**Status: design phase.** No code yet. This document records the design as it currently
-stands, including the parts that are unresolved.
+**Status: early implementation.** The design sections below remain the long-term
+target. The first durable round trip is implemented: the server owns the
+pi-durable Harness, SQLite transcript, scheduling and tool wrappers; the attached
+client owns the selected model request, credentials, workspace and read/write/
+edit/bash execution. Chord carries the authenticated execution and conversation
+contracts.
+
+## Running the first durable round trip
+
+Authority is split by process:
+
+- **Client**: `~/.cloud-pi/client/models.yml`, provider credentials and headers,
+  provider HTTP traffic, the launch working directory, filesystem and child
+  processes. It runs pi-ai providers and a local `NodeExecutionEnv`; it does not
+  run an agent loop or a second Harness.
+- **Server**: pi-durable Harness, SQLite database, input admission, transcript,
+  generation/tool task scheduling, and the CodingTools wrappers. It has no
+  provider credential and never falls back to a server-local workspace or shell.
+
+```sh
+export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
+npm run build
+npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240
+# another terminal, same token
+npm run client -- --host ws://127.0.0.1:10240
+```
+
+The Chord endpoint is `/chord`. The token is sent in the WebSocket handshake
+`Authorization` header; it is separate from the loopback instance stop token.
+The client keeps its stable (non-secret) identity in
+`~/.cloud-pi/client/client-id`. One execution attachment owns the root
+conversation; a different identity is rejected rather than silently stealing it.
+
+Model selection is the first chat row of the first **configured** provider in
+`@cloud-pi/models` composition order (not necessarily the first YAML line).
+Image, embedding, tiny and other non-chat rows are skipped. Startup loads the
+offline catalog; it does not run discovery. A three-line built-in configuration
+works:
+
+```yaml
+# ~/.cloud-pi/client/models.yml
+providers:
+  opencode-go:
+    apiKey: OPENCODE_GO_API_KEY
+```
+
+A custom OpenAI-compatible endpoint keeps the same omp shape:
+
+```yaml
+providers:
+  fixture:
+    baseUrl: http://127.0.0.1:11434/v1
+    api: openai-completions
+    apiKey: LOCAL_KEY
+    models:
+      - id: local-model
+        name: Local Model
+        api: openai-completions
+        contextWindow: 32768
+        maxTokens: 8192
+```
+
+Supported execution APIs in this milestone: OpenAI Chat Completions, OpenAI
+Responses, Anthropic Messages, Google Generative AI, Google Vertex and Azure
+OpenAI Responses where the installed pi-ai adapter supports them. Other catalog
+APIs and models whose required compat cannot be translated are rejected with a
+localized error; there is no generic OpenAI fallback. `auth: oauth` and
+`transport: pi-native` remain metadata: OAuth login, request execution through
+the omp gateway, and full provider parity are not implemented.
+
+The workspace is the client's launch directory. Tool effects, spill files and
+child processes stay there. `read`, `write`, `edit` and `bash` are the original
+pi-durable CodingTools; only their execution environment is remote. `glob` is not
+part of pi-durable 1.5.2's four CodingTools.
+
+Offline and failure behavior: missing/invalid models.yml leaves the TUI,
+settings, local commands and drafts usable but disables remote prompts with a
+localized explanation. Missing token/server/model shows the same local state
+instead of blocking startup. `/clear` only clears local display;
+`/abort` cancels the durable run, provider HTTP request and client shell; Ctrl+C
+still quits and disposes client operations. A disconnected lease cannot run
+queued work; reconnecting the same identity creates a new epoch and reconciles
+the committed transcript.
+
+Limits: distributed side effects are not exactly-once. pi-durable records tool
+intent before execution but cannot atomically commit an external write or shell
+command. A client that disappears mid-effect yields an interrupted/unknown
+outcome and unsafe work is not replayed automatically. Server restart keeps the
+durable database and conversation binding; it does not resume an interrupted
+provider stream or shell command on a different client. Full account/pairing,
+multi-client collaboration, model failover, `/models`, client/server model
+policy and source synchronization remain future work.
+
+Connection ownership and recovery: each WebSocket owns a distinct runtime lease;
+closing it cancels its operations. Model identities are based on the persisted client
+ID, not the attachment epoch. The Harness resumes only after that client's provider
+is installed. An interrupted generation can make a new HTTP request after recovery;
+unsafe shell/file effects retain pi-durable's non-replay-safe policy.
+
+Transport progress is acknowledged in order with bounded event/batch and queue bytes.
+Malformed sequence gaps fail the operation. TUI progress comes from committed `pi.live`
+documents; older transcript entries load through history pagination and remain locally
+available. If a submission acknowledgement is lost, retry the same message: the client
+retains its request ID across reconnects and does not silently admit a second input.
+
+Keyless endpoints (`auth: none`) and `authHeader: false` suppress generated auth
+headers while retaining explicitly configured headers. `whenThinking`, `extraBody`,
+effort maps/routing and budget overrides are translated per request. Other explicit
+compat fields unsupported by the installed transport fail clearly, instead of being
+silently discarded. Concurrent first launches publish one complete client identity.
+
+Chord plugins, pi-durable extensions and p2 app compatibility are distinct:
+Chord supplies links, contracts and facets; pi-durable supplies the durable
+Harness and extensions such as CodingTools; `@p2/app/v1/*` is not implemented.
+
+
 
 ---
 
@@ -177,7 +291,7 @@ A compact declaration can use a named preset plus overrides:
 {
   "type": "hello",
   "protocolVersion": 1,
-  "client": { "type": "tui", "version": "0.0.0" },
+  "client": { "type": "tui", "version": "0.0.1" },
   "platform": { "os": "linux", "arch": "x64", "distribution": "debian", "release": "trixie" },
   "capabilities": {
     "preset": "tui-normal@1",
@@ -327,7 +441,7 @@ The first transport demo is implemented. From the repository root:
 
 ```sh
 npm install
-npm run build -w @oh-my-pi/pi-utils
+npm run build -w @cloud-pi/utils
 npm run server -- start
 # In another terminal:
 npm run client
@@ -350,6 +464,10 @@ npm run client -- server stop
 
 `--listen` is a bind address/hostname and `--port` is an integer from 1 to 65535.
 `CLOUD_PI_LISTEN` and `CLOUD_PI_PORT` supply defaults; CLI flags take precedence.
+The server writes diagnostics under `<agentDir>/logs`. Set `CLOUD_PI_LOG_LLM=1`
+to also record each complete model request and terminal response as JSONL in
+`logs/llm.<date>.<pid>.log[.N]`; it is off by default because prompts and tool
+results can contain sensitive project content.
 The client `--host` accepts a complete `ws://` or `wss://` URL, defaults to
 `ws://127.0.0.1:10240`, and does not affect local mock management commands. Serving `wss://`
 requires a TLS-terminating proxy; this demo server itself listens over plain HTTP/WS.
@@ -357,22 +475,42 @@ requires a TLS-terminating proxy; this demo server itself listens over plain HTT
 Client `server start` / `server stop` are **mocks**: they print a localized message describing
 future server-executable discovery and invocation, change no process, and do not launch the TUI.
 Real start/stop commands currently belong to `npm run server`. One server instance is managed
-per resolved agent directory (`~/.cloud-pi/agent` by default). A private, mode-0600
-`server-instance.json` records its PID and a random control token. `stop` uses a separate,
-loopback-only HTTP control listener, even when the business listener binds all interfaces;
-it requests graceful shutdown rather than sending a signal to a recorded PID. Ctrl+C and
-SIGTERM use the same cleanup path, closing WebSocket peers, HTTP listeners, and the Harness.
-If an unclean exit leaves a stale record, inspect it and remove it before restarting; startup
-refuses to overwrite an existing record. Use the same agent-directory/profile configuration
-when stopping the instance.
+per resolved agent directory (`~/.cloud-pi/agent` by default). A dedicated SQLite
+exclusive transaction in `server-instance-lock.sqlite` holds ownership for the process
+lifetime; the OS releases it after a crash. Keep this lock database on disk.
+A private, mode-0600 `server-instance.json` is published by atomic replacement and
+records the instance ID, version, PID, control token/port, startup state, and business
+URL once ready. The JSON is discovery metadata, not the ownership lock.
 
-The TUI starts without waiting for a server. Connection status is localized; failure or
-subsequent disconnect leaves the editor and local commands usable. There is a five-second
-connection/hello deadline, no automatic reconnection yet, and exit closes the connection.
-A client sends `hello` with type `tui` and its package version; the server returns `hello_ack`.
-This is only a connectivity check, not the full §4.5 handshake: editor input is not sent to
-the agent, and settings, credentials, and model requests are not exchanged. Remote
-WebSocket authentication is not implemented; the default bind remains loopback.
+`stop` verifies the instance ID, PID, and version through an authenticated `/info`
+request on a separate loopback-only control listener, then requests graceful shutdown.
+The control listener stays local even when the business listener binds all interfaces;
+no signal is sent to a recorded PID. Ctrl+C and SIGTERM share cleanup of WebSocket
+peers, HTTP listeners, and the Harness. Startup and stop reclaim stale new-format
+registrations only while holding the ownership lock. A busy lock is never stolen;
+malformed records and unverifiable live legacy records require manual inspection.
+
+The agent root defaults to `~/.cloud-pi/agent`. Both start and stop accept `--agent-dir PATH`;
+precedence is `--agent-dir` > `PI_CODING_AGENT_DIR` > the default directory. This selects the
+entire root: configuration, credentials, models, sessions, database, and instance control.
+Relative paths resolve against the launch working directory. `--agent-dir` takes effect before
+dotenv loading, so `<dir>/.env` supplies agent-specific defaults. Client configuration
+stays under `~/.cloud-pi/client` and ignores this variable.
+
+Different directories and ports allow independent instances (run starts in separate terminals):
+
+```sh
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-a" --port 10240
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-b" --port 10241
+npm run server -- stop --agent-dir "$HOME/.cloud-pi/agent-b"
+```
+
+Use the same agent directory when stopping; no business port is needed.
+
+The TUI starts independently of the server and reconnects with bounded backoff.
+Authenticated Chord at `/chord` replaces the old JSON hello-only demo; the original
+WebSocket path returns an explicit upgrade error. See the running guide above for
+client-local models/tools, lease ownership, and durable recovery behavior.
 
 ---
 

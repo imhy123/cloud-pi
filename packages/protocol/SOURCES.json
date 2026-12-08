@@ -1,0 +1,140 @@
+{
+	"upstreamTag": "v18.18.7",
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "PATCHES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "PATCHES_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "package.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "cloud-pi workspace file; see PATCHES.md."
+		},
+		{
+			"file": "src/capabilities.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Client types, display capability presets, and tool descriptors; no upstream provenance."
+		},
+		{
+			"file": "src/commands.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Unified command/reply message schemas, command catalog, and peer capability lists; no upstream provenance."
+		},
+		{
+			"file": "src/content.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Typed conversation message and content block schemas; no upstream provenance."
+		},
+		{
+			"file": "src/contracts/conversation.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Chord Conversation RPC contract composed from command and reply messages; no upstream provenance."
+		},
+		{
+			"file": "src/contracts/runtime.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Chord Runtime RPC contract composed from command and reply messages; no upstream provenance."
+		},
+		{
+			"file": "src/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Public barrel for cloud-pi unified command/reply protocol and Chord contracts; no upstream provenance."
+		},
+		{
+			"file": "src/models.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Secret-free ModelInfo and ModelErrorMeta schemas aligned with @cloud-pi/models; no upstream provenance."
+		},
+		{
+			"file": "src/protocol.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Protocol constants, bounded wire primitives, and command/reply envelope types; no upstream provenance."
+		},
+		{
+			"file": "test/protocol.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Unified command/reply schema, command catalog, preset, and allowlist tests."
+		}
+	]
+}

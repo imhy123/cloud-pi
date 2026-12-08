@@ -24,7 +24,7 @@ the workspace package by name; npm links the local copy:
 ```json
 {
 	"dependencies": {
-		"@cloud-pi/tui": "^0.1.0"
+		"@cloud-pi/tui": "^0.0.1"
 	}
 }
 ```

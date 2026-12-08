@@ -292,6 +292,10 @@ export class TtyWriter {
 	#worker: Worker;
 	#stopped = false;
 	constructor(fd: number) {
+		// Strip host --input-type flags so the eval'd CJS worker can call require().
+		const execArgv = process.execArgv.filter((arg, index, args) =>
+			!arg.startsWith("--input-type=") && arg !== "--input-type" && args[index - 1] !== "--input-type",
+		);
 		this.#worker = new Worker(`
 			const fs = require("node:fs");
 			const { parentPort, workerData } = require("node:worker_threads");
@@ -312,7 +316,7 @@ export class TtyWriter {
 				if (remaining) Atomics.sub(state, 0, remaining);
 				Atomics.notify(state, 0);
 			});
-		`, { eval: true, workerData: { fd, state: this.#state.buffer } });
+		`, { eval: true, execArgv, workerData: { fd, state: this.#state.buffer } });
 		this.#worker.on("error", () => { Atomics.store(this.#state, 1, 1); Atomics.notify(this.#state, 0); });
 		this.#worker.on("exit", () => { if (!this.#stopped) Atomics.store(this.#state, 1, 1); Atomics.notify(this.#state, 0); });
 		this.#worker.unref();

@@ -1,4 +1,4 @@
-import { initializeEnvironment } from "@oh-my-pi/pi-utils/env";
+import { initializeEnvironment } from "@cloud-pi/utils/node";
 import { parseClientArgs } from "./cli-options";
 import { VERSION } from "./version";
 

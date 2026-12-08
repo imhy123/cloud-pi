@@ -126,3 +126,20 @@ describe("Windows marker timeout grace", () => {
 		} finally { normalizer.flush(); vi.useRealTimers(); }
 	});
 });
+
+describe("Bun compatibility regressions", () => {
+	it("anchors Glob patterns to the full path", async () => {
+		const { Glob } = await import("../src/compat/bun");
+		const tsGlob = new Glob("*.ts");
+		expect(tsGlob.match("foo.ts")).toBe(true);
+		expect(tsGlob.match("a/b/foo.ts.bak")).toBe(false);
+		const braceGlob = new Glob("{a,b}");
+		expect(braceGlob.match("a")).toBe(true);
+		expect(braceGlob.match("cat")).toBe(false);
+	});
+
+	it("throws ENOENT synchronously from spawn when command is missing", async () => {
+		const { spawn } = await import("../src/compat/bun");
+		expect(() => spawn({ cmd: ["__cloud_pi_missing_binary_for_test__"] })).toThrow(/ENOENT/);
+	});
+});

@@ -2,6 +2,7 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"paths": {
+			"@cloud-pi/utils/node": ["../utils/src/node/index.ts"],
 			"@cloud-pi/models": ["./src/index.ts"],
 			"@cloud-pi/models/*": ["./src/*"],
 			"@cloud-pi/catalog": ["../catalog/src/index.ts"],

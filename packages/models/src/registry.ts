@@ -1,5 +1,5 @@
 // cloud-pi-models: adapted copy of oh-my-pi packages/coding-agent/src/config/model-registry.ts
-// (commit e325ffc73ab8; v18.18.7). Focused lifecycle with generation-guarded refresh, cancellable credentials, late header resolution and upstream discovered-model merges.
+// (commit e325ffc73ab8; v18.18.7). Focused lifecycle with generation-guarded refresh, cancellable credentials, late header/auth policy resolution and upstream discovered-model merges.
 // See PATCHES.md.
 /**
  * Model registry: loads omp-compatible models.yml, composes the offline
@@ -7,7 +7,6 @@
  */
 import type { Api, Model, ModelSpec } from "@cloud-pi/catalog/types";
 import { buildDiscoveredModel, buildModel } from "@cloud-pi/catalog/build";
-import { collapseBuiltVariants } from "@cloud-pi/catalog/compat/collapse";
 import { providerEntry } from "@cloud-pi/catalog/compat/providers";
 import { getBundledModels, getBundledProviders } from "@cloud-pi/catalog/models";
 import {
@@ -125,6 +124,10 @@ export interface ModelsSnapshot {
 }
 
 export interface ResolvedRequestAuth {
+	/** Whether the transport may synthesize an Authorization header. Explicit headers still win. */
+	readonly authHeader?: boolean;
+	/** Explicit keyless configuration, not an unresolved or missing API key. */
+	readonly keyless?: boolean;
 	readonly apiKey?: string;
 	readonly headers?: Record<string, string>;
 }
@@ -214,23 +217,6 @@ function toDiagnostics(error: ConfigError): ModelsDiagnostic[] {
 	];
 }
 
-function mergeProviderOverride(base: ProviderOverride | undefined, override: ProviderOverride): ProviderOverride {
-	return {
-		baseUrl: override.baseUrl ?? base?.baseUrl,
-		baseUrlApis: override.baseUrlApis ?? base?.baseUrlApis,
-		apiKey: override.apiKey ?? base?.apiKey,
-		authHeader: override.authHeader ?? base?.authHeader,
-		headers: override.headers || base?.headers ? { ...base?.headers, ...override.headers } : undefined,
-		compat: override.compat ? mergeCompat(base?.compat, override.compat) : base?.compat,
-		remoteCompaction: mergeRemoteCompactionConfig(base?.remoteCompaction, override.remoteCompaction),
-		transport: override.transport ?? base?.transport,
-		guardrailIdentifier: override.guardrailIdentifier ?? base?.guardrailIdentifier,
-		guardrailVersion: override.guardrailVersion ?? base?.guardrailVersion,
-		guardrailTrace: override.guardrailTrace ?? base?.guardrailTrace,
-		requestMetadata: override.requestMetadata ?? base?.requestMetadata,
-	};
-}
-
 /**
  * omp-compatible model registry over an explicit config and cache path.
  * Construction performs no I/O; call {@link load} explicitly.
@@ -248,6 +234,7 @@ export class ModelsRegistry {
 	#providerOrder: string[] = [];
 	#providerStates = new Map<string, ProviderRefreshState>();
 	#diagnostics: ModelsDiagnostic[] = [];
+	#providerDiagnostics = new Map<string, ModelsDiagnostic[]>();
 	#generation = 0;
 	#operation = new AbortController();
 	#disposed = false;
@@ -271,6 +258,7 @@ export class ModelsRegistry {
 		const generation = ++this.#generation;
 		const result: LoadResult<ModelsConfig> = this.#configFile.tryLoad();
 		this.#diagnostics = [];
+		this.#providerDiagnostics.clear();
 		if (result.status === "error") {
 			this.#diagnostics.push(...toDiagnostics(result.error));
 			this.#config = EMPTY_CONFIG;
@@ -295,7 +283,11 @@ export class ModelsRegistry {
 		const providers = this.#providerOrder.map(provider => this.#providerSummary(provider));
 		return {
 			providers,
-			diagnostics: [...this.#diagnostics, ...this.#stateDiagnostics()],
+			diagnostics: [
+				...this.#diagnostics,
+				...[...this.#providerDiagnostics.values()].flat(),
+				...this.#stateDiagnostics(),
+			],
 		};
 	}
 
@@ -330,6 +322,9 @@ export class ModelsRegistry {
 			: await resolveConfigHeaders(model.headers, signal);
 		signal.throwIfAborted();
 		return {
+			...(this.#config.keylessProviders.has(model.provider) ? { keyless: true } : {}),
+			...(this.#config.overrides.get(model.provider)?.authHeader !== undefined
+				? { authHeader: this.#config.overrides.get(model.provider)!.authHeader } : {}),
 			...(apiKey !== undefined ? { apiKey } : {}),
 			...(headers !== undefined ? { headers } : {}),
 		};
@@ -559,22 +554,27 @@ export class ModelsRegistry {
 		let result: ModelResolutionResult<Api> | undefined;
 
 		if (strategy === "offline") {
-			const apiKey = await this.#resolveApiKey(provider, false, this.#operation.signal);
-			this.#assertGeneration(generation);
-			const credentialScoped = isCredentialScopedModelCacheProvider(provider);
 			if (!existsSync(this.cachePath)) {
 				// Inspecting a missing configuration/cache must not create a database.
 				models = base;
 			} else if (configured) {
+				const apiKey = await this.#resolveApiKey(provider, false, this.#operation.signal);
+				this.#assertGeneration(generation);
 				result = await resolveProviderModels(this.#configuredOptions(configured, base, apiKey), "offline");
 				models = result.models;
-			} else if (descriptor && (!credentialScoped || apiKey !== undefined)) {
-				result = await resolveProviderModels(this.#descriptorOptions(descriptor, base, apiKey), "offline");
-				models = result.models;
+			} else if (descriptor) {
+				const credentialScoped = isCredentialScopedModelCacheProvider(provider);
+				const apiKey = credentialScoped ? await this.#resolveApiKey(provider, false, this.#operation.signal) : undefined;
+				this.#assertGeneration(generation);
+				if (!credentialScoped || apiKey !== undefined) {
+					result = await resolveProviderModels(this.#descriptorOptions(descriptor, base, apiKey), "offline");
+					models = result.models;
+				}
 			}
 			this.#assertGeneration(generation);
 			if (result) this.#recordState(provider, result, strategy);
 		} else {
+			this.#providerDiagnostics.delete(provider);
 			const apiKey = await this.#resolveApiKey(provider, true, this.#operation.signal);
 			this.#assertGeneration(generation);
 			const keyless = this.#config.keylessProviders.has(provider);
@@ -632,7 +632,8 @@ export class ModelsRegistry {
 			models = result.models;
 			this.#recordState(provider, result, strategy);
 			if (result.fetchError) {
-				this.#diagnostics.push(
+				this.#addProviderDiagnostic(
+					provider,
 					diagnostic("discovery.failed", "warning", `Model discovery failed for ${provider}`, {
 						provider,
 					}),
@@ -700,7 +701,8 @@ export class ModelsRegistry {
 					}));
 				} catch (error) {
 					if (!signal?.aborted && error instanceof UnsupportedDiscoveryCapabilityError) {
-						this.#diagnostics.push(
+						this.#addProviderDiagnostic(
+							config.provider,
 							diagnostic(
 								"discovery.unsupported-capability",
 								"warning",
@@ -735,9 +737,19 @@ export class ModelsRegistry {
 		const resolveHeaders = this.#headerResolver(provider);
 		const baseUrl = this.getProviderBaseUrl(provider);
 		if (!resolveHeaders || !baseUrl) return fetch;
-		const origin = new URL(baseUrl).origin;
+		let origin: string;
+		try {
+			origin = new URL(baseUrl).origin;
+		} catch {
+			return fetch;
+		}
 		return async (input, init) => {
-			const url = new URL(input instanceof Request ? input.url : String(input));
+			let url: URL;
+			try {
+				url = new URL(input instanceof Request ? input.url : String(input));
+			} catch {
+				return fetch(input, init);
+			}
 			// Descriptor metadata fallback sites must not receive provider credentials.
 			if (url.origin !== origin) return fetch(input, init);
 			const headers = new Headers(input instanceof Request ? input.headers : undefined);
@@ -857,10 +869,9 @@ export class ModelsRegistry {
 				models: [],
 				error: "unknown provider",
 			};
-			this.#providerStates.set(provider, state);
-			this.#diagnostics.push(
+			this.#providerDiagnostics.set(provider, [
 				diagnostic("refresh.unknown-provider", "warning", `Unknown provider "${provider}"`, { provider }),
-			);
+			]);
 			return state;
 		}
 		const generation = this.#generation;
@@ -946,6 +957,12 @@ export class ModelsRegistry {
 			}
 		}
 		return diagnostics;
+	}
+
+	#addProviderDiagnostic(provider: string, entry: ModelsDiagnostic): void {
+		const list = this.#providerDiagnostics.get(provider) ?? [];
+		list.push(entry);
+		this.#providerDiagnostics.set(provider, list);
 	}
 }
 

@@ -15,6 +15,13 @@ export function buildClientSlashCommands(t: ClientLocale["t"]): SlashCommandSpec
 			handle: (_command, runtime) => runtime.showSettings(),
 		},
 		{
+			name: "abort",
+			description: t("commands.abort.description"),
+			handle: (_command, runtime) => {
+				runtime.abort();
+			},
+		},
+		{
 			name: "quit",
 			description: t("commands.quit.description"),
 			handle: (_command, runtime) => runtime.quit(),

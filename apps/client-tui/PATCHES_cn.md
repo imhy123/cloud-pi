@@ -41,3 +41,57 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
 
 `src/cli-options.ts` 解析临时 `--language` 覆盖；`main.ts` 暴露 `startClient`，
 由 CLI 传入启动选项，不修改配置文件。
+
+应用宿主目录与 dotenv 启动现由 `@cloud-pi/utils/node` 提供；
+`src/settings/store.ts` 使用 `getClientDir()` 构造默认路径。应用源码/依赖不再直接
+引用 vendored pi-utils；TypeScript 别名仅保留用于解析迁移库源码中的上游导入。
+
+## Durable 客户端运行时（新增）
+
+- `src/connection/chord.ts`：连接认证后的 Chord 端点，持有 runtime/conversation
+  引用，传输不进入 UI 组件。
+- `src/runtime/executor.ts`：运行 pi-ai provider 流和服务端 CodingTools 所需的本地
+  `NodeExecutionEnv`；负责操作取消、句柄生命周期、输出批处理与销毁。
+- `src/runtime/headless.ts`：生产 headless 入口，供独立进程端到端测试使用，不是
+  伪模式。
+- `src/chat/controller.ts`：以聚合的 `ActiveSession` 管理活跃连接、附件、已提交视图、
+  pending 状态、重连退避与 abort；`src/chat/view-parser.ts` 将协议层不透明
+  `view`/`entries` 的 `unknown` 解析收拢为强类型 `ChatEntry`（`test/view-parser.test.ts`）。
+  `src/models/providers.ts` 将配置的 catalog 模型通过不可变快照适配到已安装 pi-ai provider。
+- `src/models/{service,client-id}.ts`：选择第一个已配置 chat 模型并持久化非秘密
+  客户端身份。
+- `src/main.ts`：渲染已提交条目；离线、未配置或未附加时以本地化说明禁用远程提示。
+  `/clear` 仅清本地显示；`/abort` 取消 durable 运行与客户端工作。
+- `src/tui/transcript-blocks.ts` 与 `src/tui/chat-frame-provider.ts`：通过
+  `TUI.setFrameProvider()` 与 `HistoryBatch` 确认握手将已提交历史退休到终端原生
+  scrollback，并与独立可变实时区（`live`、`pending`、`error`、本地提示与底部输入区）
+  分离；沿用 omp 的 `separatorRows` 块间空行规则，区分用户气泡、Markdown 助手回复与
+  紧凑工具行。`test/chat-frame-provider.test.ts` 覆盖块间距、历史退休握手、实时隔离与 `/clear`。
+- `test/models-service.test.ts` 与 `test/headless-entry.ts` 覆盖选择与独立进程测试
+  入口。
+
+## 运行时审查修正
+
+`connection/`、`runtime/`、`models/`、`chat/` 下的 cloud-pi 新模块实现连接级取消、
+有界有序的结果确认、稳定执行身份、无密钥/禁自动鉴权以及明确的 compat 转换。
+它们通过 npm 使用 Chord/pi-ai/pi-durable 1.5.2，没有复制 p2 UI 代码。
+历史分页、已提交 LiveDoc 展示及结果不确定输入的 requestId 由客户端 controller 管理；
+身份通过完整临时文件的独占链接发布。`test/runtime-regressions.test.ts` 覆盖这些边界。
+服务端持有 durable CodingTools 包装，实际副作用通过客户端 NodeExecutionEnv 执行。
+
+### DeepSeek OpenAI 执行策略
+
+新的执行适配层在 pi-ai 编码后的 payload 边界转换 omp 的
+`reasoningContentField`、`requiresReasoningContentForToolCalls`、
+`requiresAssistantContentForToolCalls` 与 `supportsToolChoice`。
+这些策略既可能来自内置 catalog 默认值，也可能来自用户覆盖；不能仅因字段名不同，
+就拒绝本可支持的 provider。本地 HTTP 回归使用内置 DeepSeek 模型，只配置凭据及
+fixture URL 覆盖，验证 thinking、工具调用、推理内容回放及省略 tool choice。
+连接成功后的执行环境附加错误与服务端不可用分别展示。
+
+### 持久化消息 ID 规范化
+
+pi-durable 1.5.2 将消息 ID 序列化为数字。客户端在展示边界将其转换为字符串键，
+不能丢弃数字 ID，否则只有临时 LiveDoc 内容能显示，并在生成结束后消失。
+控制器回归测试现使用数字 ID，验证部分输出转为正式记录后仍保留；
+真实 Chord/pi-durable 集成测试还验证两轮用户提问与回答均能持续展示。

@@ -2,7 +2,7 @@
 // (commit e325ffc73ab8; v18.18.7). Node YAML storage for the shared client directory;
 // client-tui language and theme mappings are supported. See ../../PATCHES.md.
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { getClientDir } from "@cloud-pi/utils/node";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { messages, LocalizedError } from "@cloud-pi/common";
@@ -21,7 +21,7 @@ export class ClientSettings {
 	#snapshot: string | null = null;
 	#saving: Promise<void> = Promise.resolve();
 
-	constructor(path = join(homedir(), ".cloud-pi", "client", "config.yml")) {
+	constructor(path = join(getClientDir(), "config.yml")) {
 		this.path = path;
 	}
 

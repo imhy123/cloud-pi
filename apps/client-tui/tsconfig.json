@@ -58,6 +58,15 @@
 			],
 			"@cloud-pi/catalog/*": [
 				"../../packages/catalog/src/*"
+			],
+			"@cloud-pi/protocol": [
+				"../../packages/protocol/src/index.ts"
+			],
+			"@cloud-pi/pi-ai-adapter": [
+				"../../packages/pi-ai-adapter/src/index.ts"
+			],
+			"@cloud-pi/utils/node": [
+				"../../packages/utils/src/node/index.ts"
 			]
 		}
 	},

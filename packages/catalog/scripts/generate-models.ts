@@ -846,7 +846,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLTo
 				output: { type: "string" },
 			},
 		});
-		initializeEnvironment({ role: "agent" });
+		initializeEnvironment();
 		const host = values.host ? await loadModelGenerationHost(values.host) : undefined;
 		await generateModels({ provider: values.provider, host, outputPath: values.output });
 	};

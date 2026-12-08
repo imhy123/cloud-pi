@@ -9,6 +9,8 @@ records the exact per-file hash and kind.
 - `dirs.ts`: package manifest read through the default JSON binding; `APP_NAME`
   and the default config root are `cloud-pi` / `.cloud-pi`; the Windows path
   helper is local (`natives-path.ts`) instead of `@oh-my-pi/pi-natives`.
+- `logger.ts`: rotating file `filenamePrefix` and `PROCESS_LOG_PATTERN` use
+  `APP_NAME` (`cloud-pi`) so log filenames match `dirs.ts:getLogPath()`.
 - `env.ts`: `process.env` replaces `Bun.env`. Dotenv loading, environment
   sanitization, and directory refresh run only through the explicit, idempotent
   `initializeEnvironment(options?)` host bootstrap. Imports leave the environment
@@ -20,6 +22,9 @@ records the exact per-file hash and kind.
   exponential pauses. `busyTimeoutMs`, `maxAttempts`, and `retryDelayMs` allow
   host overrides. Native lock shims, WAL checkpoint and salvage helpers remain
   omitted. Persistent contention is rethrown, never treated as corruption.
+  `DatabaseOptions.create === false` rejects missing files before opening, and
+  `transaction()` guards `ROLLBACK` so auto-rollback errors do not mask the
+  original exception.
 - `tls-fetch.ts`: pass-through `wrapFetchForExtraCa`; Node's TLS layer applies
   `NODE_EXTRA_CA_CERTS` at process start.
 - `fetch-retry.ts`: upstream retry/hint logic; the Bun-only `timeout` request
@@ -27,9 +32,12 @@ records the exact per-file hash and kind.
 - `temp.ts`: `Bun.gc`/`Bun.sleep`/`Bun.sleepSync` use Node fallbacks.
 - `postmortem.ts`, `sanitize-text.ts`, `tab-spacing.ts`, `test-runtime.ts`,
   `which.ts`, `worker-host.ts`: Bun globals come from `bun-compat.ts`.
+  `test-runtime.ts` also recognizes `process.env.VITEST === "true"`.
 - `stderr-guard.ts` and `yaml-config.ts`: unchanged Node adaptations carried
   over from the TUI vendor tree.
-- `bun-compat.ts`, `natives-path.ts`: new Node shims.
+- `bun-compat.ts`, `natives-path.ts`: new Node shims (`bun-compat.ts` supports
+  `[...]` classes and nested `{...}` wildcards in `Glob`, and includes `""` in
+  Windows `PATHEXT` lookup for `which()`).
 - `mermaid-ascii.ts` is not part of this package: it depends on TUI's native
   rendering facade and lives in `@cloud-pi/tui` `src/compat/mermaid-ascii.ts`.
 
@@ -44,16 +52,10 @@ replacing `Bun.hash` with deterministic SHA-256 prefixes.
   bounded persistent BUSY failure, and corruption recovery. Empty test suites
   no longer pass silently.
 
-- Host bootstrap update: `env.ts` accepts explicit `client` / `agent` roles and
-  a `roleDir` override; role files are isolated. Application CLI entries own
-  initialization, independent of source preloads. `dirs.ts` updates application
-  comments/labels/log names, derives the config name from `APP_NAME`, and leaves
-  TODOs for upstream version, User-Agent and attribution domain. Compatibility
-  environment variable names and historical migration paths remain unchanged.
-
-Agent dotenv defaults to `getAgentDir()`, preserving upstream environment,
-profile, and XDG directory resolution. Client defaults to `<configDir>/client`
-and ignores `PI_CODING_AGENT_DIR`. `configDir` changes only the shared directory
-and client base; `roleDir` overrides either role. The default role is `agent`;
-there is no separate `agentDir` initialization option. Tests cover role isolation,
-agent directory overrides, roleDir precedence, and the file precedence chain.
+- `env.ts` keeps opt-in initialization and the upstream agent dotenv source
+  (`getAgentDir()`), with `cwd`, `home`, `configDir`, and `agentDir` overrides.
+  Client/agent role splitting belongs to application utilities, not this vendor.
+  Tests cover import purity, precedence, explicit agent paths, and idempotence.
+- `dirs.ts` retains cloud-pi default paths, comments, labels, and log names to
+  isolate migrated libraries from omp installations. Upstream environment/profile
+  resolution remains intact. Version, User-Agent and attribution-domain TODOs remain.

@@ -21,7 +21,7 @@ const changes = {
 	"package.json": "Private Node.js workspace metadata replaces the upstream Bun package manifest.",
 	"src/index.ts": "Curated TUI + catalog facade, including explicit host environment initialization.",
 	"src/dirs.ts": "Node manifest import, cloud-pi paths/labels/log names and identity TODOs, and a local Windows path shim.",
-	"src/env.ts": "Node environment access; explicit role bootstrap preserves upstream agent directory resolution and isolates client dotenv.",
+	"src/env.ts": "Node environment access and opt-in bootstrap; retain upstream agent dotenv resolution with explicit host path overrides.",
 	"src/sqlite.ts": "Node SQLite adapter with bounded BUSY waits/retries; native locks and salvage helpers are omitted.",
 	"src/tls-fetch.ts": "Pass-through wrapper; Node owns NODE_EXTRA_CA_CERTS trust.",
 	"src/fetch-retry.ts": "Bun timeout extension is accepted but not forwarded.",

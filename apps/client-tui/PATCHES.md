@@ -52,3 +52,68 @@ handles loading, empty/error states and cancellation for dynamic option menus.
 
 `src/cli-options.ts` parses temporary `--language` overrides; `main.ts` exposes
 `startClient` so the CLI passes startup options without mutating configuration.
+
+Application host directories and dotenv startup now come from `@cloud-pi/utils/node`;
+`src/settings/store.ts` uses `getClientDir()` for its default path. Application
+source/dependencies no longer directly import vendored pi-utils. TypeScript
+aliases remain for resolving upstream imports inside migrated library sources.
+
+## Durable client runtime (new)
+
+- `src/connection/chord.ts` connects the authenticated Chord endpoint, installs
+  runtime/conversation references, and keeps transport out of UI components.
+- `src/runtime/executor.ts` runs pi-ai provider streams and a local
+  `NodeExecutionEnv` for the server's CodingTools. It owns operation
+  cancellation, handle lifetimes, output batching and disposal.
+- `src/runtime/headless.ts` is the production headless entry used by the
+  separate-process end-to-end test; it is not a fake mode.
+- `src/chat/controller.ts` owns the active connection session (`ActiveSession`),
+  committed entry view, pending state, reconnect backoff and abort;
+  `src/chat/view-parser.ts` isolates opaque wire `view`/`entries` parsing into
+  typed `ChatEntry` items (`test/view-parser.test.ts`). `src/models/providers.ts`
+  adapts a configured catalog model to installed pi-ai providers.
+- `src/models/{service,client-id}.ts` select the first configured chat model and
+  persist a non-secret client identity.
+- `src/main.ts` renders committed entries and disables remote prompts with a
+  localized explanation when offline, unconfigured, or unattached. `/clear` is
+  local display only; `/abort` cancels the durable run and client work.
+- `src/tui/transcript-blocks.ts` and `src/tui/chat-frame-provider.ts` separate
+  committed history (retired into native scrollback via `TUI.setFrameProvider()`
+  and `HistoryBatch` acknowledgement) from the mutable live viewport (`live`,
+  `pending`, `error`, local notices, and footer), using omp-compatible
+  `separatorRows` spacing, themed user message bubbles, Markdown assistant
+  rendering, and compact tool rows. `test/chat-frame-provider.test.ts` covers
+  spacing, retirement handshakes, live isolation, and `/clear`.
+- `test/models-service.test.ts` and `test/headless-entry.ts` cover selection and
+  the separate-process test seam.
+
+## Runtime review corrections
+
+New cloud-pi modules under `connection/`, `runtime/`, `models/`, and `chat/` implement
+socket-scoped cancellation, bounded ordered result acknowledgements, a stable execution
+identity, keyless/disabled-header auth and explicit compat translation. They consume
+Chord/pi-ai/pi-durable 1.5.2 as npm dependencies; they are not copied p2 UI code.
+History paging, committed LiveDoc presentation, and uncertain-admission request IDs
+remain in the client controller. Identity publication uses a staged exclusive link.
+`test/runtime-regressions.test.ts` covers these boundaries. The server owns the durable
+CodingTools wrappers; actual effects execute through the client NodeExecutionEnv.
+
+### DeepSeek OpenAI execution policies
+
+The new execution adapter translates omp's `reasoningContentField`,
+`requiresReasoningContentForToolCalls`, `requiresAssistantContentForToolCalls`,
+and `supportsToolChoice` at pi-ai's encoded payload boundary. These policies
+are bundled catalog defaults as well as user overrides; differing field names
+must not reject an otherwise supported provider. A local HTTP regression uses
+the built-in DeepSeek model with only a credential and a fixture URL override,
+then checks thinking, tool calls, reasoning replay, and omitted tool choice.
+Attachment setup errors after connection are distinguished from server outages.
+
+### Durable transcript ID normalization
+
+pi-durable 1.5.2 serializes entry IDs as numbers. The client normalizes these
+at the presentation boundary to string keys; it must not discard numeric IDs.
+Otherwise only transient LiveDoc output appears and vanishes when generation
+finishes. Controller regressions now use numeric IDs and verify the transition
+from partial output to retained committed entries. A real Chord/pi-durable
+integration also verifies both user prompts and answers across two turns.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { parseServerArgs } from "../src/options.ts";
 
@@ -10,7 +11,17 @@ test("server defaults and CLI overrides", () => {
 	assert.equal(parseServerArgs([], { CLOUD_PI_PORT: "10242" }).port, 10242);
 	assert.equal(parseServerArgs(["stop"], {}).command, "stop");
 	for (const args of [["restart"], ["start", "extra"], ["--port", "0"], ["--port", "65536"],
-		["--port", "1.5"], ["--port", ""], ["--listen", ""], ["stop", "--port", "10240"]]) {
+		["--agent-dir", ""], ["--agent-dir", "   "], ["--port", "1.5"], ["--port", ""], ["--listen", ""], ["stop", "--port", "10240"]]) {
 		assert.throws(() => parseServerArgs(args, {}));
+	}
+});
+
+
+test("--agent-dir applies to both commands and resolves against the working directory", () => {
+	for (const command of ["start", "stop"]) {
+		const options = parseServerArgs([command, "--agent-dir", "./custom-agent"], {
+			PI_CODING_AGENT_DIR: "/ignored-agent",
+		});
+		assert.equal(options.dir, resolve("custom-agent"));
 	}
 });

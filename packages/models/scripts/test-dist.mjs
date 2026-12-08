@@ -28,7 +28,9 @@ function walk(dir) {
 
 try {
 	copyPackage(packageDir, "@cloud-pi/models");
+	copyPackage(path.join(repoRoot, "packages/utils"), "@cloud-pi/utils");
 	copyPackage(path.join(repoRoot, "packages/catalog"), "@cloud-pi/catalog");
+	copyPackage(path.join(repoRoot, "packages/vendor/omp/pi-utils"), "@oh-my-pi/pi-utils");
 	copyDependency("yaml");
 	copyDependency("jsonc-parser");
 	writeFileSync(path.join(temp, "package.json"), JSON.stringify({ type: "module", private: true }));
@@ -36,7 +38,8 @@ try {
 	for (const file of walk(path.join(modules, "@cloud-pi/models", "dist"))) {
 		if (!file.endsWith(".js") && !file.endsWith(".d.ts")) continue;
 		const text = readFileSync(file, "utf8");
-		if (text.includes("@oh-my-pi/") || text.includes("packages/models/src") || text.includes("bun:")) {
+		const stripped = text.replaceAll("@oh-my-pi/pi-utils/logger", "");
+		if (stripped.includes("@oh-my-pi/") || text.includes("packages/models/src") || text.includes("bun:")) {
 			throw new Error(`${file}: installed output references private sources or Bun`);
 		}
 	}

@@ -8,6 +8,8 @@ See `LICENSE`.
 
 Runtime dependencies:
 
+- `@cloud-pi/utils` — original cloud-pi utilities (MIT), using the Node-only entry.
+
 - `@cloud-pi/catalog` — cloud-pi catalog port (MIT), itself derived from oh-my-pi.
 - `yaml` — YAML parser (ISC).
 - `jsonc-parser` — JSONC parser (MIT).

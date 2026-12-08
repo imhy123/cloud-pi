@@ -2,7 +2,98 @@
 
 一个团队与多设备共用的编码 agent：pi 的内核运行在云端，本地只跑瘦客户端，会话可以随时在笔记本和云端之间移交。
 
-**状态：设计阶段，尚无代码。** 本文记录当前的设计设想，包括尚未定下来的部分。
+**状态：早期实现。** 下文设计章节仍是长期目标。第一个 durable 往返已实现：服务端持有
+pi-durable Harness、SQLite 记录、调度与工具包装；已附加的客户端持有选中的模型请求、
+凭据、工作区以及 read/write/edit/bash 执行。Chord 承载认证后的执行与会话契约。
+
+## 运行第一个 durable 往返
+
+权限按进程划分：
+
+- **客户端**：`~/.cloud-pi/client/models.yml`、provider 凭据与 headers、provider HTTP
+  流量、启动工作目录、文件系统与子进程。它运行 pi-ai provider 和本地
+  `NodeExecutionEnv`；不运行 agent 循环或第二个 Harness。
+- **服务端**：pi-durable Harness、SQLite 数据库、输入接纳、记录、生成/工具任务调度、
+  CodingTools 包装。它没有 provider 凭据，也绝不回退到服务端本地工作区或 shell。
+
+```sh
+export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
+npm run build
+npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240
+# 另一个终端，使用同一 token
+npm run client -- --host ws://127.0.0.1:10240
+```
+
+Chord 端点为 `/chord`。token 通过 WebSocket 握手 `Authorization` 头发送，与本地实例
+停止 token 分离。客户端将稳定（非秘密）身份保存在 `~/.cloud-pi/client/client-id`。
+一个执行附件拥有根会话；不同身份会被拒绝，不会被静默抢占。
+
+模型选择是 `@cloud-pi/models` 组合顺序中第一个**已配置** provider 的第一个 chat 行
+（不保证是 YAML 第一行）。image/embedding/tiny 等非 chat 行会跳过。启动只加载离线
+目录，不执行发现。三行内置配置即可工作：
+
+```yaml
+# ~/.cloud-pi/client/models.yml
+providers:
+  opencode-go:
+    apiKey: OPENCODE_GO_API_KEY
+```
+
+自定义 OpenAI 兼容端点沿用同一 omp 结构：
+
+```yaml
+providers:
+  fixture:
+    baseUrl: http://127.0.0.1:11434/v1
+    api: openai-completions
+    apiKey: LOCAL_KEY
+    models:
+      - id: local-model
+        name: Local Model
+        api: openai-completions
+        contextWindow: 32768
+        maxTokens: 8192
+```
+
+本里程碑支持的执行 API：OpenAI Chat Completions、OpenAI Responses、Anthropic
+Messages、Google Generative AI、Google Vertex 及已安装 pi-ai 适配器支持的 Azure
+OpenAI Responses。其他 catalog API 或无法翻译必要 compat 的模型会以本地化错误明确
+拒绝，不提供通用 OpenAI 回退。`auth: oauth` 与 `transport: pi-native` 仍是元数据：
+OAuth 登录、通过 omp 网关执行请求以及完整 provider 对等性尚未实现。
+
+工作区是客户端启动目录。工具副作用、spill 文件与子进程都留在那里。`read`、`write`、
+`edit`、`bash` 是原版 pi-durable CodingTools，只是执行环境在远端。`glob` 不属于
+pi-durable 1.5.2 的四个 CodingTools。
+
+离线与失败行为：缺失/非法 models.yml 时 TUI、设置、本地命令与草稿仍可用，但远程提示
+以本地化说明禁用。缺 token/服务端/模型同样不会阻塞启动。`/clear` 只清本地显示；
+`/abort` 取消 durable 运行、provider HTTP 请求与客户端 shell；Ctrl+C 仍退出并清理
+客户端操作。断开的 lease 不执行排队工作；同一身份重连会创建新 epoch 并对账已提交
+记录。
+
+限制：分布式副作用不是 exactly-once。pi-durable 在执行前记录工具意图，但无法原子
+提交外部写入或 shell 命令。客户端在副作用中途消失会得到 interrupted/unknown 结果，
+不安全操作不会自动重放。服务端重启保留 durable 数据库与会话绑定，但不会在不同客户端
+上恢复中断的 provider 流或 shell 命令。完整账号/配对、多客户端协作、模型 failover、
+`/models`、客户端/服务端模型策略与来源同步仍属未来工作。
+
+Chord 插件、pi-durable 扩展与 p2 应用兼容是不同层次：Chord 提供 link、contract 与
+facet；pi-durable 提供 durable Harness 与 CodingTools 等扩展；`@p2/app/v1/*` 未实现。
+
+
+连接所有权与恢复：每条 WebSocket 拥有独立执行租约，断开后取消其操作。
+模型身份基于持久化 clientId，而不是 attachment epoch；只有安装该客户端的 provider
+后才恢复 Harness。生成任务恢复时可能重新发起 HTTP 请求；有副作用的 shell/文件操作
+继续遵守 pi-durable 的非安全重放策略。
+
+流式进度按顺序确认，事件/批次和队列均有字节上限；序号缺口使操作明确失败。
+TUI 从已提交的 `pi.live` 文档展示进度，通过历史分页加载旧记录并保留在本地。
+若提交确认丢失，请重试同一条消息：客户端在重连后保留 requestId，不会静默接纳第二次输入。
+
+`auth: none` 和 `authHeader: false` 禁止生成鉴权头，但保留显式配置的 headers。
+`whenThinking`、`extraBody`、effort 映射/路由和 budget 覆盖按请求转换；已安装 transport
+不支持的显式 compat 字段会明确报错，不会静默丢弃。首次并发启动只发布一个完整客户端身份。
+
 
 ---
 
@@ -138,7 +229,7 @@ PTY 透传与语义协议之间还有第三种传输：把 TUI **在服务端渲
 {
   "type": "hello",
   "protocolVersion": 1,
-  "client": { "type": "tui", "version": "0.0.0" },
+  "client": { "type": "tui", "version": "0.0.1" },
   "platform": { "os": "linux", "arch": "x64", "distribution": "debian", "release": "trixie" },
   "capabilities": {
     "preset": "tui-normal@1",
@@ -263,7 +354,7 @@ client:* > server:*
 
 ```sh
 npm install
-npm run build -w @oh-my-pi/pi-utils
+npm run build -w @cloud-pi/utils
 npm run server -- start
 # In another terminal:
 npm run client
@@ -285,23 +376,45 @@ npm run client -- server stop
 
 `--listen` 为绑定地址/主机名，`--port` 为 1 至 65535 的整数。
 `CLOUD_PI_LISTEN`、`CLOUD_PI_PORT` 提供默认值，CLI 参数优先。
+服务端诊断日志写入 `<agentDir>/logs`。设置 `CLOUD_PI_LOG_LLM=1` 后，
+每次完整模型请求与最终响应会以 JSONL 追加到
+`logs/llm.<date>.<pid>.log[.N]`；默认关闭，因为提示词和工具结果可能包含敏感项目内容。
 客户端 `--host` 接受完整的 `ws://` 或 `wss://` URL，默认 `ws://127.0.0.1:10240`，
 不用于本地 mock 管理命令。提供 `wss://` 服务需要由代理终结 TLS；demo 服务本身使用明文 HTTP/WS。
 
 客户端 `server start` / `server stop` 是 **mock**：仅打印本地化提示，说明未来会查找服务端
 可执行文件并调用命令，不改变进程，也不启动 TUI。当前真实启停使用 `npm run server`。
 每个解析后的 agent 目录（默认 `~/.cloud-pi/agent`）管理一个实例。
-权限为 0600 的私有 `server-instance.json` 记录 PID 和随机控制令牌。`stop` 通过独立且仅监听
-loopback 的 HTTP 控制端口请求优雅关闭，即使业务端口绑定所有网卡也不对外开放控制端口；
-不直接向记录的 PID 发送信号。Ctrl+C、SIGTERM 共用清理流程，关闭 WebSocket 连接、HTTP
-监听及 Harness。异常退出遗留过期记录时，核实并删除后再启动；启动不会覆盖已有记录。
-停止服务时须使用与启动时相同的 agent 目录/profile 配置。
+进程通过 `server-instance-lock.sqlite` 中的独占 SQLite 事务持有所有权；崩溃后由
+操作系统释放锁。该锁数据库应保留在磁盘上。权限为 0600 的 `server-instance.json`
+通过原子替换发布，记录实例 ID、版本、PID、控制令牌/端口、启动状态，以及就绪后的
+业务 URL。JSON 是发现元数据，不承担互斥锁职责。
 
-TUI 不等待服务端连接即可启动。连接状态支持 i18n；连接失败或断开后，编辑器和本地命令仍然
-可用。连接/hello 超时为五秒，暂不自动重连，退出时关闭连接。
-客户端发送包含类型 `tui` 和包版本号的 `hello`，服务端回复 `hello_ack`。
-这只是连通性验证，不是 §4.5 的完整握手：编辑器输入不发送给 agent，不交换设置、凭据或模型
-请求。远程 WebSocket 身份认证尚未实现，因此默认仍只绑定 loopback。
+`stop` 先通过独立 loopback 控制端口上经过认证的 `/info` 核对实例 ID、PID、版本，
+再请求优雅关闭。即使业务端口绑定所有网卡，控制端口仍仅在本地监听；不向记录的 PID
+发送信号。Ctrl+C、SIGTERM 共用清理流程，关闭 WebSocket 连接、HTTP 监听及 Harness。
+启动和停止仅在持有所有权锁时回收新格式的过期注册；不会抢占忙锁。损坏的记录以及
+无法验证的存活旧版本记录仍需人工检查。
+
+agent 根目录默认是 `~/.cloud-pi/agent`。start、stop 均支持 `--agent-dir PATH`，
+优先级为 `--agent-dir` > `PI_CODING_AGENT_DIR` > 默认目录，统一选择配置、凭据、模型、会话、
+数据库和实例控制记录的根目录。相对路径基于启动工作目录解析。`--agent-dir` 在加载 dotenv
+前生效，因此 `<dir>/.env` 可提供该 agent 的默认配置。client 配置固定在
+`~/.cloud-pi/client`，不受该变量影响。
+
+不同目录和端口可以运行独立实例（在不同终端中运行 start）：
+
+```sh
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-a" --port 10240
+npm run server -- start --agent-dir "$HOME/.cloud-pi/agent-b" --port 10241
+npm run server -- stop --agent-dir "$HOME/.cloud-pi/agent-b"
+```
+
+停止时使用相同的 agent 目录即可，不需要业务端口。
+
+TUI 独立于服务端启动，并按有界退避重连。认证后的 Chord `/chord` 已替代旧 JSON
+hello 演示，原 WebSocket 路径明确返回升级错误。客户端本地模型/工具、租约及 durable
+恢复规则见上方运行说明。
 
 ---
 

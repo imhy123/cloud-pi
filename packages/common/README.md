@@ -74,7 +74,7 @@ client needs no build step:
 
 ```jsonc
 // apps/<client>/package.json
-"dependencies": { "@cloud-pi/common": "0.0.0" }
+"dependencies": { "@cloud-pi/common": "0.0.1" }
 ```
 
 ```jsonc

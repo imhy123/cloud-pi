@@ -1,5 +1,6 @@
 {
 	"name": "@cloud-pi/tui-examples",
+	"version": "0.0.1",
 	"private": true,
 	"type": "module",
 	"scripts": {

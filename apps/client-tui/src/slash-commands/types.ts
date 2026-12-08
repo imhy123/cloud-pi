@@ -37,6 +37,7 @@ export interface SlashCommandRuntime {
 	clearTranscript(): void;
 	showSettings(): void;
 	quit(): void;
+	abort(): void;
 }
 
 export interface SlashCommandSpec extends BuiltinSlashCommand {

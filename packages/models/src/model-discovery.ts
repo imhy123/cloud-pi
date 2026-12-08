@@ -1199,7 +1199,7 @@ export async function discoverOpenAIModelsList(
 			providerConfig.discovery.type === "lm-studio"
 				? withTimeoutSignal(timeoutMs, signal =>
 						fetchLmStudioNativeModelMetadata(baseUrl, ctx.fetch, { headers: h, signal }),
-					)
+					).catch(() => null)
 				: Promise.resolve(null);
 		const [payload, nativeMetadata] = await Promise.all([
 			withTimeoutSignal(timeoutMs, async signal => {

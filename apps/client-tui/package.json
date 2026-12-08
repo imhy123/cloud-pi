@@ -1,6 +1,6 @@
 {
 	"name": "@cloud-pi/client-tui",
-	"version": "0.0.0",
+	"version": "0.0.1",
 	"private": true,
 	"description": "cloud-pi terminal client",
 	"type": "module",
@@ -13,10 +13,20 @@
 		"test": "node --import ./register.mjs --test test/*.test.ts"
 	},
 	"dependencies": {
-		"@cloud-pi/common": "0.0.0",
-		"@cloud-pi/tui": "0.1.0",
-		"yaml": "^2.8.1",
-		"@oh-my-pi/pi-utils": "18.18.7",
-		"@cloud-pi/models": "0.1.0"
+		"@cloud-pi/catalog": "0.0.1",
+		"@cloud-pi/common": "0.0.1",
+		"@cloud-pi/models": "0.0.1",
+		"@cloud-pi/pi-ai-adapter": "0.0.1",
+		"@cloud-pi/protocol": "0.0.1",
+		"@cloud-pi/tui": "0.0.1",
+		"@cloud-pi/utils": "0.0.1",
+		"@earendil-works/chord": "1.7.0",
+		"@earendil-works/pi-ai": "1.7.0",
+		"@earendil-works/pi-durable": "1.7.0",
+		"ws": "^8.21.0",
+		"yaml": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/ws": "^8.18.2"
 	}
 }

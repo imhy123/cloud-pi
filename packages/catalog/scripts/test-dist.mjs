@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 
 const packageDir = path.resolve(import.meta.dirname, "..");
 const temp = mkdtempSync(path.join(tmpdir(), "cloud-pi-catalog-dist-"));
+const manifest = JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8"));
 const installed = path.join(temp, "node_modules", "@cloud-pi", "catalog");
 
 function walk(dir) {
@@ -19,9 +20,9 @@ try {
 		path.join(installed, "package.json"),
 		JSON.stringify({
 			name: "@cloud-pi/catalog",
-			version: "0.1.0",
+			version: manifest.version,
 			type: "module",
-			exports: JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8")).exports,
+			exports: manifest.exports,
 		}),
 	);
 	writeFileSync(path.join(temp, "package.json"), JSON.stringify({ type: "module", private: true }));

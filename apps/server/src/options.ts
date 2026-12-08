@@ -1,23 +1,40 @@
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 export interface ServerOptions {
 	command: "start" | "stop";
 	listen: string;
 	port: number;
+	/** Full agent root, resolved relative to the launch working directory. */
+	dir?: string;
 }
 
-export function parseServerArgs(args: string[], env: NodeJS.ProcessEnv = process.env): ServerOptions {
-	const { values, positionals } = parseArgs({
+function parseArguments(args: string[]) {
+	return parseArgs({
 		args,
 		allowPositionals: true,
 		options: {
 			port: { type: "string" },
 			listen: { type: "string" },
+			"agent-dir": { type: "string" },
 		},
 	});
+}
+
+/** Read the root before dotenv loading so --agent-dir selects its own .env file. */
+export function parseServerDirectory(args: string[]): string | undefined {
+	const { values } = parseArguments(args);
+	if (values["agent-dir"] === undefined) return undefined;
+	if (!values["agent-dir"].trim()) throw new Error("--agent-dir must not be empty");
+	return resolve(values["agent-dir"]);
+}
+
+export function parseServerArgs(args: string[], env: NodeJS.ProcessEnv = process.env): ServerOptions {
+	const { values, positionals } = parseArguments(args);
+	const dir = parseServerDirectory(args);
 	const command = positionals[0] ?? "start";
 	if (positionals.length > 1 || (command !== "start" && command !== "stop")) {
-		throw new Error("Usage: cloud-pi-server [start [--listen HOST] [--port PORT] | stop]");
+		throw new Error("Usage: cloud-pi-server [start [--listen HOST] [--port PORT] | stop] [--agent-dir PATH]");
 	}
 	if (command === "stop" && (values.port !== undefined || values.listen !== undefined)) {
 		throw new Error("stop uses the local instance record; --port and --listen apply to start only");
@@ -31,5 +48,5 @@ export function parseServerArgs(args: string[], env: NodeJS.ProcessEnv = process
 	if (!listen.trim()) {
 		throw new Error("--listen must not be empty");
 	}
-	return { command, listen, port };
+	return { command, listen, port, ...(dir === undefined ? {} : { dir }) };
 }

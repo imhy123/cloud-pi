@@ -37,7 +37,7 @@ function stripAnsi(text: string): string {
 
 const GLOB_SPECIAL = /[*?[\]{}]/;
 
-function globToRegExp(pattern: string): RegExp {
+function globToRegExpSource(pattern: string): string {
 	let source = "";
 	for (let index = 0; index < pattern.length; index++) {
 		const char = pattern[index];
@@ -59,13 +59,35 @@ function globToRegExp(pattern: string): RegExp {
 			source += "[^/]";
 			continue;
 		}
-		if (char === "{") {
-			const end = pattern.indexOf("}", index + 1);
+		if (char === "[") {
+			const end = pattern.indexOf("]", index + 1);
 			if (end !== -1) {
-				const alternatives = pattern
-					.slice(index + 1, end)
-					.split(",")
-					.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+				source += pattern.slice(index, end + 1);
+				index = end;
+				continue;
+			}
+		}
+		if (char === "{") {
+			let depth = 1;
+			let end = -1;
+			const parts: string[] = [];
+			let start = index + 1;
+			for (let cursor = index + 1; cursor < pattern.length; cursor++) {
+				if (pattern[cursor] === "{") depth++;
+				else if (pattern[cursor] === "}") {
+					depth--;
+					if (depth === 0) {
+						parts.push(pattern.slice(start, cursor));
+						end = cursor;
+						break;
+					}
+				} else if (pattern[cursor] === "," && depth === 1) {
+					parts.push(pattern.slice(start, cursor));
+					start = cursor + 1;
+				}
+			}
+			if (end !== -1) {
+				const alternatives = parts.map(part => globToRegExpSource(part));
 				source += `(?:${alternatives.join("|")})`;
 				index = end;
 				continue;
@@ -73,18 +95,22 @@ function globToRegExp(pattern: string): RegExp {
 		}
 		source += char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	}
-	return new RegExp(`^${source}$`);
+	return source;
+}
+
+function globToRegExp(pattern: string): RegExp {
+	return new RegExp(`^${globToRegExpSource(pattern)}$`);
 }
 
 class Glob {
-	#pattern: string;
+	#matcher: RegExp;
 
 	constructor(pattern: string) {
-		this.#pattern = pattern;
+		this.#matcher = globToRegExp(pattern.replaceAll("\\", "/"));
 	}
 
 	match(value: string): boolean {
-		return globToRegExp(this.#pattern.replaceAll("\\", "/")).test(value.replaceAll("\\", "/"));
+		return this.#matcher.test(value.replaceAll("\\", "/"));
 	}
 }
 
@@ -100,9 +126,10 @@ function isExecutable(file: string): boolean {
 }
 
 function which(command: string, options?: WhichOptions): string | null {
-	const candidates: string[] = [];
 	const extensions =
-		process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
+		process.platform === "win32"
+			? [...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean), ""]
+			: [""];
 	const check = (base: string): string | null => {
 		for (const extension of extensions) {
 			const candidate = base + extension;
@@ -118,9 +145,9 @@ function which(command: string, options?: WhichOptions): string | null {
 	for (const dir of (options?.PATH ?? process.env.PATH ?? "").split(path.delimiter)) {
 		if (!dir) continue;
 		const found = check(path.join(path.resolve(options?.cwd ?? process.cwd(), dir), command));
-		if (found) candidates.push(found);
+		if (found) return found;
 	}
-	return candidates[0] ?? null;
+	return null;
 }
 
 /** Bun-runtime surface used by the vendored sources, backed by Node built-ins. */

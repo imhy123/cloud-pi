@@ -29,6 +29,7 @@ const packageEntries = {
 // Mirrors the aliases in tsup.config.ts.
 // Workspace packages that source-mode apps (the client) load without a build.
 const workspaceEntries = {
+	"@cloud-pi/utils": path.resolve(root, "../utils/src"),
 	"@cloud-pi/models": path.resolve(root, "../models/src"),
 	"@cloud-pi/catalog": path.resolve(root, "../catalog/src"),
 };

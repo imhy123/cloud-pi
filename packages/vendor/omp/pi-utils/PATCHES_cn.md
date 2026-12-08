@@ -8,6 +8,8 @@
 - `dirs.ts`：通过默认 JSON 绑定读取包清单；`APP_NAME` 与默认配置根改为
   `cloud-pi` / `.cloud-pi`；Windows 路径辅助改为本地 `natives-path.ts`，
   不再依赖 `@oh-my-pi/pi-natives`。
+- `logger.ts`：滚动日志 `filenamePrefix` 与清理正则 `PROCESS_LOG_PATTERN`
+  统一使用 `APP_NAME`（`cloud-pi`），与 `dirs.ts:getLogPath()` 保持一致。
 - `env.ts`：以 `process.env` 替代 `Bun.env`；dotenv 加载、环境清理和目录刷新
   仅在显式、幂等的 `initializeEnvironment(options?)` 中执行。导入不修改环境。
   `index.ts` 导出初始化函数和路径选项。
@@ -15,16 +17,20 @@
   初始化、损坏恢复与错误码判断；恢复宿主 busy timeout（无界面 1 秒、交互式
   5 秒），打开/初始化遇到 BUSY/LOCKED 最多尝试 4 次，使用有上限的指数退避。
   宿主可设置 `busyTimeoutMs`、`maxAttempts` 和 `retryDelayMs`。仍省略原生锁
-  shim、WAL 检查点和抢救扫描。持续争用会抛出错误，不当作损坏处理。
+  shim、WAL 检查点和抢救扫描。持续争用会抛出错误，不当作损坏处理。支持
+  `DatabaseOptions.create === false` 在打开前拒绝不存在的文件，且 `transaction()`
+  对 `ROLLBACK` 加 `try/catch`，避免自动回滚覆盖原始异常。
 - `tls-fetch.ts`：`wrapFetchForExtraCa` 为透传；Node 在进程启动时应用
   `NODE_EXTRA_CA_CERTS`。
 - `fetch-retry.ts`：保留上游重试/提示逻辑；仅 Bun 的 `timeout` 请求扩展被
   接受但忽略。
 - `temp.ts`：`Bun.gc`/`Bun.sleep`/`Bun.sleepSync` 使用 Node 回退。
 - `postmortem.ts`、`sanitize-text.ts`、`tab-spacing.ts`、`test-runtime.ts`、
-  `which.ts`、`worker-host.ts`：Bun 全局能力来自 `bun-compat.ts`。
+  `which.ts`、`worker-host.ts`：Bun 全局能力来自 `bun-compat.ts`；
+  `test-runtime.ts` 同时识别 `process.env.VITEST === "true"`。
 - `stderr-guard.ts`、`yaml-config.ts`：沿用 TUI 内置树中的 Node 适配。
-- `bun-compat.ts`、`natives-path.ts`：新增 Node shim。
+- `bun-compat.ts`、`natives-path.ts`：新增 Node shim（`bun-compat.ts` 的 `Glob`
+  支持 `[...]` 字符类与嵌套 `{...}` 通配符，`which()` 在 Windows 下包含空后缀 `""`）。
 - `mermaid-ascii.ts` 不属于本包：它依赖 TUI 的原生渲染 facade，位于
   `@cloud-pi/tui` 的 `src/compat/mermaid-ascii.ts`。
 
@@ -38,13 +44,8 @@
 - `test/sqlite.test.ts`：原生锁等待、worker 争用和重试成功、有界 BUSY 失败及损坏
   恢复；不再静默放行空测试集。
 
-- 宿主初始化更新：`env.ts` 支持显式 `client` / `agent` 角色和 `roleDir` 覆盖，
-  隔离双方文件。应用 CLI 负责初始化，不依赖源码 preload。`dirs.ts` 更新应用
-  注释、名称和日志文件名，由 `APP_NAME` 派生配置目录名；上游版本、User-Agent、
-  归属域名添加 TODO。兼容环境变量名和历史迁移路径保留。
-
-agent dotenv 默认使用 `getAgentDir()`，保留上游环境变量、profile、XDG 目录解析。
-client 默认使用 `<configDir>/client`，不受 `PI_CODING_AGENT_DIR` 影响。
-`configDir` 仅改变公共目录及 client 基目录；`roleDir` 可覆盖任意角色。
-默认角色为 `agent`，不恢复独立的 `agentDir` 初始化参数。测试覆盖角色隔离、
-agent 目录覆盖、roleDir 优先级及文件覆盖顺序。
+- `env.ts` 保留显式初始化、上游 agent dotenv 来源（`getAgentDir()`），
+  以及 `cwd`、`home`、`configDir`、`agentDir` 覆盖。client/agent 角色分流由
+  应用工具负责，不加入 vendor。测试覆盖导入纯净性、优先级、agent 路径和幂等性。
+- `dirs.ts` 保留 cloud-pi 默认路径、注释、名称和日志名，隔离迁移库与 omp 安装；
+  上游环境变量/profile 解析不变。保留版本、User-Agent、归属域名 TODO。

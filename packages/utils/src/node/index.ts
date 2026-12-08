@@ -1,0 +1,24 @@
+// cloud-pi: new file. Node-only utilities, isolated from the browser-safe root entry.
+export { writeFileAtomicallySync } from "./atomic-file.ts";
+export { APP_NAME, CONFIG_DIR_NAME, getConfigRootDir, getClientDir, getAgentDir, type DirectoryOptions } from "./dirs.ts";
+export { initializeEnvironment, type EnvironmentOptions } from "./env.ts";
+export {
+	closeModelExchangeLog,
+	configureModelExchangeLog,
+	createModelExchangeRecorder,
+	flushModelExchangeLog,
+	logModelRequest,
+	logModelResponse,
+	type ModelExchangeRecorder,
+	type ModelRequestRecord,
+	type ModelResponseRecord,
+} from "./llm-log.ts";
+export {
+	configureLogging,
+	createLogger,
+	flushLogging,
+	withLogContext,
+	type LogContext,
+	type Logger,
+	type LogLevel,
+} from "./logger.ts";

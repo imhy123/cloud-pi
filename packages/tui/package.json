@@ -1,6 +1,6 @@
 {
 	"name": "@cloud-pi/tui",
-	"version": "0.1.0",
+	"version": "0.0.1",
 	"description": "Node.js terminal UI library: immutable frame rendering, themes, rich components, inline images and terminal notifications",
 	"type": "module",
 	"license": "MIT",
@@ -73,6 +73,7 @@
 		"yaml": "^2.8.1"
 	},
 	"devDependencies": {
+		"@oh-my-pi/pi-utils": "18.18.7",
 		"@types/pngjs": "^6.0.5",
 		"tsup": "^9.0.0",
 		"vitest": "^5.1.0"

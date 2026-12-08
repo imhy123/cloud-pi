@@ -1,0 +1,259 @@
+// cloud-pi: new file. Cancellation, streaming fences, connection ownership and stable model recovery.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import { BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/chord/context";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
+import {
+	DEFAULT_CLIENT_COMMANDS,
+	DEFAULT_CLIENT_TOOLS,
+	PROTOCOL_VERSION,
+	resolveDisplayCapabilities,
+	type AttachRequest,
+} from "@cloud-pi/protocol";
+import { AttachmentManager } from "../src/runtime/manager.ts";
+import { ClientExecutor } from "../../client-tui/src/runtime/executor.ts";
+import { createChordService } from "../src/chord/service.ts";
+import { createDemoServer } from "../src/http-server.ts";
+import { connectChord } from "../../client-tui/src/connection/chord.ts";
+
+const model = {
+	id: "m",
+	name: "M",
+	provider: "fixture",
+	api: "openai-completions",
+	baseUrl: "http://127.0.0.1:1/v1",
+	input: ["text"] as ("text" | "image")[],
+	reasoning: false,
+	contextWindow: 10000,
+	maxTokens: 100,
+};
+const request: AttachRequest = {
+	version: PROTOCOL_VERSION,
+	kind: "command",
+	command: "hello",
+	requestId: "hello-regression",
+	sender: "client",
+	payload: {
+		clientId: "client-a",
+		clientType: "headless",
+		clientVersion: "0.0.1",
+		workspace: { path: "/tmp" },
+		displayCapabilities: resolveDisplayCapabilities("headless"),
+		commands: DEFAULT_CLIENT_COMMANDS.headless,
+		modelApis: [model.api],
+		tools: [...DEFAULT_CLIENT_TOOLS],
+		models: [model],
+		activeModel: model,
+	},
+};
+async function fixture(t: any) {
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-runtime-regression-"));
+	const models = createModels();
+	const harness = await Harness.open(new MemoryStorage(), { models, registry: createRegistry() }, context);
+	const manager = new AttachmentManager(harness, models, directory, context);
+	t.after(async () => { manager.close(); await harness.close(context); await rm(directory, { recursive: true, force: true }); });
+	return { directory, models, harness, manager };
+}
+
+test("aborting a remote shell propagates cancellation and terminates its client process", { timeout: 15000 }, async t => {
+	const { manager, directory } = await fixture(t);
+	const runtime = {
+		attach: (args: any) => manager.attach(args),
+		next: (args: any) => manager.next(args.attachmentId, args.epoch, args.maxWaitMs, args.maxOperations),
+		push: (args: any) => Promise.resolve(manager.push(args.attachmentId, args.epoch, args.replies)),
+		detach: (args: any) => Promise.resolve(manager.detach(args.attachmentId, args.epoch, args.reason)),
+	};
+	const executor = new ClientExecutor({
+		runtime, conversation: {} as never, registry: {} as never,
+		selection: { ...model, model: { ...model, id: "m", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }, descriptor: model } as never,
+		workspacePath: directory, clientId: "client-a",
+	});
+	await executor.start();
+	try {
+		const abort = new AbortController();
+		let pid = 0;
+		const result = await manager.envFor(directory).exec([process.execPath, "-e", "process.stdout.write(String(process.pid));setInterval(()=>{},1000)"], {
+			onOutput(text) {
+				pid = Number(text);
+				abort.abort();
+			},
+		}, withAbortSignal(abort.signal, context));
+		assert.equal(result.ok, false);
+		if (!result.ok) assert.equal(result.error.code, "aborted");
+		assert.ok(pid > 0);
+		const deadline = Date.now() + 5000;
+		while (true) {
+			try { process.kill(pid, 0); } catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ESRCH") break;
+				throw error;
+			}
+			if (Date.now() >= deadline) assert.fail("cancelled client shell is still alive");
+			await new Promise(resolve => setTimeout(resolve, 10));
+		}
+	} finally {
+		await executor.dispose();
+	}
+});
+
+test("out-of-order model batches terminate explicitly rather than silently dropping start", async t => {
+	const { manager } = await fixture(t);
+	await manager.attach(request);
+	const attachment = manager.active!;
+	const stream = attachment.requestModel({} as never, { messages: [] }, {}, true, new AbortController().signal);
+	const operation = (await attachment.next(0, 1)).commands[0];
+	assert.throws(() => attachment.push([{
+		version: PROTOCOL_VERSION,
+		kind: "reply",
+		command: "model.invoke",
+		requestId: operation.requestId,
+		sender: "client",
+		seq: 1,
+		final: false,
+		payload: { events: [] },
+	}]), /Out-of-order/);
+	assert.equal((await stream.result()).stopReason, "aborted");
+});
+
+test("leases reject other connections and model identity survives reattachment", async t => {
+	const { manager } = await fixture(t);
+	const first = await manager.attach(request, "connection-a");
+	assert.throws(() => manager.next(first.payload.attachmentId, first.payload.epoch, 0, 1, "connection-b"), /foreign/);
+	await assert.rejects(manager.attach(request, "connection-b"), /another connection/);
+	manager.disconnect("connection-b");
+	assert.ok(manager.active);
+	manager.disconnect("connection-a");
+	assert.equal(manager.active, undefined);
+	const next = await manager.attach(request, "connection-c");
+	assert.equal(next.payload.modelId, first.payload.modelId);
+	assert.notEqual(next.payload.attachmentId, first.payload.attachmentId);
+	manager.detach(next.payload.attachmentId, next.payload.epoch, "done", "connection-c");
+});
+
+test("closing an actual Chord socket expires its attachment", async t => {
+	const { directory, harness, models } = await fixture(t);
+	const chord = await createChordService({ harness, models, agentDir: directory, context });
+	const http = createDemoServer(async () => ({ ok: true }), chord, "test-token");
+	http.server.listen(0, "127.0.0.1");
+	await once(http.server, "listening");
+	const connection = await connectChord({ host: `ws://127.0.0.1:${(http.server.address() as { port: number }).port}`, token: "test-token" });
+	try {
+		await connection.runtime.attach(request, context);
+		const old = chord.manager.active!;
+		await connection.close();
+		const deadline = Date.now() + 2000;
+		while (chord.manager.active) {
+			assert.ok(Date.now() < deadline, "attachment survived closed socket");
+			await new Promise(resolve => setTimeout(resolve, 10));
+		}
+		assert.equal(old.closed, true);
+	} finally {
+		await connection.close();
+		await http.close();
+		await chord.close();
+	}
+});
+
+test("history pagination returns entries older than the live window", async t => {
+	const { manager } = await fixture(t);
+	const attached = await manager.attach(request);
+	const conversation = manager.active!.conversation!;
+	await conversation.commit(async tx => {
+		for (let index = 0; index < 230; index++) {
+			await tx.appendEntry(conversation.id, {
+				kind: "pi.assistant",
+				data: { index },
+				model: [{ role: "assistant", content: [{ type: "text", text: `entry-${index}` }] } as never],
+			});
+		}
+	}, context);
+	let cursor: string | null = null;
+	const entries: any[] = [];
+	do {
+		const page = await manager.history(attached.payload.attachmentId, attached.payload.epoch, cursor);
+		entries.push(...page.payload.entries);
+		cursor = page.payload.cursor;
+	} while (cursor);
+	assert.equal(entries.length, 230);
+	assert.deepEqual(entries[0].blocks, [{ type: "markdown", markdown: "entry-0" }]);
+	assert.deepEqual(entries.at(-1).blocks, [{ type: "markdown", markdown: "entry-229" }]);
+	manager.detach(attached.payload.attachmentId, attached.payload.epoch, "done");
+});
+
+test("cancellation closes a saturated lease instead of losing the cancel", async t => {
+	const { manager } = await fixture(t);
+	await manager.attach(request);
+	const attachment = manager.active!;
+	const controller = new AbortController();
+	const stream = attachment.requestModel({} as never, { messages: [] }, {}, true, controller.signal);
+	await attachment.next(0, 1);
+	const queued = Array.from({ length: 128 }, () =>
+		attachment.envCall("exists", { path: "/tmp" }).catch(error => error),
+	);
+	controller.abort();
+	assert.equal(attachment.closed, true);
+	assert.equal((await stream.result()).stopReason, "aborted");
+	await Promise.all(queued);
+});
+
+test("TUI controller retains both turns after committed numeric entries replace live output", { timeout: 20000 }, async t => {
+	const { directory, harness, models } = await fixture(t);
+	const { createServer } = await import("node:http");
+	const { ChatController } = await import("../../client-tui/src/chat/controller.ts");
+	let responses = 0;
+	const provider = createServer(async (request, response) => {
+		for await (const _chunk of request) { /* consume the request */ }
+		responses++;
+		response.writeHead(200, { "content-type": "text/event-stream" });
+		for (const choice of [
+			{ index: 0, delta: { role: "assistant", content: `answer-${responses}` }, finish_reason: null },
+			{ index: 0, delta: {}, finish_reason: "stop" },
+		]) {
+			response.write(`data: ${JSON.stringify({ id: "fixture", model: "m", choices: [choice] })}\n\n`);
+		}
+		response.end("data: [DONE]\n\n");
+	});
+	provider.listen(0, "127.0.0.1");
+	await once(provider, "listening");
+	const baseUrl = `http://127.0.0.1:${(provider.address() as { port: number }).port}/v1`;
+	const chord = await createChordService({ harness, models, agentDir: directory, context });
+	const http = createDemoServer(async () => ({ ok: true }), chord, "test-token");
+	http.server.listen(0, "127.0.0.1");
+	await once(http.server, "listening");
+	const selectedModel = { ...model, id: "m", baseUrl, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+	const controller = new ChatController({
+		registry: { resolveRequestAuth: async () => ({ apiKey: "dummy-test-key" }) } as never,
+		selection: { ...selectedModel, model: selectedModel, descriptor: { ...model, baseUrl } } as never,
+		clientId: "client-a", workspacePath: directory,
+		connect: options => connectChord({ ...options, token: "test-token" }),
+	});
+	t.after(async () => {
+		await controller.dispose();
+		await http.close();
+		await chord.close();
+		await new Promise<void>(resolve => provider.close(() => resolve()));
+	});
+	await controller.start(`ws://127.0.0.1:${(http.server.address() as { port: number }).port}`);
+	assert.equal(controller.state.connection, "attached", controller.state.error);
+	for (let turn = 1; turn <= 2; turn++) {
+		const finished = Promise.withResolvers<void>();
+		const unsubscribe = controller.subscribe(state => {
+			if (!state.pending && state.entries.some(entry => entry.text === `answer-${turn}`)) finished.resolve();
+		});
+		try {
+			assert.equal(await controller.submit(`question-${turn}`), true);
+			await finished.promise;
+		} finally {
+			unsubscribe();
+		}
+		for (let previous = 1; previous <= turn; previous++) {
+			assert.ok(controller.state.entries.some(entry => entry.role === "user" && entry.text === `question-${previous}`));
+			assert.ok(controller.state.entries.some(entry => entry.role === "assistant" && entry.text === `answer-${previous}`));
+		}
+	}
+	assert.equal(controller.state.entries.filter(entry => entry.kind === "live").length, 0);
+});

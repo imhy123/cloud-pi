@@ -133,4 +133,20 @@ describe("SQLite contention", () => {
 		expect(backup).toBeDefined();
 		expect(readdirSync(directory).filter(name => name.includes(".corrupt-"))).toHaveLength(1);
 	});
+
+	it("rejects missing files when create is false and preserves original errors on auto-rollback", () => {
+		const missing = path.join(directory, "missing.db");
+		expect(() => new Database(missing, { create: false })).toThrow(/SQLITE_CANTOPEN/);
+		const db = new Database(":memory:");
+		try {
+			db.exec("CREATE TABLE uniq (id INTEGER PRIMARY KEY ON CONFLICT ROLLBACK)");
+			db.run("INSERT INTO uniq VALUES (1)");
+			const tx = db.transaction(() => {
+				db.run("INSERT INTO uniq VALUES (1)");
+			});
+			expect(() => tx()).toThrow(/UNIQUE constraint failed/);
+		} finally {
+			db.close();
+		}
+	});
 });

@@ -14,7 +14,9 @@ import {
 	TUI,
 } from "@cloud-pi/tui";
 
-import { connectToServer, DEFAULT_SERVER_HOST } from "./connection/client";
+import { DEFAULT_SERVER_HOST } from "./connection/client";
+import { ChatController } from "./chat/controller";
+import { loadClientId } from "./models/client-id";
 import { createClientLocale } from "./i18n/locale";
 import { ClientModelsService } from "./models/service";
 import { ClientSettings } from "./settings/store";
@@ -24,6 +26,7 @@ import { buildClientSlashCommands } from "./slash-commands/builtin-client";
 import { createBuiltinSlashCommandRegistry } from "./slash-commands/builtin-registry";
 import type { SlashCommandRuntime } from "./slash-commands/types";
 import { VERSION } from "./version";
+import { ChatFrameProvider } from "./tui/chat-frame-provider";
 import { Welcome } from "./tui/components/welcome";
 
 export async function startClient(options: { language?: string; host?: string } = {}): Promise<void> {
@@ -35,6 +38,15 @@ export async function startClient(options: { language?: string; host?: string } 
 	// before the TUI starts; invalid or missing models.yml never blocks startup.
 	const models = new ClientModelsService();
 	await models.load();
+	const clientId = await loadClientId();
+	const chat = models.selected
+		? new ChatController({
+			registry: models.registry,
+			selection: models.selected,
+			clientId,
+			workspacePath: process.cwd(),
+		})
+		: undefined;
 
 	// omp's default dark theme; its accent (electricBlue #00b4ff) is the color omp
 	// paints the editor border with, so the client selects it for a matching frame.
@@ -53,19 +65,32 @@ export async function startClient(options: { language?: string; host?: string } 
 		tipLabel: locale.t("welcome.tipLabel"),
 		tip: locale.t("welcome.tip"),
 	});
-	const transcript = new Container();
 	const editor = new Editor(getEditorTheme());
 	const connectionStatus = new Text("", 1, 0);
 	const modelStatus = new Text("", 1, 0);
 	const modelSummary = models.summary();
-	if (modelSummary) modelStatus.setText(locale.t.render(modelSummary));
-	let connection: ReturnType<typeof connectToServer> | undefined;
+	const selected = models.selected;
+	const selectionLine = selected
+		? locale.t("chat.model", selected.provider, selected.id)
+		: locale.t("chat.noModel");
+	modelStatus.setText(modelSummary
+		? `${selectionLine} · ${locale.t.render(modelSummary)}`
+		: selectionLine);
 
-	tui.addChild(welcome);
-	tui.addChild(transcript);
-	tui.addChild(connectionStatus);
-	tui.addChild(modelStatus);
-	tui.addChild(editor);
+	// Footer stays anchored in the mutable viewport while committed history retires into native scrollback.
+	const footer = new Container();
+	footer.addChild(connectionStatus);
+	footer.addChild(modelStatus);
+	footer.addChild(editor);
+
+	const frameProvider = new ChatFrameProvider({
+		welcome,
+		footer,
+		formatTool: text => locale.t("chat.tool", text),
+		formatPending: () => locale.t("chat.pending"),
+		formatError: (error, errorCode) => (errorCode ? locale.t("chat.retrySamePrompt") : locale.t("chat.error", error)),
+	});
+	tui.setFrameProvider(frameProvider);
 	tui.setFocus(editor);
 
 	/**
@@ -89,10 +114,10 @@ export async function startClient(options: { language?: string; host?: string } 
 	const stopAppearanceFallback = startMacOSAppearanceReprobeFallback(terminal);
 	onThemeChange(() => {
 		// Theme loading is async and frames are cached (the banner keys its lines on
-		// width), so drop caches or they keep the previous palette.
-		welcome.invalidate();
+		// width), so refresh all retained blocks and replay committed history.
+		frameProvider.invalidateTheme();
 		tui.invalidate();
-		tui.requestRender(true);
+		tui.requestRender(true, { clearScrollback: true });
 	});
 
 	welcome.playIntro(() => tui.requestRender());
@@ -102,19 +127,40 @@ export async function startClient(options: { language?: string; host?: string } 
 	const commands = createBuiltinSlashCommandRegistry(buildClientSlashCommands(locale.t));
 	editor.setAutocompleteProvider(new CombinedAutocompleteProvider(commands.buildTuiBuiltinSlashCommands()));
 
-	function quit(): void {
-		connection?.close();
-		models.dispose();
-		welcome.stopIntro();
-		stopAppearanceFallback();
-		tui.stop();
-		process.exit(0);
+	let quitting: Promise<void> | undefined;
+	function quit(): Promise<void> {
+		quitting ??= (async () => {
+			await chat?.dispose().catch(() => {});
+			models.dispose();
+			welcome.stopIntro();
+			stopAppearanceFallback();
+			tui.stop();
+			process.exit(0);
+		})();
+		return quitting;
 	}
+
+	// Update committed history incrementally and refresh only the independent live region.
+	function renderChat(state: {
+		connection: string;
+		entries: readonly { id: string; kind: string; role?: "user" | "assistant" | "tool" | "status"; text: string }[];
+		pending: boolean;
+		error?: string;
+		errorCode?: "retrySamePrompt";
+	}): void {
+		const connectionKey = state.connection === "connected" && state.error
+			? "connection.attachFailed"
+			: state.connection === "attached" ? "connection.attached" : `connection.${state.connection}`;
+		connectionStatus.setText(locale.t(connectionKey as Parameters<typeof locale.t>[0]));
+		frameProvider.applyChatState(state);
+		tui.requestRender();
+	}
+	chat?.subscribe(renderChat);
 
 	const commandRuntime: SlashCommandRuntime = {
 		clearTranscript() {
-			transcript.clear();
-			tui.requestRender();
+			frameProvider.clearCommitted();
+			tui.resetDisplay();
 		},
 		showSettings() {
 			let overlay: ReturnType<TUI["showOverlay"]>;
@@ -130,26 +176,49 @@ export async function startClient(options: { language?: string; host?: string } 
 			);
 			overlay = tui.showOverlay(selector, { fullscreen: true, anchor: "top-left", width: "100%", maxHeight: "100%" });
 		},
-		quit,
+		abort() {
+			void chat?.abort();
+		},
+		quit: () => void quit(),
 	};
 
 	editor.onSubmit = text => {
 		const result = commands.executeBuiltinSlashCommand(text, commandRuntime);
 		if (result === true) return;
-		transcript.addChild(new Text(locale.t("chat.youSaid", typeof result === "string" ? result : text), 1, 0));
+		const prompt = typeof result === "string" ? result : text;
+		if (!chat) {
+			frameProvider.setLocalNotice(locale.t("chat.noModel"), "error");
+			tui.requestRender();
+			return;
+		}
+		if (chat.state.connection !== "attached") {
+			frameProvider.setLocalNotice(locale.t("chat.noAttachment"), "error");
+			tui.requestRender();
+			return;
+		}
+		frameProvider.setLocalNotice(locale.t("chat.pending"), "muted");
 		tui.requestRender();
+		void chat.submit(prompt).then(ok => {
+			if (!ok) {
+				if (!editor.getText()) editor.setText(prompt);
+				tui.requestRender();
+			}
+		});
 	};
 
 	tui.addInputListener(data => {
-		if (matchesKey(data, "ctrl+c")) quit();
+		if (matchesKey(data, "ctrl+c")) {
+			void quit();
+		}
 		return undefined;
 	});
 
-	process.once("SIGINT", quit);
-	process.once("SIGTERM", quit);
+	process.once("SIGINT", () => void quit());
+	process.once("SIGTERM", () => void quit());
 	tui.start();
-	connection = connectToServer(options.host ?? DEFAULT_SERVER_HOST, VERSION, state => {
-		connectionStatus.setText(locale.t(`connection.${state}`));
+	chat?.start(options.host ?? DEFAULT_SERVER_HOST).catch(error => {
+		connectionStatus.setText(locale.t("connection.unavailable"));
+		frameProvider.setLocalNotice(locale.t("chat.error", error instanceof Error ? error.message : String(error)), "error");
 		tui.requestRender();
 	});
 }

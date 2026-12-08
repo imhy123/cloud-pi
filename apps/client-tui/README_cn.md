@@ -1,12 +1,14 @@
 # @cloud-pi/client-tui
 
-终端客户端目前包含欢迎横幅、编辑器和本地 transcript。提交的普通文本会回显；
-客户端尚未连接 durable server。
+终端客户端显示 pi-durable 已提交记录与流式进度，并在本地执行选中模型和
+read/write/edit/bash。它通过认证后的 Chord `/chord` 连接 durable 服务端；provider
+凭据与工作区不离开本进程。
 
 执行 `npm install` 后，在仓库根目录运行：
 
 ```sh
-npm run client
+npm run build   # 协议与包输出
+CLOUD_PI_SERVER_TOKEN=token npm run client -- --host ws://127.0.0.1:10240
 npm run client -- --version
 npm run client -- --language zh-CN
 npm run typecheck -w @cloud-pi/client-tui
@@ -14,6 +16,13 @@ npm run test -w @cloud-pi/client-tui
 ```
 
 客户端复用 TUI 示例的 TypeScript loader，直接运行源码。
+
+## 模型与连接
+
+`~/.cloud-pi/client/models.yml` 选择 `@cloud-pi/models` 组合顺序中第一个已配置
+chat 模型。配置缺失/非法、缺 token 或服务端不可用时，TUI、设置与草稿仍可用，但
+以本地化说明禁用远程提示。客户端身份保存在 `~/.cloud-pi/client/client-id`，不是
+认证凭据。一个附件拥有根会话，重连使用新 epoch。
 
 ## 斜杠命令
 
@@ -24,10 +33,11 @@ npm run test -w @cloud-pi/client-tui
 | 命令 | 行为 |
 | --- | --- |
 | `/clear` | 仅清空显示的 transcript，保留欢迎横幅和编辑器，不删除服务端或持久化的对话数据。 |
+| `/abort` | 取消当前 durable 运行、provider HTTP 请求与客户端 shell 工作。 |
 | `/quit` | 停止欢迎动画、终端外观轮询和 TUI，然后退出。Ctrl+C 使用同一个退出函数。 |
 | `/settings` | 打开全屏设置面板。`Language` 提供 `English` 和 `中文（简体）`，保存后重启生效。 |
 
-三个命令均不接受参数。未知命令以及 `/clear extra` 等带参数调用仍作为普通文本。
+四个命令均不接受参数。未知命令以及 `/clear extra` 等带参数调用仍作为普通文本。
 命令区分大小写，分发时忽略首尾空白。不注册 `/language` 命令。
 
 命令框架适配自 oh-my-pi v18.18.7，详见
@@ -50,3 +60,15 @@ npm run test -w @cloud-pi/client-tui
 
 `--language en` 或 `--language zh-CN` 仅对本次启动覆盖已保存语言，不写回配置。
 优先级：命令行参数、配置、系统语言、英文。
+
+## 运行时恢复细节
+
+每条 WebSocket 拥有自己的附件；断开会取消 provider/shell 工作及等待中的 RPC。
+重连使用新 epoch，但保留持久化客户端/模型身份。实时显示读取已提交的 `pi.live`；
+历史分页并保留超过实时窗口的旧记录。提交结果不确定时保留 requestId，并恢复编辑器
+文本供手动重试；确认该输入前拒绝不同文本。clientId 从完整写入的临时文件独占发布。
+模型执行支持无密钥鉴权、禁止自动鉴权，以及按请求转换 thinking/extraBody；
+不支持的显式 compat 在附件建立前明确报错。
+
+源码启动仍会读取 protocol 的构建入口；服务端还会读取 utils 的构建入口。
+因此安装后需要构建一次，修改这些包后需要重新构建，并非每次启动都要构建。

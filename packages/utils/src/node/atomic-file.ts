@@ -1,5 +1,4 @@
-// cloud-pi-models: new file. New owner-only atomic writer for legacy migration.
-// See PATCHES.md.
+// cloud-pi: new file. Original cloud-pi atomic writer relocated from packages/models/src/atomic-file.ts.
 /** Atomic, owner-only publication for migrated configuration files. */
 import * as fs from "node:fs";
 import * as path from "node:path";

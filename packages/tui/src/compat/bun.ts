@@ -559,11 +559,20 @@ export interface SpawnOptions {
 export function spawn(options: SpawnOptions) {
 	const [command, ...args] = options.cmd;
 	if (!command) throw new Error("spawn: empty command");
-	return nodeSpawn(command, args, {
+	const resolved = which(command, { cwd: options.cwd, PATH: options.env?.PATH });
+	if (!resolved) {
+		const error = new Error(`spawn ${command} ENOENT`) as NodeJS.ErrnoException;
+		error.code = "ENOENT";
+		throw error;
+	}
+	const child = nodeSpawn(resolved, args, {
 		cwd: options.cwd,
 		env: options.env,
 		stdio: [options.stdin ?? "ignore", options.stdout ?? "ignore", options.stderr ?? "ignore"],
 	});
+	// Swallow async spawn errors so fire-and-forget Bun.spawn callers cannot crash Node.
+	child.on("error", () => {});
+	return child;
 }
 
 export interface SpawnSyncOptions {
@@ -729,7 +738,7 @@ export class Glob {
 
 	constructor(pattern: string) {
 		const alternatives = expandBraces(pattern.replaceAll("\\", "/")).map(globToRegExp);
-		this.#matcher = new RegExp(alternatives.map((regex) => regex.source.slice(1, -1)).join("|"), "u");
+		this.#matcher = new RegExp(`^(?:${alternatives.map((regex) => regex.source.slice(1, -1)).join("|")})$`, "u");
 	}
 
 	match(relativePath: string): boolean {

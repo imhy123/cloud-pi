@@ -1,5 +1,5 @@
 // cloud-pi-models: adapted copy of oh-my-pi packages/coding-agent/src/config/config-file.ts
-// (commit e325ffc73ab8; v18.18.7). Node JSONC/YAML, redacted parsing diagnostics/logs, local atomic writer, explicit path, empty-file normalization.
+// (commit e325ffc73ab8; v18.18.7). Node JSONC/YAML, redacted parsing diagnostics/logs, shared @cloud-pi/utils/node atomic writer, explicit path, empty-file normalization.
 // See PATCHES.md.
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -9,7 +9,7 @@ import * as logger from "@oh-my-pi/pi-utils/logger";
 import { stringifyYamlConfig } from "@oh-my-pi/pi-utils/yaml-config";
 import { type ParseError, parse as parseJsonc } from "jsonc-parser";
 import { parseDocument } from "yaml";
-import { writeFileAtomicallySync } from "./atomic-file";
+import { writeFileAtomicallySync } from "@cloud-pi/utils/node";
 
 /** Minimal subset of the AJV ConfigSchemaError shape this module actually relies on. */
 interface ConfigSchemaError {

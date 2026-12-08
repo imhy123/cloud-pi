@@ -41,3 +41,28 @@ test("client paths live under the client directory, not the agent role", () => {
 	assert.equal(values.config, path.join("/home/example", ".cloud-pi", "client", "models.yml"));
 	assert.equal(values.cache, path.join("/home/example", ".cloud-pi", "client", "models.db"));
 });
+
+test("selects the first configured chat model in registry order", async () => {
+	const dir = mkdtempSync(path.join(tmpdir(), "client-models-select-"));
+	const config = path.join(dir, "models.yml");
+	writeFileSync(config, `providers:
+  first:
+    baseUrl: http://127.0.0.1:1/v1
+    api: openai-completions
+    auth: none
+    models:
+      - id: first-chat
+        kind: chat
+  second:
+    baseUrl: http://127.0.0.1:2/v1
+    api: openai-completions
+    auth: none
+    models:
+      - id: second-chat
+`);
+	const service = new ClientModelsService({ paths: { config, cache: path.join(dir, "models.db") } });
+	await service.load();
+	assert.equal(service.selected?.provider, "first");
+	assert.equal(service.selected?.id, "first-chat");
+	service.dispose();
+});

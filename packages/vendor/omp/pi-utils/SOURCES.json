@@ -128,7 +128,7 @@
 			"source": "packages/utils/src/env.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "2ba7d027c9dd406387d59077047e45e9687d56d324c663aa28725c14a7320491",
-			"changes": "Node environment access; explicit role bootstrap preserves upstream agent directory resolution and isolates client dotenv."
+			"changes": "Node environment access and opt-in bootstrap; retain upstream agent dotenv resolution with explicit host path overrides."
 		},
 		{
 			"file": "src/fetch-retry.ts",
@@ -189,11 +189,12 @@
 		},
 		{
 			"file": "src/logger.ts",
-			"kind": "verbatim",
+			"kind": "adapted",
 			"origin": "oh-my-pi",
 			"source": "packages/utils/src/logger.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
-			"upstreamSha256": "e972c73a1567f53bf1d4d7285aeb0967db69d2e945027f7ba3489600389c3971"
+			"upstreamSha256": "e972c73a1567f53bf1d4d7285aeb0967db69d2e945027f7ba3489600389c3971",
+			"changes": "Align rotating log filenamePrefix and pruning pattern with APP_NAME (\"cloud-pi\")."
 		},
 		{
 			"file": "src/logger/rotating-file.ts",

@@ -7,6 +7,7 @@ const vendor = (name: string) => path.resolve(root, "../vendor/omp/pi-utils/src"
 export default defineConfig({
 	resolve: {
 		alias: [
+			{ find: /^@cloud-pi\/utils\/node$/, replacement: path.resolve(root, "../utils/src/node/index.ts") },
 			{ find: /^@cloud-pi\/models$/, replacement: path.resolve(root, "src/index.ts") },
 			{ find: /^@cloud-pi\/models\/(.*)$/, replacement: path.resolve(root, "src/$1") },
 			{ find: /^@cloud-pi\/catalog$/, replacement: path.resolve(root, "../catalog/src/index.ts") },

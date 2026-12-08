@@ -1,0 +1,149 @@
+{
+	"origin": "cloud-pi",
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "package.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "scripts/test-dist.mjs",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "src/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "src/node/atomic-file.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi atomic writer relocated from packages/models/src/atomic-file.ts; implementation unchanged."
+		},
+		{
+			"file": "src/node/dirs.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "src/node/env.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "src/node/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "src/node/llm-log.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi JSONL model exchange recorder; adapts the vendored rotating file sink."
+		},
+		{
+			"file": "src/node/logger.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi logger facade; delegates levels, context, and file output to the vendored oh-my-pi logger."
+		},
+		{
+			"file": "test/logger.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi coverage for the logger facade and model exchange recorder."
+		},
+		{
+			"file": "test/dirs-env.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "tsconfig.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		},
+		{
+			"file": "tsup.config.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi utility workspace file."
+		}
+	]
+}
