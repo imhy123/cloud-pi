@@ -9,7 +9,8 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/
 import { createAssistantMessageEventStream, type AssistantMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
-import { PiAiSnapshotStore } from "@cloud-pi/pi-ai-adapter";
+import { PiAiSnapshotStore, type AdapterObserver } from "@cloud-pi/pi-ai-adapter";
+import { closeModelExchangeLog, configureModelExchangeLog } from "@cloud-pi/utils/node";
 import {
 	DEFAULT_CLIENT_COMMANDS,
 	DEFAULT_CLIENT_TOOLS,
@@ -139,6 +140,7 @@ test("Electron sends zero-based model batches through Chord", { timeout: 10_000 
 
 	const chord = await createChordService({ harness, models, agentDir: directory, context });
 	const http = createDemoServer(async () => ({ ok: true }), chord, "test-token");
+	configureModelExchangeLog({ directory, level: "wire" });
 	try {
 		http.server.listen(0, "127.0.0.1");
 		await once(http.server, "listening");
@@ -174,8 +176,34 @@ test("Electron sends zero-based model batches through Chord", { timeout: 10_000 
 			timestamp: 1,
 		};
 		let failBeforeFirstEvent = false;
-		t.mock.method(PiAiSnapshotStore.prototype, "stream", () => {
+		t.mock.method(PiAiSnapshotStore.prototype, "stream", (
+			_provider: string,
+			_modelId: string,
+			_ctx: unknown,
+			_opts: unknown,
+			_simple: unknown,
+			_onResponse: unknown,
+			observer?: AdapterObserver,
+		) => {
 			if (failBeforeFirstEvent) throw new Error("fixture model error");
+			observer?.onWireRequest?.({
+				requestId: "req-wire",
+				provider: model.provider,
+				modelId: model.id,
+				api: model.api,
+				method: "POST",
+				url: "http://127.0.0.1:1/v1/chat/completions",
+				headers: { "content-type": "application/json" },
+				body: { messages: [] },
+			});
+			observer?.onWireResponse?.({
+				requestId: "req-wire",
+				provider: model.provider,
+				modelId: model.id,
+				status: 200,
+				headers: { "content-type": "text/event-stream" },
+				durationMs: 12.4,
+			});
 			const stream = createAssistantMessageEventStream();
 			stream.push({ type: "start", partial: { ...assistant, content: [] } });
 			stream.push({ type: "done", reason: "stop", message: assistant });
@@ -197,6 +225,7 @@ test("Electron sends zero-based model batches through Chord", { timeout: 10_000 
 		assert.equal(requests[0]?.requestId, requests[1]?.requestId);
 		assert.notEqual(requests[1]?.requestId, requests[2]?.requestId);
 	} finally {
+		closeModelExchangeLog();
 		await runtime.dispose();
 		await http.close();
 		await chord.close();

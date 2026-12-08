@@ -589,15 +589,46 @@ export class ElectronRuntime {
 		const wireObserver: AdapterObserver | undefined = op.payload.traceWire
 			? {
 				onWireRequest: info => {
-					pendingWireTrace = { ...pendingWireTrace, request: info };
+					pendingWireTrace = {
+						...pendingWireTrace,
+						request: {
+							method: info.method,
+							url: info.url,
+							headers: info.headers,
+							...(info.body !== undefined ? { body: info.body } : {}),
+						},
+					};
 				},
 				onWireResponse: info => {
-					pendingWireTrace = { ...pendingWireTrace, response: info };
+					pendingWireTrace = {
+						...pendingWireTrace,
+						response: {
+							status: info.status,
+							headers: info.headers,
+							durationMs: Math.max(0, Math.round(info.durationMs)),
+						},
+					};
 				},
 			}
 			: undefined;
 
 		let seq = 0;
+		const sendModelReply = async (
+			payload: Extract<RuntimeReply, { command: "model.invoke" }>["payload"],
+			final: boolean,
+		): Promise<void> => {
+			await pushReply({
+				version: PROTOCOL_VERSION,
+				kind: "reply",
+				command: "model.invoke",
+				requestId: op.requestId,
+				sender: "client",
+				final,
+				seq,
+				payload,
+			});
+			seq += 1;
+		};
 		try {
 			const stream = this.#store.stream(
 				op.payload.provider,
@@ -612,53 +643,36 @@ export class ElectronRuntime {
 				const trace = pendingWireTrace;
 				pendingWireTrace = undefined;
 				const isFinal = event.type === "done" || event.type === "error";
-				await pushReply({
-					version: PROTOCOL_VERSION,
-					kind: "reply",
-					command: "model.invoke",
-					requestId: op.requestId,
-					sender: "client",
-					final: isFinal,
-					seq: seq++,
-					payload: {
-						events: [event as Record<string, unknown>],
-						...(trace ? { wireTrace: trace } : {}),
-					},
-				});
+				await sendModelReply({
+					events: [JSON.parse(JSON.stringify(event)) as Record<string, unknown>],
+					...(trace ? { wireTrace: trace } : {}),
+				}, isFinal);
 			}
 		} catch (error) {
+			log.warn("electron model.invoke failed", { requestId: op.requestId, seq, error });
 			const meta = classifyModelError(error);
 			const message = error instanceof Error ? error.message : String(error);
 			const trace = pendingWireTrace;
 			pendingWireTrace = undefined;
-			await pushReply({
-				version: PROTOCOL_VERSION,
-				kind: "reply",
-				command: "model.invoke",
-				requestId: op.requestId,
-				sender: "client",
-				final: true,
-				seq: seq++,
-				payload: {
-					events: [{
-						type: "error",
-						reason: controller.signal.aborted ? "aborted" : "error",
-						error: {
-							role: "assistant",
-							content: [],
-							api: "",
-							provider: op.payload.provider,
-							model: op.payload.modelId,
-							usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
-							stopReason: controller.signal.aborted ? "aborted" : "error",
-							errorMessage: message,
-							timestamp: Date.now(),
-						},
-					}],
-					errorMeta: meta,
-					...(trace ? { wireTrace: trace } : {}),
-				},
-			});
+			await sendModelReply({
+				events: [{
+					type: "error",
+					reason: controller.signal.aborted ? "aborted" : "error",
+					error: {
+						role: "assistant",
+						content: [],
+						api: "",
+						provider: op.payload.provider,
+						model: op.payload.modelId,
+						usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+						stopReason: controller.signal.aborted ? "aborted" : "error",
+						errorMessage: message,
+						timestamp: Date.now(),
+					},
+				}],
+				errorMeta: meta,
+				...(trace ? { wireTrace: trace } : {}),
+			}, true);
 		}
 	}
 
