@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { configureLogging, flushLogging, getClientDir, initializeEnvironment } from "@cloud-pi/utils/node";
+import { UPSTREAM_PROXY_ENV, configureLogging, flushLogging, getClientDir, initializeEnvironment } from "@cloud-pi/utils/node";
 import { parseClientArgs } from "./cli-options";
 import { VERSION } from "./version";
 
@@ -15,6 +15,7 @@ if (options?.version) {
 	console.log(`cloud-pi ${VERSION}`);
 } else if (options) {
 	initializeEnvironment({ role: "client" });
+	if (options.proxy !== undefined) process.env[UPSTREAM_PROXY_ENV] = options.proxy;
 	// Client TUI owns the terminal; keep console logging disabled and write only to client logs.
 	configureLogging({ directory: join(getClientDir(), "logs"), console: false });
 	try {

@@ -26,16 +26,33 @@ import {
 	PROTOCOL_VERSION,
 	Runtime,
 	resolveDisplayCapabilities,
+	type AbortReply,
+	type AbortRequest,
 	type AttachReply,
+	type AttachRequest,
 	type ConversationMessage,
+	type ConversationNextReply,
+	type ConversationNextRequest,
+	type DetachReply,
+	type DetachRequest,
+	type HistoryReply,
+	type HistoryRequest,
+	type ListSessionsReply,
+	type ListSessionsRequest,
 	type ModelInfo,
 	type ModelWireTrace,
+	type NextRuntimeReply,
+	type NextRuntimeRequest,
+	type PushReply,
+	type PushRequest,
 	type RuntimeCommand,
 	type RuntimeReply,
 	type SessionSummary,
 	type SessionTarget,
+	type SubmitReply,
+	type SubmitRequest,
 } from "@cloud-pi/protocol";
-import { createLogger, getClientDir, writeFileAtomicallySync } from "@cloud-pi/utils/node";
+import { createLogger, createWebSocketProxyAgent, getClientDir, writeFileAtomicallySync } from "@cloud-pi/utils/node";
 
 const log = createLogger("client-electron.runtime");
 
@@ -82,26 +99,19 @@ export interface ElectronRuntimeStatus {
 }
 
 interface RuntimeApi {
-	attach(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<AttachReply>;
-	next(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ commands: RuntimeCommand[] }>;
-	push(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ accepted: boolean }>;
-	detach(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ detached: boolean }>;
+	attach(req: AttachRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<AttachReply>;
+	next(req: NextRuntimeRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<NextRuntimeReply>;
+	push(req: PushRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<PushReply>;
+	detach(req: DetachRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<DetachReply>;
 	release?(): void;
 }
 
 interface ConversationApi {
-	submit(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ accepted: boolean }>;
-	abort(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ aborted: boolean }>;
-	history(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ payload: { entries: ConversationMessage[]; cursor: string | null } }>;
-	next(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{
-		payload: {
-			revision: number;
-			entries: ConversationMessage[];
-			live: ConversationMessage[];
-			pending: boolean;
-		};
-	}>;
-	listSessions(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ payload: { sessions: SessionSummary[] } }>;
+	submit(req: SubmitRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<SubmitReply>;
+	abort(req: AbortRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<AbortReply>;
+	history(req: HistoryRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<HistoryReply>;
+	next(req: ConversationNextRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<ConversationNextReply>;
+	listSessions(req: ListSessionsRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<ListSessionsReply>;
 	release?(): void;
 }
 
@@ -246,7 +256,7 @@ export class ElectronRuntime {
 	#revision = 0;
 	#error: string | undefined;
 	#clientId: string | undefined;
-	#lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string } | undefined;
+	#lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string; proxy?: string } | undefined;
 
 	constructor(clientDir = getClientDir()) {
 		this.paths = electronClientPaths(clientDir);
@@ -322,6 +332,7 @@ export class ElectronRuntime {
 		token: string;
 		workspace?: string;
 		modelKey?: string;
+		proxy?: string;
 		session?: SessionTarget;
 	}): Promise<{ ok: boolean; error?: string }> {
 		await this.disconnect();
@@ -351,8 +362,12 @@ export class ElectronRuntime {
 			const clientId = await loadOrCreateClientId(this.paths.clientIdFile);
 			this.#clientId = clientId;
 			const wsUrl = toChordWsUrl(options.serverUrl);
+			const agent = createWebSocketProxyAgent(wsUrl, {
+				...(options.proxy ? { proxy: options.proxy } : {}),
+			});
 			const socket = new WebSocket(wsUrl, {
 				headers: { authorization: `Bearer ${options.token}` },
+				...(agent ? { agent } : {}),
 			});
 			const host = createHost({ onError: error => log.warn("chord host error", { error }) });
 			const rejected = Promise.withResolvers<never>();
@@ -491,7 +506,9 @@ export class ElectronRuntime {
 					maxOperations: 8,
 				}, BACKGROUND_CONTEXT);
 				for (const op of batch.commands) {
-					void this.#executeCommand(runtime, attachment, op);
+					void this.#executeCommand(runtime, attachment, op).catch(error => {
+						log.warn("electron command execution failed", { command: op.command, requestId: op.requestId, error });
+					});
 				}
 			} catch (error) {
 				if (!this.#loopStop) log.warn("electron command pump ended", { error });
@@ -538,6 +555,7 @@ export class ElectronRuntime {
 	): Promise<void> {
 		const pushReply = async (reply: RuntimeReply): Promise<void> => {
 			await runtime.push({
+				version: PROTOCOL_VERSION,
 				attachmentId: attachment.payload.attachmentId,
 				epoch: attachment.payload.epoch,
 				replies: [reply],

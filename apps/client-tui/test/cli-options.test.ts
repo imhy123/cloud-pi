@@ -23,6 +23,8 @@ test("explicit startup language overrides the saved choice", () => {
 test("server address and mocked server subcommands", () => {
 	assert.equal(parseClientArgs([]).host, "ws://127.0.0.1:10240");
 	assert.equal(parseClientArgs(["--host", "wss://example.test:443/"]).host, "wss://example.test:443/");
+	assert.equal(parseClientArgs(["--proxy", "socks5h://127.0.0.1:1080"]).proxy, "socks5h://127.0.0.1:1080");
+	assert.throws(() => parseClientArgs(["--proxy", "   "]));
 	assert.equal(parseClientArgs(["server", "start"]).serverCommand, "start");
 	assert.equal(parseClientArgs(["server", "stop"]).serverCommand, "stop");
 	for (const args of [["--host", "http://localhost"], ["--host", "ws://user:pass@localhost"],

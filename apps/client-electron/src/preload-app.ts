@@ -12,6 +12,31 @@ const brand = {
 	...(env.CLOUD_PI_PARTNER_NAME ? { partnerName: env.CLOUD_PI_PARTNER_NAME } : {}),
 };
 
+// Mark host platform and fullscreen state on <html> so shared web-ui CSS reserves
+// native titlebar clearance and drag regions (mirrors DSH preload-platform.ts).
+function markDocumentChrome(): void {
+	const apply = (): void => {
+		const root = document.documentElement;
+		if (!root) return;
+		root.dataset.platform = process.platform;
+		if (process.platform === "win32") root.dataset.windowsTitlebar = "true";
+	};
+	if (document.documentElement) apply();
+	else window.addEventListener("DOMContentLoaded", apply, { once: true });
+
+	if (process.platform === "darwin" || process.platform === "win32") {
+		const updateFullscreen = (fullscreen: boolean): void => {
+			const root = document.documentElement;
+			if (!root) return;
+			if (fullscreen) root.dataset.fullscreen = "true";
+			else delete root.dataset.fullscreen;
+		};
+		ipcRenderer.on(IPC.fullscreenChange, (_event, value: boolean) => updateFullscreen(Boolean(value)));
+		void ipcRenderer.invoke(IPC.fullscreenGet).then(value => updateFullscreen(Boolean(value))).catch(() => {});
+	}
+}
+markDocumentChrome();
+
 contextBridge.exposeInMainWorld("cloudPiElectron", {
 	brand,
 	serverConfig: {

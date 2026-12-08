@@ -37,10 +37,13 @@
 		"test": "node --test test/*.test.ts"
 	},
 	"dependencies": {
-		"@oh-my-pi/pi-utils": "18.18.7"
+		"@oh-my-pi/pi-utils": "18.18.7",
+		"http-proxy-agent": "^9.1.0",
+		"https-proxy-agent": "^9.1.0",
+		"socks-proxy-agent": "^10.1.0"
 	},
 	"devDependencies": {
-		"tsup": "^9.0.0",
-		"esbuild": "0.28.2"
+		"esbuild": "0.28.2",
+		"tsup": "^9.0.0"
 	}
 }

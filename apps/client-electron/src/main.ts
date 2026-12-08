@@ -133,6 +133,7 @@ function registerIpc(): void {
 			token: record.token,
 			...(typeof record.workspace === "string" && record.workspace ? { workspace: record.workspace } : {}),
 			...(typeof record.modelKey === "string" && record.modelKey ? { modelKey: record.modelKey } : {}),
+			...(settings.proxy ? { proxy: settings.proxy } : {}),
 		});
 	});
 	ipcMain.handle(IPC.runtimeDisconnect, async event => {

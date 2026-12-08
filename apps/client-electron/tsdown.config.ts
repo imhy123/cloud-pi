@@ -14,7 +14,10 @@ export default defineConfig([
 		dts: false,
 		clean: true,
 		sourcemap: true,
-		deps: { neverBundle: ["electron", "electron-updater", "jsonc-parser"], alwaysBundle: [/^@cloud-pi\//, /^@oh-my-pi\//] },
+		deps: {
+			neverBundle: ["electron", "electron-updater", "jsonc-parser", "http-proxy-agent", "https-proxy-agent", "socks-proxy-agent"],
+			alwaysBundle: [/^@cloud-pi\//, /^@oh-my-pi\//],
+		},
 	},
 	{
 		entry: ["src/preload-app.ts", "src/preload-update-dialog.ts"],

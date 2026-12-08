@@ -20,6 +20,7 @@ export interface DesktopSettings {
 	readonly serverUrl: string;
 	readonly token: string;
 	readonly workspace: string;
+	readonly proxy: string;
 	readonly updateChannel: UpdateChannel;
 	readonly locale: "en" | "zh-CN";
 	readonly theme: DesktopTheme;
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
 	serverUrl: "http://127.0.0.1:10240",
 	token: "",
 	workspace: "",
+	proxy: "",
 	updateChannel: "stable",
 	locale: "en",
 	theme: "system",
@@ -65,6 +67,7 @@ export function sanitizeSettings(raw: unknown): DesktopSettings {
 		serverUrl: boundedString(value.serverUrl, DEFAULT_SETTINGS.serverUrl),
 		token: boundedString(value.token, DEFAULT_SETTINGS.token),
 		workspace: boundedString(value.workspace, DEFAULT_SETTINGS.workspace),
+		proxy: boundedString(value.proxy, DEFAULT_SETTINGS.proxy),
 		updateChannel: value.updateChannel === "beta" || value.updateChannel === "alpha" ? value.updateChannel : "stable",
 		locale: value.locale === "zh-CN" ? "zh-CN" : "en",
 		theme: value.theme === "light" || value.theme === "dark" || value.theme === "system" ? value.theme : "system",

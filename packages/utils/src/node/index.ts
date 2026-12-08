@@ -37,3 +37,10 @@ export {
 	type LogLevel,
 	type LogStream,
 } from "./logger.ts";
+export {
+	UPSTREAM_PROXY_ENV,
+	createWebSocketProxyAgent,
+	resolveUpstreamProxy,
+	sanitizeProxyUrl,
+	type UpstreamProxyOptions,
+} from "./proxy.ts";

@@ -7,6 +7,7 @@ export interface ClientOptions {
 	language?: "en" | "zh-CN";
 	version: boolean;
 	host: string;
+	proxy?: string;
 	listSessions: boolean;
 	session: SessionTarget;
 	serverCommand?: "start" | "stop";
@@ -17,6 +18,7 @@ export function parseClientArgs(args: string[]): ClientOptions {
 		args,
 		options: {
 			host: { type: "string" },
+			proxy: { type: "string" },
 			language: { type: "string" },
 			version: { type: "boolean", short: "v" },
 			"list-sessions": { type: "boolean" },
@@ -61,10 +63,15 @@ export function parseClientArgs(args: string[]): ClientOptions {
 		: wantContinue
 			? { mode: "continue" }
 			: { mode: "new" };
+	const proxy = values.proxy?.trim();
+	if (values.proxy !== undefined && !proxy) {
+		throw new Error("--proxy must not be empty");
+	}
 	return {
 		language,
 		version: values.version === true,
 		host: validateServerHost(values.host ?? DEFAULT_SERVER_HOST),
+		...(proxy !== undefined ? { proxy } : {}),
 		listSessions,
 		session,
 		serverCommand,

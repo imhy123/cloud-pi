@@ -25,6 +25,7 @@ import {
 	type SubmitReply,
 	type SubmitRequest,
 } from "@cloud-pi/protocol";
+import { createWebSocketProxyAgent } from "@cloud-pi/utils/node";
 import { WebSocket } from "ws";
 
 export type ChordState = "idle" | "connecting" | "connected" | "attached" | "unavailable" | "disconnected";
@@ -62,11 +63,19 @@ export interface ChordConnection {
 export async function connectChord(options: {
 	host: string;
 	token?: string;
+	proxy?: string;
 	timeoutMs?: number;
 }): Promise<ChordConnection> {
 	const token = options.token ?? process.env[SERVER_TOKEN_ENV];
 	if (!token) throw new Error(`${SERVER_TOKEN_ENV} is not set`);
-	const socket = new WebSocket(chordUrl(options.host), { headers: { authorization: `Bearer ${token}` } });
+	const targetUrl = chordUrl(options.host);
+	const agent = createWebSocketProxyAgent(targetUrl, {
+		...(options.proxy !== undefined ? { proxy: options.proxy } : {}),
+	});
+	const socket = new WebSocket(targetUrl, {
+		headers: { authorization: `Bearer ${token}` },
+		...(agent ? { agent } : {}),
+	});
 	const host = createHost({ onError: () => {} });
 	const rejected = Promise.withResolvers<never>();
 	rejected.promise.catch(() => {});

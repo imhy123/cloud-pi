@@ -6,6 +6,19 @@
 	height: 100%;
 }
 
+:global(html) {
+	--cp-titlebar-height: 0px;
+}
+
+/* Reserve native window-control clearance in Electron (matches DSH AppFrame). */
+:global(html[data-platform="darwin"]:not([data-fullscreen])) {
+	--cp-titlebar-height: 44px;
+}
+
+:global(html[data-windows-titlebar]:not([data-fullscreen])) {
+	--cp-titlebar-height: 40px;
+}
+
 :global(body) {
 	margin: 0;
 	background: var(--dsw-alias-bg-base);
@@ -26,14 +39,23 @@
 }
 
 .sidebar {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 	background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-2));
 	border-right: 0.5px solid var(--dsw-alias-border-l3);
-	padding: 12px 8px;
+	padding: calc(var(--cp-titlebar-height, 0px) + 8px) 8px 12px;
 	box-sizing: border-box;
 	overflow: hidden;
+}
+
+.sidebar::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: var(--cp-titlebar-height, 0px);
+	-webkit-app-region: drag;
 }
 
 .brandRow {
@@ -42,6 +64,12 @@
 	justify-content: space-between;
 	gap: 8px;
 	padding: 2px 6px 12px;
+	-webkit-app-region: drag;
+}
+
+.brandRow button,
+.brandRow a {
+	-webkit-app-region: no-drag;
 }
 
 .iconButton {
@@ -180,6 +208,18 @@
 	padding: 0 18px;
 	border-bottom: 0.5px solid var(--dsw-alias-border-l3);
 	flex: none;
+	-webkit-app-region: drag;
+}
+
+:global(html[data-windows-titlebar]:not([data-fullscreen])) .header {
+	padding-right: 148px;
+}
+
+.header button,
+.header select,
+.header input,
+.header a {
+	-webkit-app-region: no-drag;
 }
 
 .headerTitle {
@@ -499,15 +539,24 @@
 }
 
 .connection {
+	position: relative;
 	min-height: 100vh;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: 24px;
+	padding: calc(var(--cp-titlebar-height, 0px) + 24px) 24px 24px;
 	background: var(--dsw-alias-bg-base);
 	color: var(--dsw-alias-label-primary);
 	font-family: var(--dsw-font-family);
 	box-sizing: border-box;
+}
+
+.connection::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: var(--cp-titlebar-height, 0px);
+	-webkit-app-region: drag;
 }
 
 .connectionCard {

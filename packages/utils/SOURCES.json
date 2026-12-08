@@ -110,6 +110,15 @@
 			"changes": "Original cloud-pi logger facade; delegates levels, context, and file output to the vendored oh-my-pi logger."
 		},
 		{
+			"file": "src/node/proxy.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi HTTP/HTTPS/SOCKS5 proxy resolver and WebSocket agent factory."
+		},
+		{
 			"file": "src/redact.ts",
 			"kind": "new",
 			"origin": "new",

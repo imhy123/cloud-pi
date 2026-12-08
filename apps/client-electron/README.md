@@ -31,6 +31,7 @@ npm run client:electron
 | `CLOUD_PI_PARTNER_NAME` | *(unset)* | Additive partner co-branding name alongside `cloud-pi`. |
 | `CLOUD_PI_APP_ID` | `com.cloud-pi.app` | Application bundle / AppUserModelID override. |
 | `CLOUD_PI_UPDATE_FEED` | *(unset)* | Generic `electron-updater` feed URL override. |
+| `CLOUD_PI_UPSTREAM_PROXY` | *(unset)* | HTTP, HTTPS, or SOCKS5 proxy URL for the Chord WebSocket connection to `apps/server` (e.g. `http://127.0.0.1:7890`, `socks5h://127.0.0.1:1080`). Overridden by `proxy` in `electron-settings.json`. |
 | `CLOUD_PI_LOG_LEVEL` | `debug` | Main-process file log verbosity (`error` \| `warn` \| `info` \| `debug`). |
 
 ## Debugging & DevTools
