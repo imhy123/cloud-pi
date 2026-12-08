@@ -40,4 +40,15 @@ test("electron shares ~/.cloud-pi/client paths for models.yml and settings", asy
 	assert.equal(status.connected, false);
 	assert.equal(status.localModels.length, 1);
 	assert.equal(status.activeModel?.id, "test-model");
+
+	const state = runtime.getState();
+	assert.equal(state.connection, "idle");
+	assert.equal(state.models.length, 1);
+	assert.equal(state.activeModel?.id, "test-model");
+
+	const observed: string[] = [];
+	const unsub = runtime.subscribe(next => observed.push(next.connection));
+	await runtime.disconnect();
+	unsub();
+	assert.deepEqual(observed, ["idle"]);
 });

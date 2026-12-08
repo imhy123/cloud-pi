@@ -31,6 +31,7 @@ export const IPC = {
 	updateCheck: "cloud-pi:update-check",
 	updateInstall: "cloud-pi:update-install",
 	runtimeStatus: "cloud-pi:runtime:status",
+	runtimeState: "cloud-pi:runtime:state",
 	runtimeConnect: "cloud-pi:runtime:connect",
 	runtimeDisconnect: "cloud-pi:runtime:disconnect",
 	runtimeSubmit: "cloud-pi:runtime:submit",

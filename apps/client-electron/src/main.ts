@@ -110,6 +110,17 @@ function registerIpc(): void {
 		trusted(event);
 		return runtime?.status() ?? { connected: false, attached: false, localModels: [], serverModels: [] };
 	});
+	ipcMain.handle(IPC.runtimeState, async event => {
+		trusted(event);
+		return runtime?.getState() ?? {
+			connection: "idle",
+			models: [],
+			sessions: [],
+			messages: [],
+			live: [],
+			pending: false,
+		};
+	});
 	ipcMain.handle(IPC.runtimeConnect, async (event, value: unknown) => {
 		trusted(event);
 		if (!runtime || !value || typeof value !== "object") return { ok: false, error: "Invalid runtime connect payload" };
@@ -239,6 +250,11 @@ async function bootstrap(): Promise<void> {
 	settingsFile = settingsPath(clientDir);
 	settings = await readSettings(settingsFile);
 	runtime = new ElectronRuntime(clientDir);
+	runtime.subscribe(state => {
+		if (mainWindow && !mainWindow.isDestroyed()) {
+			mainWindow.webContents.send(IPC.runtimeStateChange, state);
+		}
+	});
 	await runtime.loadModels();
 	nativeTheme.themeSource = settings.theme;
 	const dist = distDirectory();

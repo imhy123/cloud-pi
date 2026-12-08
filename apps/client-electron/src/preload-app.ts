@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("cloudPiElectron", {
 	},
 	runtime: {
 		getStatus: () => ipcRenderer.invoke(IPC.runtimeStatus),
+		getState: () => ipcRenderer.invoke(IPC.runtimeState),
 		connect: (options: { serverUrl: string; token: string; workspace?: string; modelKey?: string }) =>
 			ipcRenderer.invoke(IPC.runtimeConnect, options),
 		disconnect: () => ipcRenderer.invoke(IPC.runtimeDisconnect),

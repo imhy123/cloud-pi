@@ -11,12 +11,21 @@ import {
 	type WebClientConfig,
 } from "../adapter/config-store.ts";
 import { useI18n } from "../adapter/i18n.tsx";
-import { WebSessionStore } from "../adapter/session-store.ts";
+import { WebSessionStore, type WebSessionState } from "../adapter/session-store.ts";
 import { ConnectionScreen } from "./ConnectionScreen.tsx";
 import { ConversationView } from "./ConversationView.tsx";
 import { SettingsModal } from "./SettingsModal.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import css from "./app.module.css";
+
+const EMPTY_STATE: WebSessionState = {
+	connection: "idle",
+	models: [],
+	sessions: [],
+	messages: [],
+	live: [],
+	pending: false,
+};
 
 function useSessionStore(store: WebSessionStore) {
 	const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
@@ -32,32 +41,46 @@ export interface WorkspaceShellProps {
 export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) {
 	const brand = useBrand();
 	const { t } = useI18n();
+	const electronRuntime = typeof window === "undefined" ? undefined : window.cloudPiElectron?.runtime;
 	const [store] = useState(() => new WebSessionStore());
-	const state = useSessionStore(store);
+	const webState = useSessionStore(store);
+	const [electronState, setElectronState] = useState<WebSessionState>(EMPTY_STATE);
+	const state = electronRuntime ? electronState : webState;
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [notice, setNotice] = useState<string | undefined>(undefined);
 	const autoConnected = useRef(false);
 
+	// In Electron, the main-process runtime owns the sole Chord connection and ~/.cloud-pi/client/models.yml.
+	useEffect(() => {
+		if (!electronRuntime) return;
+		let active = true;
+		void electronRuntime.getState().then(initial => {
+			if (active && initial) setElectronState(initial);
+		}).catch(() => {});
+		const dispose = electronRuntime.onStateChange(next => {
+			if (active) setElectronState(next);
+		});
+		return () => {
+			active = false;
+			dispose();
+		};
+	}, [electronRuntime]);
+
 	const connect = useCallback((override?: { serverUrl: string; token: string; workspace?: string }) => {
 		autoConnected.current = true;
 		const source = { ...config, ...override };
-		const runtimeBridge = typeof window === "undefined" ? undefined : window.cloudPiElectron?.runtime;
-		if (runtimeBridge) {
-			// Electron runs local models/tools in the main process; keep it connected alongside the UI view.
-			void runtimeBridge.connect({
-				serverUrl: source.serverUrl,
-				token: source.token,
-				...(source.workspace ? { workspace: source.workspace } : {}),
-				...(source.modelProvider && source.modelId ? { modelKey: `${source.modelProvider}/${source.modelId}` } : {}),
-			}).catch(() => {});
-		}
-		void store.connect({
+		const payload = {
 			serverUrl: source.serverUrl,
 			token: source.token,
 			...(source.workspace ? { workspace: source.workspace } : {}),
 			...(source.modelProvider && source.modelId ? { modelKey: `${source.modelProvider}/${source.modelId}` } : {}),
-		});
-	}, [config, store]);
+		};
+		if (electronRuntime) {
+			void electronRuntime.connect(payload).catch(() => {});
+			return;
+		}
+		void store.connect(payload);
+	}, [config, electronRuntime, store]);
 
 	// Direct-connect via URL query/hash parameters (e.g. ?server=...&token=... or #host=...&port=...&token=...).
 	useEffect(() => {
@@ -106,7 +129,8 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 	const submit = useCallback(async (text: string): Promise<boolean> => {
 		const command = text.trim();
 		if (command === "/new") {
-			await store.newSession();
+			if (electronRuntime) await electronRuntime.newSession();
+			else await store.newSession();
 			return true;
 		}
 		if (command === "/settings" || command === "/model") {
@@ -118,18 +142,40 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 			return true;
 		}
 		setNotice(undefined);
-		return store.submit(text);
-	}, [store, t]);
+		return electronRuntime ? electronRuntime.submit(text) : store.submit(text);
+	}, [electronRuntime, store, t]);
 
 	const selectModel = useCallback((model: ModelInfo) => {
 		onConfigChange({ modelProvider: model.provider, modelId: model.id });
-		void store.selectModel(model);
-	}, [store, onConfigChange]);
+		if (electronRuntime) {
+			void electronRuntime.selectModel(`${model.provider}/${model.id}`);
+		} else {
+			void store.selectModel(model);
+		}
+	}, [electronRuntime, store, onConfigChange]);
 
 	const disconnect = useCallback(() => {
-		void window.cloudPiElectron?.runtime?.disconnect().catch(() => {});
-		void store.disconnect();
-	}, [store]);
+		if (electronRuntime) {
+			void electronRuntime.disconnect().catch(() => {});
+		} else {
+			void store.disconnect();
+		}
+	}, [electronRuntime, store]);
+
+	const newSession = useCallback(() => {
+		if (electronRuntime) void electronRuntime.newSession();
+		else void store.newSession();
+	}, [electronRuntime, store]);
+
+	const resumeSession = useCallback((id: string) => {
+		if (electronRuntime) void electronRuntime.resumeSession(id);
+		else void store.resumeSession(id);
+	}, [electronRuntime, store]);
+
+	const stop = useCallback(() => {
+		if (electronRuntime) void electronRuntime.abort();
+		else void store.abort();
+	}, [electronRuntime, store]);
 
 	const settings = settingsOpen ? (
 		<SettingsModal
@@ -139,7 +185,7 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 				onConfigChange(patch);
 				if (patch.modelProvider && patch.modelId) {
 					const model = state.models.find(item => item.provider === patch.modelProvider && item.id === patch.modelId);
-					if (model) void store.selectModel(model);
+					if (model) selectModel(model);
 				}
 			}}
 			onClose={() => setSettingsOpen(false)}
@@ -171,8 +217,8 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 				brand={brand}
 				sessions={state.sessions}
 				activeConversationId={state.conversationId}
-				onNew={() => void store.newSession()}
-				onSelect={id => void store.resumeSession(id)}
+				onNew={newSession}
+				onSelect={resumeSession}
 				onSettings={() => setSettingsOpen(true)}
 				onDisconnect={disconnect}
 			/>
@@ -181,7 +227,7 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 				nodes={nodes}
 				models={state.models}
 				submit={submit}
-				stop={() => void store.abort()}
+				stop={stop}
 				selectModel={selectModel}
 				openSettings={() => setSettingsOpen(true)}
 				notice={notice}

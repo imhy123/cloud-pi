@@ -1,6 +1,7 @@
 // cloud-pi-web-ui: new file. Unified cloud-pi Web Storage persistence, URL direct-connect parsing, and Electron bridge types.
 // See PATCHES.md.
 import type { BrandConfig } from "@cloud-pi/common";
+import type { WebSessionState } from "./session-store.ts";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type UiLanguage = "en" | "zh-CN";
@@ -46,6 +47,7 @@ export interface ElectronBridge {
 			serverModels: readonly { provider: string; id: string; name?: string }[];
 			error?: string;
 		}>;
+		getState(): Promise<WebSessionState>;
 		connect(options: { serverUrl: string; token: string; workspace?: string; modelKey?: string }): Promise<{ ok: boolean; error?: string }>;
 		disconnect(): Promise<void>;
 		submit(text: string): Promise<boolean>;
@@ -54,7 +56,7 @@ export interface ElectronBridge {
 		newSession(): Promise<void>;
 		resumeSession(conversationId: string): Promise<void>;
 		selectModel(modelKey: string): Promise<void>;
-		onStateChange(listener: (state: unknown) => void): () => void;
+		onStateChange(listener: (state: WebSessionState) => void): () => void;
 	};
 }
 

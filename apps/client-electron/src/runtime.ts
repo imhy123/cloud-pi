@@ -27,6 +27,7 @@ import {
 	Runtime,
 	resolveDisplayCapabilities,
 	type AttachReply,
+	type ConversationMessage,
 	type ModelInfo,
 	type ModelWireTrace,
 	type RuntimeCommand,
@@ -55,6 +56,21 @@ export function electronClientPaths(clientDir = getClientDir()): ElectronClientP
 	};
 }
 
+export type ElectronConnectionState = "idle" | "connecting" | "connected" | "attached" | "disconnected" | "error";
+
+export interface ElectronSessionState {
+	readonly connection: ElectronConnectionState;
+	readonly error?: string;
+	readonly models: readonly ModelInfo[];
+	readonly activeModel?: ModelInfo;
+	readonly workspace?: string;
+	readonly sessions: readonly SessionSummary[];
+	readonly conversationId?: string;
+	readonly messages: readonly ConversationMessage[];
+	readonly live: readonly ConversationMessage[];
+	readonly pending: boolean;
+}
+
 export interface ElectronRuntimeStatus {
 	readonly connected: boolean;
 	readonly attached: boolean;
@@ -76,8 +92,38 @@ interface RuntimeApi {
 interface ConversationApi {
 	submit(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ accepted: boolean }>;
 	abort(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ aborted: boolean }>;
+	history(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ payload: { entries: ConversationMessage[]; cursor: string | null } }>;
+	next(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{
+		payload: {
+			revision: number;
+			entries: ConversationMessage[];
+			live: ConversationMessage[];
+			pending: boolean;
+		};
+	}>;
 	listSessions(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ payload: { sessions: SessionSummary[] } }>;
 	release?(): void;
+}
+
+function mergeMessages(
+	current: readonly ConversationMessage[],
+	incoming: readonly ConversationMessage[],
+): ConversationMessage[] {
+	const map = new Map(current.map(message => [message.id, message]));
+	for (const message of incoming) map.set(message.id, message);
+	return [...map.values()].sort((left, right) => left.id.localeCompare(right.id, "en", { numeric: true }));
+}
+
+function dedupeModels(local: readonly ModelInfo[], server: readonly ModelInfo[]): ModelInfo[] {
+	const seen = new Set<string>();
+	const merged: ModelInfo[] = [];
+	for (const model of [...local, ...server]) {
+		const key = `${model.provider}/${model.id}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		merged.push(model);
+	}
+	return merged;
 }
 
 function toChordWsUrl(serverUrl: string): string {
@@ -188,8 +234,16 @@ export class ElectronRuntime {
 	#socket: WebSocket | undefined;
 	#env: NodeExecutionEnv | undefined;
 	#controllers = new Map<string, AbortController>();
+	#listeners = new Set<(state: ElectronSessionState) => void>();
 	#loopStop = false;
 	#connected = false;
+	#connection: ElectronConnectionState = "idle";
+	#workspace: string | undefined;
+	#sessions: SessionSummary[] = [];
+	#messages: ConversationMessage[] = [];
+	#live: ConversationMessage[] = [];
+	#pending = false;
+	#revision = 0;
 	#error: string | undefined;
 	#lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string } | undefined;
 
@@ -200,6 +254,37 @@ export class ElectronRuntime {
 			cachePath: this.paths.modelsCache,
 		});
 		this.#store = new PiAiSnapshotStore();
+	}
+
+	subscribe(listener: (state: ElectronSessionState) => void): () => void {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	}
+
+	getState(): ElectronSessionState {
+		return {
+			connection: this.#connection,
+			...(this.#error ? { error: this.#error } : {}),
+			models: dedupeModels(this.#localModels, this.#serverModels),
+			...(this.#activeModel ? { activeModel: this.#activeModel } : {}),
+			...(this.#workspace ? { workspace: this.#workspace } : {}),
+			sessions: this.#sessions,
+			...(this.#attachment ? { conversationId: this.#attachment.payload.conversationId } : {}),
+			messages: this.#messages,
+			live: this.#live,
+			pending: this.#pending,
+		};
+	}
+
+	#emit(): void {
+		const snapshot = this.getState();
+		for (const listener of this.#listeners) {
+			try {
+				listener(snapshot);
+			} catch {
+				// Listener failures never break runtime pumps.
+			}
+		}
 	}
 
 	async loadModels(): Promise<readonly ModelInfo[]> {
@@ -241,13 +326,22 @@ export class ElectronRuntime {
 		await this.disconnect();
 		this.#lastOptions = options;
 		this.#error = undefined;
+		this.#connection = "connecting";
+		this.#messages = [];
+		this.#live = [];
+		this.#pending = false;
+		this.#revision = 0;
+		this.#emit();
 		await this.loadModels();
 
+		const allAvailable = dedupeModels(this.#localModels, this.#serverModels);
 		const chosen = options.modelKey
-			? this.#localModels.find(m => `${m.provider}/${m.id}` === options.modelKey) ?? this.#activeModel
+			? allAvailable.find(m => `${m.provider}/${m.id}` === options.modelKey) ?? this.#activeModel
 			: this.#activeModel;
 		if (!chosen) {
 			this.#error = "No configured local chat model in ~/.cloud-pi/client/models.yml";
+			this.#connection = "error";
+			this.#emit();
 			return { ok: false, error: this.#error };
 		}
 		this.#activeModel = chosen;
@@ -280,8 +374,11 @@ export class ElectronRuntime {
 			this.#runtimeApi = runtimeApi as unknown as RuntimeApi;
 			this.#conversationApi = conversationApi as unknown as ConversationApi;
 			this.#connected = true;
+			this.#connection = "connected";
+			this.#emit();
 
 			const workspacePath = options.workspace?.trim() || process.cwd();
+			this.#workspace = workspacePath;
 			this.#env = new NodeExecutionEnv({ cwd: workspacePath });
 			const reply = await this.#runtimeApi.attach({
 				version: PROTOCOL_VERSION,
@@ -307,7 +404,24 @@ export class ElectronRuntime {
 			this.#attachment = reply;
 			this.#serverModels = [...(reply.payload.models ?? [])];
 			this.#loopStop = false;
+
+			// Load initial conversation history and session list before exposing attached state.
+			const [historyRes, sessionsRes] = await Promise.all([
+				this.#conversationApi.history({
+					attachmentId: reply.payload.attachmentId,
+					epoch: reply.payload.epoch,
+					cursor: null,
+				}, BACKGROUND_CONTEXT).catch(() => ({ payload: { entries: [], cursor: null } })),
+				this.#conversationApi.listSessions({ limit: 50, cursor: null }, BACKGROUND_CONTEXT)
+					.catch(() => ({ payload: { sessions: [] } })),
+			]);
+			this.#messages = mergeMessages([], historyRes.payload.entries);
+			this.#sessions = sessionsRes.payload.sessions;
+			this.#connection = "attached";
+			this.#emit();
+
 			void this.#pumpCommands(this.#runtimeApi);
+			void this.#pumpConversation(this.#conversationApi);
 			log.info("electron runtime attached", {
 				conversationId: reply.payload.conversationId,
 				provider: chosen.provider,
@@ -315,10 +429,13 @@ export class ElectronRuntime {
 			});
 			return { ok: true };
 		} catch (error) {
-			this.#error = error instanceof Error ? error.message : String(error);
+			const message = error instanceof Error ? error.message : String(error);
 			log.error("electron runtime connect failed", { error });
 			await this.disconnect();
-			return { ok: false, error: this.#error };
+			this.#error = message;
+			this.#connection = "error";
+			this.#emit();
+			return { ok: false, error: message };
 		}
 	}
 
@@ -338,6 +455,37 @@ export class ElectronRuntime {
 				}
 			} catch (error) {
 				if (!this.#loopStop) log.warn("electron command pump ended", { error });
+				break;
+			}
+		}
+	}
+
+	async #pumpConversation(conversation: ConversationApi): Promise<void> {
+		const attachment = this.#attachment;
+		if (!attachment) return;
+		while (!this.#loopStop && this.#attachment === attachment) {
+			try {
+				const update = await conversation.next({
+					attachmentId: attachment.payload.attachmentId,
+					epoch: attachment.payload.epoch,
+					afterRevision: this.#revision,
+					maxWaitMs: 20_000,
+				}, BACKGROUND_CONTEXT);
+				if (this.#loopStop || this.#attachment !== attachment) break;
+				this.#revision = update.payload.revision;
+				if (update.payload.entries.length > 0) {
+					this.#messages = mergeMessages(this.#messages, update.payload.entries);
+				}
+				this.#live = update.payload.live;
+				this.#pending = update.payload.pending;
+				this.#emit();
+			} catch (error) {
+				if (!this.#loopStop) {
+					log.warn("electron conversation pump ended", { error });
+					this.#connection = "disconnected";
+					this.#error = error instanceof Error ? error.message : String(error);
+					this.#emit();
+				}
 				break;
 			}
 		}
@@ -561,6 +709,12 @@ export class ElectronRuntime {
 		this.#conversationApi = undefined;
 		this.#attachment = undefined;
 		this.#connected = false;
+		this.#connection = "idle";
+		this.#messages = [];
+		this.#live = [];
+		this.#pending = false;
+		this.#revision = 0;
+		this.#error = undefined;
 		if (runtimeApi && attachment) {
 			await runtimeApi.detach({
 				attachmentId: attachment.payload.attachmentId,
@@ -575,6 +729,7 @@ export class ElectronRuntime {
 		this.#socket = undefined;
 		await this.#env?.cleanup(BACKGROUND_CONTEXT).catch(() => {});
 		this.#env = undefined;
+		this.#emit();
 	}
 
 	async dispose(): Promise<void> {
