@@ -7,6 +7,8 @@ export interface ServerOptions {
 	port: number;
 	/** Full agent root, resolved relative to the launch working directory. */
 	dir?: string;
+	/** Suppress structured console log mirroring (file logging stays active). */
+	quiet?: boolean;
 }
 
 function parseArguments(args: string[]) {
@@ -17,6 +19,7 @@ function parseArguments(args: string[]) {
 			port: { type: "string" },
 			listen: { type: "string" },
 			"agent-dir": { type: "string" },
+			quiet: { type: "boolean", short: "q" },
 		},
 	});
 }
@@ -48,5 +51,11 @@ export function parseServerArgs(args: string[], env: NodeJS.ProcessEnv = process
 	if (!listen.trim()) {
 		throw new Error("--listen must not be empty");
 	}
-	return { command, listen, port, ...(dir === undefined ? {} : { dir }) };
+	return {
+		command,
+		listen,
+		port,
+		...(dir === undefined ? {} : { dir }),
+		...(values.quiet ? { quiet: true } : {}),
+	};
 }

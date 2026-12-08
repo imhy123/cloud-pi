@@ -1,4 +1,5 @@
-import { initializeEnvironment } from "@cloud-pi/utils/node";
+import { join } from "node:path";
+import { configureLogging, flushLogging, getClientDir, initializeEnvironment } from "@cloud-pi/utils/node";
 import { parseClientArgs } from "./cli-options";
 import { VERSION } from "./version";
 
@@ -14,14 +15,20 @@ if (options?.version) {
 	console.log(`cloud-pi ${VERSION}`);
 } else if (options) {
 	initializeEnvironment({ role: "client" });
-	if (options.serverCommand) {
-		const { mockServerCommand } = await import("./server-command");
-		await mockServerCommand(options.serverCommand, options.language);
-	} else if (options.listSessions) {
-		const { runListSessions } = await import("./sessions-cli");
-		await runListSessions(options.host);
-	} else {
-		const { startClient } = await import("./main");
-		await startClient(options);
+	// Client TUI owns the terminal; keep console logging disabled and write only to client logs.
+	configureLogging({ directory: join(getClientDir(), "logs"), console: false });
+	try {
+		if (options.serverCommand) {
+			const { mockServerCommand } = await import("./server-command");
+			await mockServerCommand(options.serverCommand, options.language);
+		} else if (options.listSessions) {
+			const { runListSessions } = await import("./sessions-cli");
+			await runListSessions(options.host);
+		} else {
+			const { startClient } = await import("./main");
+			await startClient(options);
+		}
+	} finally {
+		flushLogging();
 	}
 }

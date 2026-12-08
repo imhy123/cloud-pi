@@ -8,6 +8,8 @@ test("server defaults and CLI overrides", () => {
 	assert.deepEqual(parseServerArgs(["start", "--listen", "0.0.0.0", "--port", "12345"], {}),
 		{ command: "start", listen: "0.0.0.0", port: 12345 });
 	assert.equal(parseServerArgs(["--port", "10241"], { CLOUD_PI_PORT: "10242" }).port, 10241);
+	assert.equal(parseServerArgs(["start", "--quiet"], {}).quiet, true);
+	assert.equal(parseServerArgs(["start", "-q"], {}).quiet, true);
 	assert.equal(parseServerArgs([], { CLOUD_PI_PORT: "10242" }).port, 10242);
 	assert.equal(parseServerArgs(["stop"], {}).command, "stop");
 	for (const args of [["restart"], ["start", "extra"], ["--port", "0"], ["--port", "65536"],

@@ -10,7 +10,9 @@ import {
 	closeModelExchangeLog,
 	configureLogging,
 	configureModelExchangeLog,
+	createLogger,
 	flushLogging,
+	parseLogBoolean,
 	parseModelLogLevel,
 } from "@cloud-pi/utils/node";
 import { createChordService, type ChordService } from "./chord/service.ts";
@@ -33,8 +35,11 @@ export async function runServer(options: ServerOptions): Promise<void> {
 	let transport: ReturnType<typeof createDemoServer> | undefined;
 	let instance: Awaited<ReturnType<typeof claimInstance>> | undefined;
 	let closing: Promise<void> | undefined;
+	const log = createLogger("server");
 	const onSignal = () => {
+		log.info("received shutdown signal");
 		void close().catch(error => {
+			log.error("shutdown failed", { error });
 			console.error(error instanceof Error ? error.message : String(error));
 			process.exitCode = 1;
 		});
@@ -78,16 +83,21 @@ export async function runServer(options: ServerOptions): Promise<void> {
 		instance = await claimInstance(agentDirectory, close);
 		await mkdir(agentDirectory, { recursive: true });
 		const logsDirectory = join(agentDirectory, "logs");
-		configureLogging({ directory: logsDirectory });
+		const consoleEnabled = options.quiet
+			? false
+			: (parseLogBoolean(process.env.CLOUD_PI_LOG_CONSOLE) ?? true);
+		configureLogging({ directory: logsDirectory, console: consoleEnabled });
 		const maxMb = Number(process.env.CLOUD_PI_LOG_LLM_MAX_MB);
 		const maxFiles = Number(process.env.CLOUD_PI_LOG_LLM_MAX_FILES);
+		const llmLogLevel = parseModelLogLevel(process.env.CLOUD_PI_LOG_LLM);
 		configureModelExchangeLog({
 			directory: logsDirectory,
-			level: parseModelLogLevel(process.env.CLOUD_PI_LOG_LLM),
+			level: llmLogLevel,
 			...(Number.isFinite(maxMb) && maxMb > 0 ? { maxBytes: Math.floor(maxMb * 1024 * 1024) } : {}),
 			...(Number.isFinite(maxFiles) && maxFiles > 0 ? { maxFiles: Math.floor(maxFiles) } : {}),
 			...(process.env.CLOUD_PI_LOG_LLM_CONVERSATION ? { conversationIdFilter: process.env.CLOUD_PI_LOG_LLM_CONVERSATION } : {}),
 		});
+		log.info("starting server", { agentDirectory, logsDirectory, llmLogLevel });
 		// Load server-owned agentDir/models.yml offline before opening Harness; missing or invalid configs never block startup.
 		serverModels = new ServerModelsService({ agentDir: agentDirectory });
 		await serverModels.load();
@@ -95,7 +105,7 @@ export async function runServer(options: ServerOptions): Promise<void> {
 		const modelsSummary = currentServerModels.summary();
 		if (modelsSummary.error || modelsSummary.diagnostics.length > 0) {
 			const codes = modelsSummary.diagnostics.map(item => item.code).join(", ") || modelsSummary.error;
-			console.warn(`server models.yml diagnostics: ${codes}`);
+			log.warn("server models.yml diagnostics", { codes });
 		}
 		const models = createModels();
 		installServerProviders(models, currentServerModels.registry, currentServerModels.configured);
@@ -123,7 +133,7 @@ export async function runServer(options: ServerOptions): Promise<void> {
 			serverModels: currentServerModels.protocolModels(),
 		});
 		const token = process.env[SERVER_TOKEN_ENV];
-		if (!token) console.warn(`${SERVER_TOKEN_ENV} is not set; Chord clients cannot attach`);
+		if (!token) log.warn(`${SERVER_TOKEN_ENV} is not set; Chord clients cannot attach`);
 		transport = createDemoServer(async () => {
 			const inspection = await currentHarness.inspect(BACKGROUND_CONTEXT);
 			return {
@@ -150,8 +160,10 @@ export async function runServer(options: ServerOptions): Promise<void> {
 		instance.markReady(url);
 		process.once("SIGINT", onSignal);
 		process.once("SIGTERM", onSignal);
+		log.info("server listening", { url, chordPath: "/chord" });
 		console.log(`cloud-pi server listening on ${url} (Chord at /chord)`);
 	} catch (error) {
+		log.error("server startup failed", { error });
 		await close();
 		throw error;
 	}

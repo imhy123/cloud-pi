@@ -5,6 +5,7 @@ import { createHost, defineFacet, webSocketLink } from "@earendil-works/chord";
 import type { MutableModels } from "@earendil-works/pi-ai/models";
 import type { Harness } from "@earendil-works/pi-durable";
 import { CloudPiServer, Conversation, Runtime, type ModelInfo, type ServerSettings } from "@cloud-pi/protocol";
+import { createLogger } from "@cloud-pi/utils/node";
 import { AttachmentManager } from "../runtime/manager.ts";
 
 export interface ChordPrincipal {
@@ -27,11 +28,12 @@ export async function createChordService(options: {
 		serverModels: options.serverModels,
 		serverSettings: options.serverSettings,
 	});
+	const log = createLogger("server.chord");
 	const host = createHost<ChordPrincipal>({
 		address: CloudPiServer(),
 		principal: { kind: "server" },
 		onError: error => {
-			console.error(`chord server error: ${error instanceof Error ? error.message : String(error)}`);
+			log.error("chord server error", { error });
 		},
 	});
 	const facet = defineFacet<ChordPrincipal>(host => {
@@ -65,8 +67,12 @@ export async function createChordService(options: {
 		accept(socket: Parameters<typeof webSocketLink>[0]): void {
 			const connectionId = randomUUID();
 			const link = webSocketLink(socket);
+			log.debug("client connection accepted", { connectionId });
 			host.accept(link, { principal: { kind: "client", connectionId } }, context);
-			socket.addEventListener("close", () => manager.disconnect(connectionId));
+			socket.addEventListener("close", () => {
+				log.debug("client connection closed", { connectionId });
+				manager.disconnect(connectionId);
+			});
 		},
 		async close(): Promise<void> {
 			manager.close();

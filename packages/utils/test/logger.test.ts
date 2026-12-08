@@ -11,7 +11,15 @@ import {
 	sanitizeWireUrl,
 } from "../src/index.ts";
 import { createModelExchangeRecorder, parseModelLogLevel } from "../src/node/llm-log.ts";
-import { configureLogging, createLogger, flushLogging } from "../src/node/logger.ts";
+import {
+	configureLogging,
+	createLogger,
+	flushLogging,
+	parseLogBoolean,
+	parseLogFormat,
+	parseLogLevel,
+	withLogContext,
+} from "../src/node/logger.ts";
 
 interface LogRecord {
 	level?: string;
@@ -47,6 +55,78 @@ test("configured logging writes scoped structured records", t => {
 	assert.equal(record.scope, "unit");
 	assert.equal(record.attempt, 2);
 	assert.equal(record.error?.message, "boom");
+});
+
+test("configureLogging mirrors records to console with independent level and pretty/json formatting", t => {
+	const directory = mkdtempSync(join(tmpdir(), "cloud-pi-logger-console-"));
+	t.after(() => {
+		configureLogging({ directory, console: false });
+		flushLogging();
+		rmSync(directory, { recursive: true, force: true });
+	});
+
+	const prettyLines: string[] = [];
+	configureLogging({
+		directory,
+		level: "debug",
+		console: true,
+		consoleLevel: "info",
+		consoleFormat: "pretty",
+		consoleWriter: line => prettyLines.push(line),
+	});
+
+	const log = createLogger("server.http");
+	withLogContext({ conversationId: "conv-1" }, () => {
+		log.debug("debug detail", { step: 1 });
+		log.info("listening", { url: "http://127.0.0.1:10240" });
+	});
+	flushLogging();
+
+	// File gets both debug and info; console only gets info.
+	const file = readdirSync(directory).find(name => name.endsWith(".log"));
+	assert.ok(file);
+	const fileRecords = readFileSync(join(directory, file), "utf8").trim().split("\n").map(line => JSON.parse(line) as LogRecord);
+	assert.equal(fileRecords.length, 2);
+	assert.equal(fileRecords[0]?.level, "debug");
+	assert.equal(fileRecords[1]?.level, "info");
+
+	assert.equal(prettyLines.length, 1);
+	assert.match(prettyLines[0]!, /INFO\s+\[server\.http\] listening conversationId=conv-1 url=http:\/\/127\.0\.0\.1:10240/);
+
+	// Reconfiguring to JSON format replaces the previous console sink cleanly.
+	const jsonLines: string[] = [];
+	configureLogging({
+		directory,
+		level: "debug",
+		console: true,
+		consoleLevel: "warn",
+		consoleFormat: "json",
+		consoleWriter: line => jsonLines.push(line),
+	});
+	log.info("suppressed on console");
+	log.warn("reconnecting", { attempt: 3 });
+
+	assert.equal(prettyLines.length, 1);
+	assert.equal(jsonLines.length, 1);
+	const parsed = JSON.parse(jsonLines[0]!) as Record<string, unknown>;
+	assert.equal(parsed.level, "warn");
+	assert.equal(parsed.scope, "server.http");
+	assert.equal(parsed.message, "reconnecting");
+	assert.equal(parsed.attempt, 3);
+});
+
+test("log config env parsers handle valid and invalid inputs", () => {
+	assert.equal(parseLogLevel("INFO"), "info");
+	assert.equal(parseLogLevel(" debug "), "debug");
+	assert.equal(parseLogLevel("verbose"), undefined);
+	assert.equal(parseLogFormat("PRETTY"), "pretty");
+	assert.equal(parseLogFormat("json"), "json");
+	assert.equal(parseLogFormat("yaml"), undefined);
+	assert.equal(parseLogBoolean("1"), true);
+	assert.equal(parseLogBoolean("true"), true);
+	assert.equal(parseLogBoolean("0"), false);
+	assert.equal(parseLogBoolean("false"), false);
+	assert.equal(parseLogBoolean("maybe"), undefined);
 });
 
 test("model exchange recorder writes paired request and response JSONL", t => {

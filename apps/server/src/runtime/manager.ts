@@ -23,10 +23,12 @@ import {
 	type SessionSummary,
 	type SubmitReply,
 } from "@cloud-pi/protocol";
-import { writeFileAtomicallySync } from "@cloud-pi/utils/node";
+import { createLogger, withLogContext, writeFileAtomicallySync } from "@cloud-pi/utils/node";
 import { Attachment } from "./attachment.ts";
 import { RemoteExecutionEnv } from "./remote-env.ts";
 import { projectConversationEntries, projectConversationView } from "./view-projector.ts";
+
+const log = createLogger("server.attachment");
 
 interface BindingFile {
 	clientId?: string;
@@ -166,8 +168,16 @@ export class AttachmentManager {
 		try {
 			const reply = await attachment.open();
 			writeFileAtomicallySync(this.bindingPath, JSON.stringify({ clientId: hello.clientId, epoch }));
+			log.info("client attached", {
+				attachmentId: reply.payload.attachmentId,
+				conversationId: reply.payload.conversationId,
+				clientId: hello.clientId,
+				clientType: hello.clientType,
+				epoch,
+			});
 			return reply;
 		} catch (error) {
+			log.warn("client attach failed", { clientId: hello.clientId, epoch, error });
 			attachment.close("attachment setup failed");
 			this.#active = undefined;
 			throw error;
@@ -191,6 +201,12 @@ export class AttachmentManager {
 
 	detach(attachmentId: string, epoch: number, reason: string, owner = "local"): DetachReply {
 		const attachment = this.#require(attachmentId, epoch, owner);
+		log.info("client detached", {
+			attachmentId,
+			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+			epoch,
+			reason,
+		});
 		attachment.close(reason);
 		if (this.#active === attachment) this.#active = undefined;
 		return { detached: true };
@@ -198,13 +214,27 @@ export class AttachmentManager {
 
 	async submit(attachmentId: string, epoch: number, requestId: string, text: string, owner = "local"): Promise<SubmitReply> {
 		const attachment = this.#require(attachmentId, epoch, owner);
-		const result = await attachment.submit(text, requestId);
-		return { submissionId: result.id, accepted: true, revision: result.revision };
+		const ctx = {
+			attachmentId,
+			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+		};
+		return withLogContext(ctx, async () => {
+			log.info("prompt submitted", { requestId, textLength: text.length });
+			const result = await attachment.submit(text, requestId);
+			return { submissionId: result.id, accepted: true, revision: result.revision };
+		});
 	}
 
 	async abort(attachmentId: string, epoch: number, owner = "local"): Promise<AbortReply> {
 		const attachment = this.#require(attachmentId, epoch, owner);
-		return { aborted: await attachment.abort() };
+		const ctx = {
+			attachmentId,
+			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+		};
+		return withLogContext(ctx, async () => {
+			log.info("generation abort requested", { epoch });
+			return { aborted: await attachment.abort() };
+		});
 	}
 
 	async conversationNext(
@@ -305,6 +335,13 @@ export class AttachmentManager {
 	disconnect(owner: string): void {
 		if (this.#owner !== owner) return;
 		const active = this.#active;
+		if (active) {
+			log.info("client disconnected", {
+				attachmentId: active.id,
+				...(active.conversation ? { conversationId: String(active.conversation.id) } : {}),
+				owner,
+			});
+		}
 		active?.close("client disconnected");
 		this.#active = undefined;
 		this.#owner = undefined;
