@@ -1,9 +1,9 @@
-// cloud-pi: new file. Client message catalog with English and Simplified Chinese translations.
-// Shared client catalog; identifiers and language autonyms remain untranslated.
-import { defineMessages } from "./messages.ts";
+// cloud-pi: new file. TUI client message catalog inheriting from baseCatalogs.
+import { baseCatalogs, extendMessages } from "./messages-base.ts";
 
-export const messages = defineMessages("client-tui", {
+export const tuiMessages = extendMessages("client-tui", baseCatalogs, {
 	"en": {
+		// Override base connection.connecting with TUI-specific wording.
 		"connection.connecting": "Connecting to server…",
 		"connection.connected": "Connected to server (demo)",
 		"connection.unavailable": "Server unavailable; continuing locally",
@@ -25,9 +25,7 @@ export const messages = defineMessages("client-tui", {
 		"commands.clear.description": "Clear the displayed conversation",
 		"commands.quit.description": "Exit Cloud-Pi",
 		"commands.settings.description": "Open settings",
-		"settings.title": "Settings",
 		"settings.appearance": "Appearance",
-		"settings.model": "Model",
 		"settings.interaction": "Interaction",
 		"settings.context": "Context",
 		"settings.memory": "Memory",
@@ -151,9 +149,7 @@ export const messages = defineMessages("client-tui", {
 		"commands.clear.description": "清空当前对话显示",
 		"commands.quit.description": "退出 Cloud-Pi",
 		"commands.settings.description": "打开设置",
-		"settings.title": "设置",
 		"settings.appearance": "外观",
-		"settings.model": "模型",
 		"settings.interaction": "交互",
 		"settings.context": "上下文",
 		"settings.memory": "记忆",
@@ -256,3 +252,6 @@ export const messages = defineMessages("client-tui", {
 		"models.error.load": "无法初始化模型配置",
 	},
 });
+
+/** Backward-compatible alias for {@link tuiMessages}. */
+export const messages = tuiMessages;

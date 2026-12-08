@@ -1,7 +1,7 @@
-// cloud-pi: new file. Electron shell message catalog with English and Simplified Chinese translations.
-import { defineMessages } from "./messages.ts";
+// cloud-pi: new file. Electron shell message catalog inheriting shared translations from baseCatalogs.
+import { baseCatalogs, extendMessages } from "./messages-base.ts";
 
-export const electronMessages = defineMessages("client-electron", {
+export const electronMessages = extendMessages("client-electron", baseCatalogs, {
 	"en": {
 		"aboutProduct": "cloud-pi",
 		"openApplication": "Open cloud-pi",

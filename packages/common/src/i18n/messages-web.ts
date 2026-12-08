@@ -1,9 +1,8 @@
-// cloud-pi: new file. Web UI message catalog with English and Simplified Chinese translations.
-import { defineMessages } from "./messages.ts";
+// cloud-pi: new file. Web UI message catalog inheriting shared translations from baseCatalogs.
+import { baseCatalogs, extendMessages } from "./messages-base.ts";
 
-export const webUiMessages = defineMessages("web-ui", {
+export const webUiMessages = extendMessages("web-ui", baseCatalogs, {
 	"en": {
-		"app.name": "cloud-pi",
 		"connection.title": "Connect to a cloud-pi server",
 		"connection.subtitle": "Enter the server address and access token to attach your session.",
 		"connection.server": "Server URL",
@@ -14,7 +13,6 @@ export const webUiMessages = defineMessages("web-ui", {
 		"connection.model": "Model",
 		"connection.rememberToken": "Remember token in this browser",
 		"connection.connect": "Connect",
-		"connection.connecting": "Connecting…",
 		"connection.disconnect": "Disconnect",
 		"connection.noModels": "No chat model is configured on the server.",
 		"sidebar.sessions": "Sessions",
@@ -32,18 +30,7 @@ export const webUiMessages = defineMessages("web-ui", {
 		"conversation.error": "Error",
 		"conversation.reconnecting": "Connection lost. Reconnecting…",
 		"conversation.loading": "Loading history…",
-		"settings.title": "Settings",
-		"settings.language": "Language",
-		"settings.theme": "Theme",
-		"theme.light": "Light",
-		"theme.dark": "Dark",
-		"theme.system": "System",
-		"settings.model": "Model",
-		"settings.close": "Close",
 		"model.current": "Current model",
-		"status.idle": "Idle",
-		"status.running": "Running",
-		"status.pending": "Waiting for the server…",
 		"markdown.copy": "Copy",
 		"markdown.copied": "Copied",
 		"markdown.footnotes": "Footnotes",
@@ -55,7 +42,6 @@ export const webUiMessages = defineMessages("web-ui", {
 		"brand.partner": "for",
 	},
 	"zh-CN": {
-		"app.name": "cloud-pi",
 		"connection.title": "连接到 cloud-pi 服务端",
 		"connection.subtitle": "输入服务端地址与访问令牌以连接会话。",
 		"connection.server": "服务端 URL",
@@ -66,7 +52,6 @@ export const webUiMessages = defineMessages("web-ui", {
 		"connection.model": "模型",
 		"connection.rememberToken": "在当前浏览器记住令牌",
 		"connection.connect": "连接",
-		"connection.connecting": "连接中…",
 		"connection.disconnect": "断开",
 		"connection.noModels": "服务端未配置可用的聊天模型。",
 		"sidebar.sessions": "会话",
@@ -84,18 +69,7 @@ export const webUiMessages = defineMessages("web-ui", {
 		"conversation.error": "错误",
 		"conversation.reconnecting": "连接已断开，正在重连…",
 		"conversation.loading": "正在加载历史…",
-		"settings.title": "设置",
-		"settings.language": "语言",
-		"settings.theme": "主题",
-		"theme.light": "浅色",
-		"theme.dark": "深色",
-		"theme.system": "跟随系统",
-		"settings.model": "模型",
-		"settings.close": "关闭",
 		"model.current": "当前模型",
-		"status.idle": "空闲",
-		"status.running": "运行中",
-		"status.pending": "等待服务端…",
 		"markdown.copy": "复制",
 		"markdown.copied": "已复制",
 		"markdown.footnotes": "脚注",
