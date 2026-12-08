@@ -1,5 +1,6 @@
 // cloud-pi-client-electron: adapted copy of deepseek-harness apps/desktop/src/main.ts
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Removes Cordis/DeepSeek host subsystems and serves the cloud-pi web client.
+// Uses the Electron diagnostic prefix in the shared client log directory.
 // See PATCHES.md.
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, protocol, session, shell } from "electron";
 import electronUpdater from "electron-updater";
@@ -250,7 +251,7 @@ async function bootstrap(): Promise<void> {
 	initializeEnvironment({ role: "client" });
 	const clientDir = getClientDir();
 	await mkdir(clientDir, { recursive: true });
-	configureLogging({ directory: join(clientDir, "logs"), console: false });
+	configureLogging({ directory: join(clientDir, "logs"), filenamePrefix: "cloud-pi-electron", console: false });
 	settingsFile = settingsPath(clientDir);
 	settings = await readSettings(settingsFile);
 	runtime = new ElectronRuntime(clientDir);

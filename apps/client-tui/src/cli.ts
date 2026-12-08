@@ -17,7 +17,7 @@ if (options?.version) {
 	initializeEnvironment({ role: "client" });
 	if (options.proxy !== undefined) process.env[UPSTREAM_PROXY_ENV] = options.proxy;
 	// Client TUI owns the terminal; keep console logging disabled and write only to client logs.
-	configureLogging({ directory: join(getClientDir(), "logs"), console: false });
+	configureLogging({ directory: join(getClientDir(), "logs"), filenamePrefix: "cloud-pi-tui", console: false });
 	try {
 		if (options.serverCommand) {
 			const { mockServerCommand } = await import("./server-command");

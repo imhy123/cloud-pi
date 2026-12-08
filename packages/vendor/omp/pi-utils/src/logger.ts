@@ -1,5 +1,6 @@
 // cloud-pi-vendor: adapted copy of oh-my-pi packages/utils/src/logger.ts
-// (commit e325ffc73ab8; v18.18.7). Align rotating log filenamePrefix and pruning pattern with APP_NAME ("cloud-pi").
+// (commit e325ffc73ab8; v18.18.7). Default rotating logs to APP_NAME ("cloud-pi") and use
+// a configurable filename prefix to scope retention.
 // See PATCHES.md.
 /**
  * Centralized logger for omp.
@@ -175,8 +176,8 @@ function dispatchToSinks(event: LogEvent): void {
 	}
 }
 
-const LOG_PREFIX_PATTERN = APP_NAME.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const PROCESS_LOG_PATTERN = new RegExp(`^${LOG_PREFIX_PATTERN}\\.(\\d{4}-\\d{2}-\\d{2})\\.(\\d+)\\.log(?:\\.(\\d+))?$`);
+const LOG_PREFIX_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const PROCESS_LOG_PATTERN = /^(?<prefix>[^.]+)\.(?<day>\d{4}-\d{2}-\d{2})\.(?<pid>\d+)\.log(?:\.(?<rollover>\d+))?$/;
 /** Per-process audit files written by earlier releases; current sinks track rotations in memory. */
 const PROCESS_AUDIT_PATTERN = /^\.omp\.(\d+)-audit\.json$/;
 /** Shared daily logs (plain, size-rolled, or gzipped) written by the winston-era logger. */
@@ -187,14 +188,14 @@ const RETAINED_STALE_LOGS_PER_PROCESS_DAY = 1;
 const RETAINED_STALE_LOG_DAYS = 5;
 
 /**
- * Retain one newest completed-process log per process/day within the current
+ * Retain one newest completed-process log per configured prefix, process, and day within the current
  * and previous four local calendar days, remove completed-process audit files
  * left by earlier releases, and age out legacy shared daily logs and their
  * hash-named audits past the same window. Live PID namespaces are never
  * touched. The calendar-day boundary preserves daily diagnostic coverage while
  * bounding completed-process storage and scans.
  */
-function pruneStaleProcessLogs(dir: string): void {
+function pruneStaleProcessLogs(dir: string, prefixes: ReadonlySet<string>): void {
 	let entries: fs.Dirent[];
 	try {
 		entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -226,26 +227,26 @@ function pruneStaleProcessLogs(dir: string): void {
 			}
 			continue;
 		}
-		const logMatch = PROCESS_LOG_PATTERN.exec(entry.name);
+		const logMatch = PROCESS_LOG_PATTERN.exec(entry.name)?.groups;
 		const auditMatch = PROCESS_AUDIT_PATTERN.exec(entry.name);
-		const pidText = logMatch?.[2] ?? auditMatch?.[1];
+		const pidText = logMatch && prefixes.has(logMatch.prefix) ? logMatch.pid : auditMatch?.[1];
 		if (!pidText || isPidAlive(Number(pidText))) continue;
 
 		if (auditMatch) {
 			removeBestEffort(entryPath);
 			continue;
 		}
-		if (!logMatch?.[1]) continue;
-		if (logMatch[1] < cutoffDate || logMatch[1] > currentDate) {
+		if (!logMatch?.day) continue;
+		if (logMatch.day < cutoffDate || logMatch.day > currentDate) {
 			removeBestEffort(entryPath);
 			continue;
 		}
 
-		const key = `${pidText}:${logMatch[1]}`;
+		const key = `${logMatch.prefix}:${pidText}:${logMatch.day}`;
 		const staleLogs = staleLogsByProcessDay.get(key) ?? [];
 		staleLogs.push({
 			path: entryPath,
-			rollover: Number(logMatch[3] ?? 0),
+			rollover: Number(logMatch.rollover ?? 0),
 		});
 		staleLogsByProcessDay.set(key, staleLogs);
 	}
@@ -275,15 +276,20 @@ function removeBestEffort(filePath: string): void {
 	}
 }
 
-const scheduledPruneDirs = new Set<string>();
+const scheduledPrunePrefixes = new Map<string, Set<string>>();
 
 /** Run shared retention only after logger construction has returned to the event loop. */
-function schedulePruneStaleProcessLogs(dir: string): void {
-	if (scheduledPruneDirs.has(dir)) return;
-	scheduledPruneDirs.add(dir);
+function schedulePruneStaleProcessLogs(dir: string, prefix: string): void {
+	const pending = scheduledPrunePrefixes.get(dir);
+	if (pending) {
+		pending.add(prefix);
+		return;
+	}
+	const scheduled = new Set([prefix]);
+	scheduledPrunePrefixes.set(dir, scheduled);
 	const immediate = setImmediate(() => {
-		scheduledPruneDirs.delete(dir);
-		pruneStaleProcessLogs(dir);
+		scheduledPrunePrefixes.delete(dir);
+		pruneStaleProcessLogs(dir, scheduled);
 	});
 	immediate.unref();
 }
@@ -434,9 +440,10 @@ function flushOnExit(): void {
 }
 
 /** Build a rotating file sink with process-local rotation and shared retention. */
-function makeFileTransport(dir?: string): RotatingFileSink {
-	const logsDir = ensureDir(dir ?? getLogsDir());
-	schedulePruneStaleProcessLogs(logsDir);
+function makeFileTransport(opts: TransportOptions): RotatingFileSink {
+	const { filenamePrefix = APP_NAME } = opts;
+	const logsDir = ensureDir(path.resolve(typeof opts.file === "string" ? opts.file : getLogsDir()));
+	schedulePruneStaleProcessLogs(logsDir, filenamePrefix);
 	if (!exitFlushInstalled) {
 		exitFlushInstalled = true;
 		// Natural exit and process.exit(); signal and fatal exits that bypass the
@@ -446,7 +453,7 @@ function makeFileTransport(dir?: string): RotatingFileSink {
 	// The sink opens (and creates) its file on the first batch written.
 	return new RotatingFileSink({
 		directory: logsDir,
-		filenamePrefix: APP_NAME,
+		filenamePrefix,
 		filenameSuffix: String(process.pid),
 		maxBytes: 10 * 1024 * 1024,
 		maxFiles: 5,
@@ -486,11 +493,17 @@ export function flush(): void {
 	}
 }
 
+interface TransportOptions {
+	console?: boolean;
+	file?: boolean | string;
+	filenamePrefix?: string;
+}
+
 /**
  * Desired transport configuration, applied when local logging is initialized.
  * Default: file ON (TUI-safe), console OFF.
  */
-let transportOpts: { console?: boolean; file?: boolean | string } = { file: true };
+let transportOpts: TransportOptions = { file: true };
 
 interface LocalTransports {
 	readonly file: RotatingFileSink | undefined;
@@ -502,9 +515,9 @@ interface LocalTransports {
 /** Local transports, constructed lazily on first log emission. */
 let activeTransports: LocalTransports | undefined;
 
-function buildTransports(opts: { console?: boolean; file?: boolean | string }): LocalTransports {
+function buildTransports(opts: TransportOptions): LocalTransports {
 	return {
-		file: opts.file ? makeFileTransport(typeof opts.file === "string" ? opts.file : undefined) : undefined,
+		file: opts.file ? makeFileTransport(opts) : undefined,
 		console: opts.console === true,
 		fileLevelRank: resolveFileLevelRank(),
 	};
@@ -545,13 +558,22 @@ function emitLocally(
  * The previous file transport writes its buffered records before closing, and
  * the file level (`OMP_LOG_LEVEL`) is re-read on each reconfiguration.
  */
-export function setTransports(opts: { console?: boolean; file?: boolean | string }): void {
-	transportOpts = opts;
-	if (!activeTransports) return; // applied lazily when local logging is first initialized
+export function setTransports(opts: TransportOptions): void {
+	const { filenamePrefix = APP_NAME } = opts;
+	if (typeof filenamePrefix !== "string" || !LOG_PREFIX_PATTERN.test(filenamePrefix)) {
+		throw new TypeError("Log filename prefixes must start with a letter or digit and contain only letters, digits, underscores, or hyphens");
+	}
+	const nextOpts = { ...opts, filenamePrefix };
+	if (!activeTransports) {
+		transportOpts = nextOpts;
+		return; // applied lazily when local logging is first initialized
+	}
 	const previousTransports = activeTransports;
+	const nextTransports = buildTransports(nextOpts);
+	transportOpts = nextOpts;
 	activeTransports = { file: undefined, console: false, fileLevelRank: previousTransports.fileLevelRank };
 	previousTransports.file?.close();
-	activeTransports = buildTransports(opts);
+	activeTransports = nextTransports;
 }
 
 /**

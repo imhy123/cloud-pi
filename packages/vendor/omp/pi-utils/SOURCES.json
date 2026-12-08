@@ -194,7 +194,7 @@
 			"source": "packages/utils/src/logger.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "e972c73a1567f53bf1d4d7285aeb0967db69d2e945027f7ba3489600389c3971",
-			"changes": "Align rotating log filenamePrefix and pruning pattern with APP_NAME (\"cloud-pi\")."
+			"changes": "Default rotating logs to APP_NAME (\"cloud-pi\") and use a configurable filename prefix to scope retention."
 		},
 		{
 			"file": "src/logger/rotating-file.ts",

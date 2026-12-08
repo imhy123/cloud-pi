@@ -24,6 +24,8 @@ chat 模型。配置缺失/非法、缺 token 或服务端不可用时，TUI、�
 以本地化说明禁用远程提示。客户端身份保存在 `~/.cloud-pi/client/client-id`，不是
 认证凭据。一个附件拥有根会话，重连使用新 epoch。
 
+终端诊断日志滚动写入 `~/.cloud-pi/client/logs/cloud-pi-tui.<DATE>.<PID>.log`。
+
 ## 斜杠命令
 
 输入 `/` 浏览命令，通过编辑器的补全按键选择。名称保持英文，描述及描述搜索

@@ -20,7 +20,7 @@ npm run client:electron
 | `models.yml` / `models.db` | 本地模型 provider 配置与目录缓存（与 `client-tui` 共用）。 |
 | `client-id-electron` | Electron 专属持久化客户端身份（与 `client-id-tui` 隔离）。 |
 | `electron-settings.json` | 持久化的服务端地址、令牌、工作区、主题、语言、更新通道与窗口位置。 |
-| `logs/cloud-pi.<DATE>.<PID>.log` | 主进程滚动运行日志。 |
+| `logs/cloud-pi-electron.<DATE>.<PID>.log` | 主进程滚动运行日志。 |
 
 ## 启动环境变量
 
@@ -50,6 +50,6 @@ npm run client:electron
    ```
    随后在 Chrome/Edge 打开 `chrome://inspect` 或使用 VS Code 的 “Attach to Node Process” 附加调试。
 3. **查看运行日志**
-   直接查看 `~/.cloud-pi/client/logs/cloud-pi.*.log`。
+   直接查看 `~/.cloud-pi/client/logs/cloud-pi-electron.*.log`。
 
 参见 [PATCHES_cn.md](./PATCHES_cn.md)、[SOURCES.json](./SOURCES.json)、[THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。

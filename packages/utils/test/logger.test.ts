@@ -1,9 +1,10 @@
 // cloud-pi: new test. Logger adapter formatting and opt-in model exchange JSONL behavior.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import {
 	REDACTED_VALUE,
 	sanitizeLogPayload,
@@ -55,6 +56,107 @@ test("configured logging writes scoped structured records", t => {
 	assert.equal(record.scope, "unit");
 	assert.equal(record.attempt, 2);
 	assert.equal(record.error?.message, "boom");
+});
+
+test("client retention prunes only its expired files and preserves legacy logs and live PID files", async t => {
+	const directory = mkdtempSync(join(tmpdir(), "cloud-pi-client-retention-"));
+	t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+	const tuiPrefix = "cloud-pi-tui";
+	const electronPrefix = "cloud-pi-electron";
+	const stoppedPid = 2_147_483_647;
+	const expiredLog = (prefix: string, pid: number) => `${prefix}.2000-01-01.${pid}.log`;
+	const legacyFiles = ["cloud-pi.log", expiredLog("cloud-pi", stoppedPid), `${expiredLog("cloud-pi", stoppedPid)}.1`];
+	const liveFiles = [expiredLog(tuiPrefix, process.pid), expiredLog(electronPrefix, process.pid)];
+	const tuiFile = expiredLog(tuiPrefix, stoppedPid);
+	const electronFile = expiredLog(electronPrefix, stoppedPid);
+	for (const file of [...legacyFiles, ...liveFiles, tuiFile, electronFile]) {
+		writeFileSync(join(directory, file), "fixture");
+	}
+
+	const log = createLogger("unit");
+	configureLogging({ directory, filenamePrefix: tuiPrefix });
+	log.warn("TUI");
+	await setImmediate();
+	assert.equal(existsSync(join(directory, tuiFile)), false);
+	assert.equal(existsSync(join(directory, electronFile)), true);
+
+	// A new TUI file after its scan must survive the Electron scan.
+	writeFileSync(join(directory, tuiFile), "fixture");
+	configureLogging({ directory, filenamePrefix: electronPrefix });
+	log.warn("Electron");
+	await setImmediate();
+	assert.equal(existsSync(join(directory, electronFile)), false);
+	for (const file of [...legacyFiles, ...liveFiles, tuiFile]) {
+		assert.equal(readFileSync(join(directory, file), "utf8"), "fixture");
+	}
+});
+
+test("retention merges pending prefixes and keeps their rollover groups separate", async t => {
+	const directory = mkdtempSync(join(tmpdir(), "cloud-pi-prefix-logs-"));
+	t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+	const today = new Date();
+	const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+	const stoppedPid = 2_147_483_647;
+	const oldFiles = ["alpha", "beta"].flatMap(prefix => [
+		`${prefix}.${day}.${stoppedPid}.log`,
+		`${prefix}.${day}.${stoppedPid}.log.1`,
+		`${prefix}.2000-01-01.${stoppedPid}.log`,
+	]);
+	for (const file of oldFiles) {
+		const path = join(directory, file);
+		writeFileSync(path, "fixture");
+		utimesSync(path, today, today);
+	}
+	const unlistedFile = `alpha-other.2000-01-01.${stoppedPid}.log`;
+	writeFileSync(join(directory, unlistedFile), "fixture");
+
+	const log = createLogger("unit");
+	configureLogging({ directory, filenamePrefix: "alpha" });
+	log.info("alpha");
+	flushLogging();
+	configureLogging({ directory, filenamePrefix: "beta" });
+	log.info("beta");
+	flushLogging();
+	await setImmediate();
+
+	const kept = readdirSync(directory).sort();
+	const retainedRollovers = oldFiles.filter(file => file.endsWith(".log.1"));
+	assert.deepEqual(kept, [
+		...retainedRollovers,
+		unlistedFile,
+		`alpha.${day}.${process.pid}.log`,
+		`beta.${day}.${process.pid}.log`,
+	].sort());
+});
+
+test("invalid filename prefixes are rejected before replacing the active logger", t => {
+	const directory = mkdtempSync(join(tmpdir(), "cloud-pi-prefix-validation-"));
+	t.after(() => {
+		configureLogging({ directory });
+		rmSync(directory, { recursive: true, force: true });
+	});
+	const consoleLines: string[] = [];
+	configureLogging({
+		directory,
+		filenamePrefix: "active",
+		level: "debug",
+		console: true,
+		consoleWriter: line => consoleLines.push(line),
+	});
+	assert.throws(() => configureLogging({ directory, filenamePrefix: "../outside", level: "error" }), TypeError);
+	assert.throws(() => configureLogging({ directory, filenamePrefix: "invalid*" }), TypeError);
+	assert.equal(process.env.OMP_LOG_LEVEL, "debug");
+
+	createLogger("unit").warn("still active");
+	flushLogging();
+	assert.equal(consoleLines.length, 1);
+	const [file, ...rest] = readdirSync(directory);
+	assert.deepEqual(rest, []);
+	assert.ok(file);
+	assert.match(file, /^active\./);
+	assert.match(readFileSync(join(directory, file), "utf8"), /still active/);
 });
 
 test("configureLogging mirrors records to console with independent level and pretty/json formatting", t => {

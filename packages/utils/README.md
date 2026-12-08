@@ -67,7 +67,10 @@ application directory. `createLogger(scope)` returns scoped `error`/`warn`/
 inside a callback, and `flushLogging()` writes buffered records now. The Node
 entry delegates level, context, and formatting to the vendored omp logger; a
 later cloud-pi sink can replace that adapter without changing call sites.
-Vendored file rotation currently names diagnostic files `omp.<date>.<pid>.log`.
+Diagnostic files use `cloud-pi.<date>.<pid>.log` by default.
+Use `filenamePrefix` to set the prefix for writing and cleaning up rotating
+diagnostic files. A prefix starts
+with an ASCII letter or digit and can also contain underscores and hyphens.
 
 The model exchange log is separate and opt-in:
 

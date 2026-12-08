@@ -23,8 +23,10 @@ export interface Logger {
 
 /** Configuration accepted by {@link configureLogging}. */
 export interface ConfigureLoggingOptions {
-	/** Directory where rotating `cloud-pi.<DATE>.<PID>.log` files are written. */
+	/** Directory where rotating `<prefix>.<DATE>.<PID>.log` files are written. */
 	directory: string;
+	/** Prefix used for file names and retention. Defaults to `cloud-pi`. */
+	filenamePrefix?: string;
 	/** Most verbose level written to the log file. Defaults to `CLOUD_PI_LOG_LEVEL` or `"debug"`. */
 	level?: LogLevel;
 	/** Whether to also mirror records to the console. Defaults to `false` (TUI-safe). */
@@ -169,14 +171,24 @@ function formatJsonLine(event: vendorLogger.LogEvent): string {
  * file sink.
  */
 export function configureLogging(options: ConfigureLoggingOptions): void {
-	disposeConsoleSink?.();
-	disposeConsoleSink = undefined;
-
 	const fileLevel = options.level ?? parseLogLevel(process.env.CLOUD_PI_LOG_LEVEL) ?? "debug";
+	const previousFileLevel = process.env.OMP_LOG_LEVEL;
 	process.env.OMP_LOG_LEVEL = fileLevel;
 	// File transport stays owned by the vendored rotating logger; console output is handled
 	// by our formatted sink below so it supports independent levels, pretty/json, and stderr.
-	vendorLogger.setTransports({ file: options.directory, console: false });
+	try {
+		vendorLogger.setTransports({
+			file: options.directory,
+			filenamePrefix: options.filenamePrefix,
+			console: false,
+		});
+	} catch (error) {
+		if (previousFileLevel === undefined) delete process.env.OMP_LOG_LEVEL;
+		else process.env.OMP_LOG_LEVEL = previousFileLevel;
+		throw error;
+	}
+	disposeConsoleSink?.();
+	disposeConsoleSink = undefined;
 
 	if (options.console === true) {
 		const consoleLevel = options.consoleLevel ?? parseLogLevel(process.env.CLOUD_PI_LOG_CONSOLE_LEVEL) ?? "info";

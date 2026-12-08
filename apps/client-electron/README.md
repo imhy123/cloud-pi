@@ -20,7 +20,7 @@ npm run client:electron
 | `models.yml` / `models.db` | Shared model provider configuration & catalog cache (shared with `client-tui`). |
 | `client-id-electron` | Persistent Electron client identity (separate from `client-id-tui`). |
 | `electron-settings.json` | Persisted connection URL, token, workspace, theme, locale, update channel, and window bounds. |
-| `logs/cloud-pi.<DATE>.<PID>.log` | Rotating main-process runtime logs (`console: false`). |
+| `logs/cloud-pi-electron.<DATE>.<PID>.log` | Rotating main-process runtime logs (`console: false`). |
 
 ## Startup Environment Variables
 
@@ -50,6 +50,6 @@ npm run client:electron
    ```
    Then attach via `chrome://inspect` in Chrome/Edge or VS Code's "Attach to Node Process".
 3. **Runtime logs**
-   Tail `~/.cloud-pi/client/logs/cloud-pi.*.log` for main-process connection, model, and tool diagnostics.
+   Tail `~/.cloud-pi/client/logs/cloud-pi-electron.*.log` for main-process connection, model, and tool diagnostics.
 
 See [PATCHES.md](./PATCHES.md), [SOURCES.json](./SOURCES.json), and [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).

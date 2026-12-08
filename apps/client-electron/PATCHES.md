@@ -10,7 +10,8 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`.
   notice, directory picker, file actions, theme/fullscreen preloads.
 - `main.ts`: BrowserWindow with `contextIsolation: true`, `sandbox: true`,
   `nodeIntegration: false`, strict sender validation, `cloud-pi://app/` asset
-  protocol with root containment and CSP, native menu/theme, updater wiring.
+  protocol with root containment and CSP, native menu/theme, updater wiring,
+  and an Electron-specific prefix for rotating diagnostics in the shared client log directory.
 - `settings.ts`: validated userData JSON with atomic `0600` writes; server URL,
   token, workspace, channel, locale, theme, and window bounds.
 - `web-document.ts`: static asset + SPA fallback and MIME lookup for the built
@@ -38,3 +39,5 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`.
 @cloud-pi/client-electron`, and `npm run build -w @cloud-pi/client-electron`
 cover the shell. Launching an Electron window requires a graphical session and
 an installed Electron runtime; packaging uses `electron-builder.config.mjs`.
+The server's `test/runtime-regressions.test.ts` exercises Electron model reply
+sequencing over Chord, including a failure before the first model event.

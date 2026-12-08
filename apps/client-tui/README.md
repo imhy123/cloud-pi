@@ -30,6 +30,8 @@ disables remote prompts with a localized explanation. The client identity is
 stored in `~/.cloud-pi/client/client-id`; it is not an auth credential. One
 attachment owns the root conversation, and reconnecting uses a new epoch.
 
+Terminal diagnostics rotate under `~/.cloud-pi/client/logs/cloud-pi-tui.<DATE>.<PID>.log`.
+
 ## Slash commands
 
 Type `/` to browse commands; use the editor's completion keys to select one.

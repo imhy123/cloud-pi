@@ -597,7 +597,7 @@ export class ElectronRuntime {
 			}
 			: undefined;
 
-		let seq = 1;
+		let seq = 0;
 		try {
 			const stream = this.#store.stream(
 				op.payload.provider,

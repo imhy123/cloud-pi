@@ -9,8 +9,10 @@ records the exact per-file hash and kind.
 - `dirs.ts`: package manifest read through the default JSON binding; `APP_NAME`
   and the default config root are `cloud-pi` / `.cloud-pi`; the Windows path
   helper is local (`natives-path.ts`) instead of `@oh-my-pi/pi-natives`.
-- `logger.ts`: rotating file `filenamePrefix` and `PROCESS_LOG_PATTERN` use
-  `APP_NAME` (`cloud-pi`) so log filenames match `dirs.ts:getLogPath()`.
+- `logger.ts`: rotating logs default to `APP_NAME` (`cloud-pi`), matching
+  `dirs.ts:getLogPath()`. Host transports can set a filename prefix for both
+  writing and retention. Scheduled scans merge pending prefixes by directory
+  and group files by prefix, PID, and local day.
 - `env.ts`: `process.env` replaces `Bun.env`. Dotenv loading, environment
   sanitization, and directory refresh run only through the explicit, idempotent
   `initializeEnvironment(options?)` host bootstrap. Imports leave the environment

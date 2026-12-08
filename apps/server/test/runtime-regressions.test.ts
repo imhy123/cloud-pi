@@ -1,25 +1,29 @@
 // cloud-pi: new file. Cancellation, streaming fences, connection ownership and stable model recovery.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/chord/context";
+import { createAssistantMessageEventStream, type AssistantMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
+import { PiAiSnapshotStore } from "@cloud-pi/pi-ai-adapter";
 import {
 	DEFAULT_CLIENT_COMMANDS,
 	DEFAULT_CLIENT_TOOLS,
 	PROTOCOL_VERSION,
 	resolveDisplayCapabilities,
 	type AttachRequest,
+	type RuntimeReply,
 } from "@cloud-pi/protocol";
 import { AttachmentManager } from "../src/runtime/manager.ts";
 import { ClientExecutor } from "../../client-tui/src/runtime/executor.ts";
 import { createChordService } from "../src/chord/service.ts";
 import { createDemoServer } from "../src/http-server.ts";
 import { connectChord } from "../../client-tui/src/connection/chord.ts";
+import { ElectronRuntime } from "../../client-electron/src/runtime.ts";
 
 const model = {
 	id: "m",
@@ -117,6 +121,86 @@ test("out-of-order model batches terminate explicitly rather than silently dropp
 		payload: { events: [] },
 	}]), /Out-of-order/);
 	assert.equal((await stream.result()).stopReason, "aborted");
+});
+
+test("Electron sends zero-based model batches through Chord", { timeout: 10_000 }, async t => {
+	const { directory, harness, models } = await fixture(t);
+	const runtime = new ElectronRuntime(directory);
+	await writeFile(runtime.paths.modelsConfig, JSON.stringify({
+		providers: {
+			[model.provider]: {
+				api: model.api,
+				baseUrl: model.baseUrl,
+				apiKey: "test-key",
+				models: [{ id: model.id, name: model.name }],
+			},
+		},
+	}));
+
+	const chord = await createChordService({ harness, models, agentDir: directory, context });
+	const http = createDemoServer(async () => ({ ok: true }), chord, "test-token");
+	try {
+		http.server.listen(0, "127.0.0.1");
+		await once(http.server, "listening");
+		const address = http.server.address();
+		assert.ok(address && typeof address === "object");
+		assert.deepEqual(await runtime.connect({
+			serverUrl: `ws://127.0.0.1:${address.port}`,
+			token: "test-token",
+			workspace: directory,
+			session: { mode: "new" },
+		}), { ok: true });
+
+		const attachment = chord.manager.active;
+		assert.ok(attachment);
+		const requests: Pick<RuntimeReply, "requestId" | "seq" | "final">[] = [];
+		const push = attachment.push.bind(attachment);
+		t.mock.method(attachment, "push", (replies: Parameters<typeof push>[0]) => {
+			for (const { requestId, seq, final } of replies) requests.push({ requestId, seq, final });
+			return push(replies);
+		});
+
+		const assistant: AssistantMessage = {
+			role: "assistant",
+			content: [{ type: "text", text: "hello from Electron" }],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: {
+				input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: "stop",
+			timestamp: 1,
+		};
+		let failBeforeFirstEvent = false;
+		t.mock.method(PiAiSnapshotStore.prototype, "stream", () => {
+			if (failBeforeFirstEvent) throw new Error("fixture model error");
+			const stream = createAssistantMessageEventStream();
+			stream.push({ type: "start", partial: { ...assistant, content: [] } });
+			stream.push({ type: "done", reason: "stop", message: assistant });
+			return stream;
+		});
+
+		const requestModel = () =>
+			attachment.requestModel({} as never, { messages: [] }, {}, true, new AbortController().signal).result();
+		assert.deepEqual((await requestModel()).content, assistant.content);
+		failBeforeFirstEvent = true;
+		const error = await requestModel();
+		assert.equal(error.stopReason, "error");
+		assert.equal(error.errorMessage, "fixture model error");
+		assert.deepEqual(requests.map(({ seq, final }) => ({ seq, final })), [
+			{ seq: 0, final: false },
+			{ seq: 1, final: true },
+			{ seq: 0, final: true },
+		]);
+		assert.equal(requests[0]?.requestId, requests[1]?.requestId);
+		assert.notEqual(requests[1]?.requestId, requests[2]?.requestId);
+	} finally {
+		await runtime.dispose();
+		await http.close();
+		await chord.close();
+	}
 });
 
 test("leases reject other connections and model identity survives reattachment", async t => {

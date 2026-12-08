@@ -58,8 +58,9 @@ agent 角色跟随 `getAgentDir()`，client 使用客户端目录。导入工具
 `createLogger(scope)` 返回带作用域的 `error`/`warn`/`info`/`debug` 方法，
 `withLogContext` 为回调内写出的每条记录附加字段，`flushLogging()` 立即刷盘。
 Node 入口把级别、上下文和格式化委托给 vendored omp logger；以后替换为
-cloud-pi 自己的 sink 时无需改调用点。当前 vendored 文件轮转仍使用
-`omp.<date>.<pid>.log` 命名。
+cloud-pi 自己的 sink 时无需改调用点。诊断日志默认使用
+`cloud-pi.<date>.<pid>.log` 命名。`filenamePrefix` 指定滚动诊断日志写入与清理时使用的前缀。
+前缀以 ASCII 字母或数字开头，其余字符也可使用下划线和连字符。
 
 模型交换日志独立且默认关闭：
 

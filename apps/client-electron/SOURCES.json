@@ -184,7 +184,7 @@
 			"source": "apps/desktop/src/main.ts",
 			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
 			"upstreamSha256": null,
-			"changes": "Removed Cordis/DeepSeek host subsystems; serves cloud-pi web client."
+			"changes": "Removed Cordis/DeepSeek host subsystems; serves cloud-pi web client; configures an Electron-specific diagnostic log prefix."
 		},
 		{
 			"file": "src/preload-app.ts",

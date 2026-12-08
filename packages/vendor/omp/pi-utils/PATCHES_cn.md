@@ -8,8 +8,9 @@
 - `dirs.ts`：通过默认 JSON 绑定读取包清单；`APP_NAME` 与默认配置根改为
   `cloud-pi` / `.cloud-pi`；Windows 路径辅助改为本地 `natives-path.ts`，
   不再依赖 `@oh-my-pi/pi-natives`。
-- `logger.ts`：滚动日志 `filenamePrefix` 与清理正则 `PROCESS_LOG_PATTERN`
-  统一使用 `APP_NAME`（`cloud-pi`），与 `dirs.ts:getLogPath()` 保持一致。
+- `logger.ts`：滚动日志默认使用 `APP_NAME`（`cloud-pi`），与
+  `dirs.ts:getLogPath()` 保持一致。宿主可设置写入和清理共用的文件名前缀。
+  待执行的扫描按目录合并前缀，清理时按前缀、PID 和本地日期对文件分组。
 - `env.ts`：以 `process.env` 替代 `Bun.env`；dotenv 加载、环境清理和目录刷新
   仅在显式、幂等的 `initializeEnvironment(options?)` 中执行。导入不修改环境。
   `index.ts` 导出初始化函数和路径选项。

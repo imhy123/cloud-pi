@@ -9,7 +9,7 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`。
   启动错误格式化、托盘、后台提示、目录选择、文件操作、主题/全屏 preload。
 - `main.ts`：BrowserWindow 启用 `contextIsolation: true`、`sandbox: true`、
   `nodeIntegration: false`，严格校验发送方；`cloud-pi://app/` 资源协议带根目录
-  约束与 CSP；原生菜单/主题与 updater 接线。
+  约束与 CSP；原生菜单/主题与 updater 接线；在共享客户端日志目录中使用 Electron 专用滚动日志前缀。
 - `settings.ts`：userData JSON 校验与 `0600` 原子写入；保存服务端 URL、令牌、
   工作区、更新通道、语言、主题和窗口位置。
 - `web-document.ts`：构建后的 `@cloud-pi/client-web` 静态资源、SPA 回退与 MIME。
@@ -33,3 +33,5 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`。
 @cloud-pi/client-electron`、`npm run build -w @cloud-pi/client-electron`
 覆盖 shell。实际打开 Electron 窗口需要图形会话和已安装的 Electron 运行时；
 打包使用 `electron-builder.config.mjs`。
+服务端的 `test/runtime-regressions.test.ts` 通过 Chord 验证 Electron 模型回复的
+序号，包括首个模型事件发出前的失败路径。
