@@ -20,6 +20,7 @@ import {
 	type PeerCommandCapabilities,
 	type RuntimeCommand,
 	type RuntimeReply,
+	type SessionTarget,
 } from "@cloud-pi/protocol";
 import type { ConversationApi, RuntimeApi } from "../connection/chord.ts";
 import { SUPPORTED_EXECUTION_APIS, createClientProviders, type ClientProviders } from "../models/providers.ts";
@@ -75,6 +76,7 @@ export interface ClientExecutorOptions {
 	readonly displayCapabilities?: DisplayCapabilities;
 	readonly commands?: PeerCommandCapabilities;
 	readonly reportedModels?: readonly ModelInfo[];
+	readonly session?: SessionTarget;
 	onError?(error: Error): void;
 }
 
@@ -135,6 +137,7 @@ export class ClientExecutor {
 				tools: [...DEFAULT_CLIENT_TOOLS],
 				models,
 				activeModel: selection.descriptor,
+				...(this.#options.session ? { session: this.#options.session } : {}),
 			},
 		}, BACKGROUND_CONTEXT);
 		this.#attachment = reply;

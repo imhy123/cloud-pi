@@ -14,11 +14,13 @@ import {
 	type ConversationNextReply,
 	type DetachReply,
 	type HistoryReply,
+	type ListSessionsReply,
 	type ModelInfo,
 	type NextRuntimeReply,
 	type PushReply,
 	type RuntimeReply,
 	type ServerSettings,
+	type SessionSummary,
 	type SubmitReply,
 } from "@cloud-pi/protocol";
 import { writeFileAtomicallySync } from "@cloud-pi/utils/node";
@@ -29,6 +31,38 @@ import { projectConversationEntries, projectConversationView } from "./view-proj
 interface BindingFile {
 	clientId?: string;
 	epoch?: number;
+}
+
+function extractSessionTitle(items: readonly unknown[] | undefined): string | undefined {
+	if (!items) return undefined;
+	for (const raw of items) {
+		if (!raw || typeof raw !== "object") continue;
+		const entry = raw as { kind?: unknown; model?: unknown };
+		if (entry.kind !== "pi.user" || !Array.isArray(entry.model)) continue;
+		const message = entry.model[0] as { content?: unknown } | undefined;
+		let text = "";
+		if (typeof message?.content === "string") {
+			text = message.content;
+		} else if (Array.isArray(message?.content)) {
+			text = message.content
+				.filter((part): part is { type: "text"; text: string } => !!part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string")
+				.map(part => part.text)
+				.join(" ");
+		}
+		const singleLine = text.replace(/\s+/g, " ").trim();
+		if (singleLine) {
+			return singleLine.length <= 120 ? singleLine : `${singleLine.slice(0, 119)}…`;
+		}
+	}
+	return undefined;
+}
+
+function extractEntryTimestamp(raw: unknown): number | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const entry = raw as { model?: unknown };
+	if (!Array.isArray(entry.model) || !entry.model[0] || typeof entry.model[0] !== "object") return undefined;
+	const timestamp = (entry.model[0] as { timestamp?: unknown }).timestamp;
+	return typeof timestamp === "number" && Number.isSafeInteger(timestamp) && timestamp >= 0 ? timestamp : undefined;
 }
 
 export class AttachmentManager {
@@ -120,6 +154,7 @@ export class AttachmentManager {
 				descriptor: hello.activeModel,
 				epoch,
 				helloRequestId: request.requestId,
+				...(hello.session ? { session: hello.session } : {}),
 				serverVersion: this.#serverVersion,
 				serverModels: this.#serverModels,
 				serverSettings: this.#serverSettings,
@@ -205,6 +240,45 @@ export class AttachmentManager {
 				entries: projected.entries,
 				live: projected.live,
 				pending: result.pending,
+			},
+		};
+	}
+
+	async listSessions(limit = 50, cursor: string | null = null): Promise<ListSessionsReply> {
+		const bounded = Math.min(Math.max(1, Math.floor(limit)), 100);
+		const parsed = cursor ? JSON.parse(cursor) as Cursor : undefined;
+		const page = await this.#harness.commit(
+			tx => tx.scanConversations({ order: "descending" }, bounded, parsed),
+			this.#context,
+		);
+		const sessions: SessionSummary[] = [];
+		for (const record of page.items) {
+			if (record.owner) continue;
+			const conv = await this.#harness.conversation(record.id, this.#context);
+			if (!conv) continue;
+			const agent = await conv.agent(this.#context).catch(() => undefined);
+			const firstPage = await conv.entries({ order: "ascending" }, 20, undefined, this.#context).catch(() => undefined);
+			const lastPage = await conv.entries({ order: "descending" }, 1, undefined, this.#context).catch(() => undefined);
+			const title = extractSessionTitle(firstPage?.items);
+			const updatedAt = extractEntryTimestamp(lastPage?.items?.[0]);
+			sessions.push({
+				id: String(record.id),
+				...(agent?.cwd ? { cwd: agent.cwd } : {}),
+				...(title ? { title } : {}),
+				...(updatedAt !== undefined ? { updatedAt } : {}),
+				active: Boolean(this.#active && !this.#active.closed && this.#active.conversation?.id === record.id),
+			});
+		}
+		return {
+			version: PROTOCOL_VERSION,
+			kind: "reply",
+			command: "conversation.list",
+			requestId: randomUUID(),
+			sender: "server",
+			final: page.next === null || page.next === undefined,
+			payload: {
+				sessions,
+				cursor: page.next ? JSON.stringify(page.next) : null,
 			},
 		};
 	}

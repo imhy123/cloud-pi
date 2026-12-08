@@ -27,16 +27,13 @@ test("renderConversationMessages formats user, assistant, tool, and image blocks
 		},
 	], CLIENT_CAPABILITY_PRESETS.tui);
 
-	assert.deepEqual(entries, [
-		{ id: "1", kind: "pi.user", role: "user", text: "hello" },
-		{
-			id: "2",
-			kind: "pi.assistant",
-			role: "assistant",
-			text: '[thinking] plan\n[tool read] {"path":"a.ts"}\n**done**',
-		},
-		{ id: "3", kind: "pi.tool-result", role: "tool", text: "read: file body" },
-	]);
+	assert.equal(entries.length, 3);
+	assert.equal(entries[0]?.text, "hello");
+	assert.equal(entries[0]?.status, "committed");
+	assert.equal(entries[1]?.text, '[thinking] plan\n[tool read] {"path":"a.ts"}\n**done**');
+	assert.equal(entries[1]?.blocks?.length, 3);
+	assert.equal(entries[2]?.text, "read: file body");
+	assert.equal(entries[2]?.blocks?.[0]?.type, "tool_result");
 });
 
 test("renderConversationMessage hides thinking blocks when thinking capability is disabled", () => {
@@ -52,10 +49,10 @@ test("renderConversationMessage hides thinking blocks when thinking capability i
 		},
 		resolveDisplayCapabilities("tui", { thinking: false }),
 	);
-	assert.deepEqual(entry, {
-		id: "live:generation",
-		kind: "live",
-		role: "assistant",
-		text: "visible",
-	});
+	assert.equal(entry.id, "live:generation");
+	assert.equal(entry.kind, "live");
+	assert.equal(entry.role, "assistant");
+	assert.equal(entry.status, "streaming");
+	assert.equal(entry.text, "visible");
+	assert.deepEqual(entry.blocks, [{ type: "markdown", markdown: "visible" }]);
 });

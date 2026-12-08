@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "@earendil-works/chord/context";
 import type { Api, AssistantMessage, AssistantMessageEvent, AssistantMessageEventStream, Context as ModelContext, Model } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { Conversation, ConversationView, Harness, ModelRef } from "@earendil-works/pi-durable";
+import { ROOT_CONVERSATION_ID, type Conversation, type ConversationId, type ConversationView, type Harness, type ModelRef } from "@earendil-works/pi-durable";
 import {
 	DEFAULT_CONVERSATION_ID,
 	DEFAULT_SERVER_COMMANDS,
@@ -18,6 +18,7 @@ import {
 	type RuntimeCommand,
 	type RuntimeReply,
 	type ServerSettings,
+	type SessionTarget,
 } from "@cloud-pi/protocol";
 import { ExecutionError } from "@earendil-works/pi-durable/env";
 import { logModelRequest, logModelResponse } from "@cloud-pi/utils/node";
@@ -29,6 +30,14 @@ const MAX_OPERATION_BYTES = 4 * 1024 * 1024;
 const MAX_QUEUE_BYTES = 8 * 1024 * 1024;
 function wireBytes(value: unknown): number {
 	return Buffer.byteLength(JSON.stringify(value));
+}
+
+function parseConversationId(raw: string): ConversationId | undefined {
+	if (raw === DEFAULT_CONVERSATION_ID) return ROOT_CONVERSATION_ID;
+	if (!/^\d+$/.test(raw)) return undefined;
+	const parsed = Number(raw);
+	if (!Number.isSafeInteger(parsed) || parsed < 1) return undefined;
+	return parsed as ConversationId;
 }
 
 interface PendingModel {
@@ -98,6 +107,7 @@ export class Attachment implements ModelExchange {
 	#serverVersion: string;
 	#serverModels: readonly ModelInfo[];
 	#serverSettings: ServerSettings;
+	#sessionTarget: SessionTarget | undefined;
 
 	constructor(
 		harness: Harness,
@@ -113,6 +123,7 @@ export class Attachment implements ModelExchange {
 			descriptor: ModelInfo;
 			epoch: number;
 			helloRequestId: string;
+			session?: SessionTarget;
 			serverVersion?: string;
 			serverModels?: readonly ModelInfo[];
 			serverSettings?: ServerSettings;
@@ -131,6 +142,7 @@ export class Attachment implements ModelExchange {
 		this.workspacePath = request.workspacePath;
 		this.descriptor = request.descriptor;
 		this.#helloRequestId = request.helloRequestId;
+		this.#sessionTarget = request.session;
 		this.#serverVersion = request.serverVersion ?? "0.0.1";
 		this.#serverModels = request.serverModels ?? [];
 		this.#serverSettings = request.serverSettings ?? {};
@@ -139,17 +151,48 @@ export class Attachment implements ModelExchange {
 
 	#helloRequestId: string;
 
+	async #resolveConversation(): Promise<Conversation> {
+		const target = this.#sessionTarget;
+		const agent = { model: this.modelRef, cwd: this.workspacePath };
+		if (!target) {
+			return this.#harness.root(this.context, { agent });
+		}
+		if (target.mode === "new") {
+			return this.#harness.createConversation({ ownership: { kind: "ownerless" }, agent }, this.context);
+		}
+		if (target.mode === "resume") {
+			const rawId = target.conversationId?.trim();
+			if (!rawId) throw new Error("resume requires a session ID");
+			const id = parseConversationId(rawId);
+			if (id === undefined) throw new Error(`invalid session ID: ${rawId}`);
+			const found = await this.#harness.conversation(id, this.context);
+			if (!found) throw new Error(`session not found: ${rawId}`);
+			return found;
+		}
+		// mode === "continue": prefer the most recent top-level session matching workspacePath, else global latest.
+		const page = await this.#harness.commit(
+			tx => tx.scanConversations({ order: "descending" }, 50, undefined),
+			this.context,
+		);
+		let fallback: Conversation | undefined;
+		for (const record of page.items) {
+			if (record.owner) continue;
+			const conv = await this.#harness.conversation(record.id, this.context);
+			if (!conv) continue;
+			fallback ??= conv;
+			const convAgent = await conv.agent(this.context).catch(() => undefined);
+			if (convAgent?.cwd === this.workspacePath) return conv;
+		}
+		if (fallback) return fallback;
+		return this.#harness.createConversation({ ownership: { kind: "ownerless" }, agent }, this.context);
+	}
+
 	async open(): Promise<AttachReply> {
-		const root = await this.#harness.root(this.context, {
-			agent: {
-				model: this.modelRef,
-				cwd: this.workspacePath,
-			},
-		});
-		await root.configure({ model: this.modelRef, cwd: this.workspacePath }, this.context);
-		this.conversation = root;
+		const target = await this.#resolveConversation();
+		await target.configure({ model: this.modelRef, cwd: this.workspacePath }, this.context);
+		this.conversation = target;
 		this.#harness.resume();
-		await this.#startWatch(root);
+		await this.#startWatch(target);
 		return {
 			version: PROTOCOL_VERSION,
 			kind: "reply",
@@ -160,7 +203,7 @@ export class Attachment implements ModelExchange {
 			payload: {
 				attachmentId: this.id,
 				epoch: this.epoch,
-				conversationId: String(root.id ?? DEFAULT_CONVERSATION_ID),
+				conversationId: String(target.id ?? DEFAULT_CONVERSATION_ID),
 				serverVersion: this.#serverVersion,
 				provider: this.modelRef.provider,
 				modelId: this.modelRef.modelId,

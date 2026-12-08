@@ -62,6 +62,7 @@ export class ChatFrameProvider implements TerminalFrameProvider {
 	#liveBlocks: TranscriptBlock[] = [];
 	#liveStatusLines: { readonly component: Component; readonly compact: boolean }[] = [];
 	#localNotices: { readonly component: Component; readonly compact: boolean }[] = [];
+	#expanded = false;
 
 	constructor(options: ChatFrameProviderOptions) {
 		this.#welcome = options.welcome;
@@ -80,13 +81,13 @@ export class ChatFrameProvider implements TerminalFrameProvider {
 				continue;
 			}
 			if (this.#clearedIds.has(entry.id) || this.#committedById.has(entry.id)) continue;
-			const block = createTranscriptBlock(entry, this.#formatTool);
+			const block = createTranscriptBlock(entry, this.#formatTool, { expanded: this.#expanded });
 			this.#committedBlocks.push(block);
 			this.#committedById.set(entry.id, block);
 		}
 
 		// Rebuild only the small live region; committed history blocks stay untouched.
-		this.#liveBlocks = liveEntries.map(entry => createTranscriptBlock(entry, this.#formatTool));
+		this.#liveBlocks = liveEntries.map(entry => createTranscriptBlock(entry, this.#formatTool, { expanded: this.#expanded }));
 		this.#liveStatusLines = [];
 		if (state.pending) {
 			const pending = new Text(this.#formatPending(), 1, 0);
@@ -126,11 +127,25 @@ export class ChatFrameProvider implements TerminalFrameProvider {
 		this.#replayPending = true;
 	}
 
+	// Read whether collapsible thinking and tool output blocks are currently expanded.
+	get expanded(): boolean {
+		return this.#expanded;
+	}
+
+	// Toggle expanded/collapsed state for thinking and tool output blocks and replay history.
+	toggleExpanded(): boolean {
+		this.#expanded = !this.#expanded;
+		for (const block of this.#committedBlocks) block.refreshTheme(this.#formatTool, this.#expanded);
+		for (const block of this.#liveBlocks) block.refreshTheme(this.#formatTool, this.#expanded);
+		this.beginHistoryReplay();
+		return this.#expanded;
+	}
+
 	// Refresh theme styling on all retained blocks and schedule a history replay.
 	invalidateTheme(): void {
 		this.#welcome.invalidate?.();
-		for (const block of this.#committedBlocks) block.refreshTheme(this.#formatTool);
-		for (const block of this.#liveBlocks) block.refreshTheme(this.#formatTool);
+		for (const block of this.#committedBlocks) block.refreshTheme(this.#formatTool, this.#expanded);
+		for (const block of this.#liveBlocks) block.refreshTheme(this.#formatTool, this.#expanded);
 		for (const line of this.#liveStatusLines) line.component.invalidate?.();
 		for (const notice of this.#localNotices) notice.component.invalidate?.();
 		this.beginHistoryReplay();

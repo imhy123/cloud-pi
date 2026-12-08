@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { connectChord, type ChordConnection } from "../connection/chord.ts";
 import { ClientExecutor } from "../runtime/executor.ts";
-import { CLIENT_CAPABILITY_PRESETS, type AttachReply, type DisplayCapabilities } from "@cloud-pi/protocol";
+import {
+	CLIENT_CAPABILITY_PRESETS,
+	type AttachReply,
+	type DisplayCapabilities,
+	type SessionTarget,
+} from "@cloud-pi/protocol";
 import type { ModelsRegistry } from "@cloud-pi/models";
 import type { ClientModelSelection } from "../models/service.ts";
 import {
@@ -40,6 +45,7 @@ export class ChatController {
 	readonly #clientId: string;
 	readonly #workspacePath: string;
 	readonly #displayCapabilities: DisplayCapabilities;
+	readonly #sessionTarget: SessionTarget | undefined;
 	#session: ActiveSession | undefined;
 	#state: ChatState = { connection: "idle", entries: [], pending: false };
 	#entries = new Map<string, ChatEntry>();
@@ -59,6 +65,7 @@ export class ChatController {
 		clientId: string;
 		workspacePath: string;
 		displayCapabilities?: DisplayCapabilities;
+		session?: SessionTarget;
 		connect?: typeof connectChord;
 	}) {
 		this.#registry = options.registry;
@@ -67,6 +74,7 @@ export class ChatController {
 		this.#clientId = options.clientId;
 		this.#workspacePath = options.workspacePath;
 		this.#displayCapabilities = options.displayCapabilities ?? CLIENT_CAPABILITY_PRESETS.tui;
+		this.#sessionTarget = options.session;
 	}
 
 	get state(): ChatState {
@@ -126,6 +134,7 @@ export class ChatController {
 				workspacePath: this.#workspacePath,
 				clientId: this.#clientId,
 				displayCapabilities: this.#displayCapabilities,
+				...(this.#sessionTarget ? { session: this.#sessionTarget } : {}),
 				onError: error => this.#emit({ error: error.message }),
 			});
 			const attachment = await executor.start();

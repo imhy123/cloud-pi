@@ -77,13 +77,16 @@ aliases remain for resolving upstream imports inside migrated library sources.
 - `src/main.ts` renders committed entries and disables remote prompts with a
   localized explanation when offline, unconfigured, or unattached. `/clear` is
   local display only; `/abort` cancels the durable run and client work.
-- `src/tui/transcript-blocks.ts` and `src/tui/chat-frame-provider.ts` separate
-  committed history (retired into native scrollback via `TUI.setFrameProvider()`
-  and `HistoryBatch` acknowledgement) from the mutable live viewport (`live`,
-  `pending`, `error`, local notices, and footer), using omp-compatible
-  `separatorRows` spacing, themed user message bubbles, Markdown assistant
-  rendering, and compact tool rows. `test/chat-frame-provider.test.ts` covers
-  spacing, retirement handshakes, live isolation, and `/clear`.
+- `src/tui/{transcript-blocks,assistant-message,tool-renderer,chat-frame-provider}.ts`
+  separate committed history (retired into native scrollback via
+  `TUI.setFrameProvider()` and `HistoryBatch` acknowledgement) from the mutable
+  live viewport (`live`, `pending`, `error`, local notices, and footer), using
+  omp-compatible `separatorRows` spacing, per-block assistant rendering
+  (`thinking` muted italic preview, `markdown`/`text` via `Markdown`,
+  `tool_call` via `renderStatusLine` bypassing Markdown), collapsible
+  `framedToolCard` tool output cards (`@cloud-pi/tui/render`) with error
+  highlighting, and `Ctrl+O` expand/collapse replay
+  (`test/chat-frame-provider.test.ts`, `test/transcript-blocks.test.ts`).
 - `test/models-service.test.ts` and `test/headless-entry.ts` cover selection and
   the separate-process test seam.
 

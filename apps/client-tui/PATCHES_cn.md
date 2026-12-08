@@ -62,11 +62,13 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
   客户端身份。
 - `src/main.ts`：渲染已提交条目；离线、未配置或未附加时以本地化说明禁用远程提示。
   `/clear` 仅清本地显示；`/abort` 取消 durable 运行与客户端工作。
-- `src/tui/transcript-blocks.ts` 与 `src/tui/chat-frame-provider.ts`：通过
+- `src/tui/{transcript-blocks,assistant-message,tool-renderer,chat-frame-provider}.ts`：通过
   `TUI.setFrameProvider()` 与 `HistoryBatch` 确认握手将已提交历史退休到终端原生
   scrollback，并与独立可变实时区（`live`、`pending`、`error`、本地提示与底部输入区）
-  分离；沿用 omp 的 `separatorRows` 块间空行规则，区分用户气泡、Markdown 助手回复与
-  紧凑工具行。`test/chat-frame-provider.test.ts` 覆盖块间距、历史退休握手、实时隔离与 `/clear`。
+  分离；沿用 omp 的 `separatorRows` 块间空行规则，实现按块助手渲染（`thinking` 暗色斜体预览、
+  `markdown`/`text` 走 `Markdown`、`tool_call` 走 `renderStatusLine` 避免被 Markdown 吞掉符号）、
+  基于 `@cloud-pi/tui/render` 的 `framedToolCard` 可折叠工具输出卡片与错误态高亮，以及
+  `Ctrl+O` 展开/折叠重放（`test/chat-frame-provider.test.ts`、`test/transcript-blocks.test.ts`）。
 - `test/models-service.test.ts` 与 `test/headless-entry.ts` 覆盖选择与独立进程测试
   入口。
 

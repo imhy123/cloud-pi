@@ -37,6 +37,7 @@ export const COMMAND_CATALOG = {
 	"conversation.abort": { senders: ["client"] as readonly PeerRole[], streaming: false },
 	"conversation.next": { senders: ["client"] as readonly PeerRole[], streaming: true },
 	"conversation.history": { senders: ["client"] as readonly PeerRole[], streaming: false },
+	"conversation.list": { senders: ["client"] as readonly PeerRole[], streaming: false },
 } as const;
 
 export type CommandName = keyof typeof COMMAND_CATALOG;
@@ -52,6 +53,7 @@ export const CommandNameSchema = oneOf(
 	"conversation.abort",
 	"conversation.next",
 	"conversation.history",
+	"conversation.list",
 );
 
 // Symmetric capability declaration listing which commands a peer accepts and emits.
@@ -143,6 +145,21 @@ export type EnvMethod = Static<typeof EnvMethodSchema>;
 // 1. hello (handshake command & reply)
 // ---------------------------------------------------------------------------
 
+export const SessionTargetSchema = obj({
+	mode: oneOf("new", "continue", "resume"),
+	conversationId: opt(Id),
+});
+export type SessionTarget = Static<typeof SessionTargetSchema>;
+
+export const SessionSummarySchema = obj({
+	id: Id,
+	cwd: opt(Text),
+	title: opt(ShortText),
+	updatedAt: opt(int({ min: 0 })),
+	active: bool(),
+});
+export type SessionSummary = Static<typeof SessionSummarySchema>;
+
 export const HelloCommandPayloadSchema = obj({
 	clientId: ClientId,
 	clientType: ClientTypeSchema,
@@ -154,6 +171,7 @@ export const HelloCommandPayloadSchema = obj({
 	tools: arr(ClientToolDescriptorSchema, { max: 64 }),
 	models: arr(ModelInfoSchema, { max: MAX_REPORTED_MODELS }),
 	activeModel: ModelInfoSchema,
+	session: opt(SessionTargetSchema),
 });
 
 export const HelloReplyPayloadSchema = obj({
@@ -288,8 +306,14 @@ export const ConversationHistoryReplyPayloadSchema = obj({
 	cursor: union([str({ max: 4096 }), nul()]),
 });
 
+export const ConversationListReplyPayloadSchema = obj({
+	sessions: arr(SessionSummarySchema, { max: 100 }),
+	cursor: union([str({ max: 4096 }), nul()]),
+});
+
 export const ConversationNextReplyMessageSchema = replyEnvelope("conversation.next", ConversationNextReplyPayloadSchema);
 export const ConversationHistoryReplyMessageSchema = replyEnvelope("conversation.history", ConversationHistoryReplyPayloadSchema);
+export const ConversationListReplyMessageSchema = replyEnvelope("conversation.list", ConversationListReplyPayloadSchema);
 
 // ---------------------------------------------------------------------------
 // Unified two-family message unions: CommandMessage and ReplyMessage
@@ -333,6 +357,7 @@ export const ReplyMessageSchema = union([
 	SettingsUpdateReplySchema,
 	ConversationNextReplyMessageSchema,
 	ConversationHistoryReplyMessageSchema,
+	ConversationListReplyMessageSchema,
 ]);
 
 // Complete protocol message union (strictly two kinds: "command" | "reply").
@@ -352,6 +377,7 @@ export type SettingsUpdateCommand = Static<typeof SettingsUpdateCommandSchema>;
 export type SettingsUpdateReply = Static<typeof SettingsUpdateReplySchema>;
 export type ConversationNextReplyMessage = Static<typeof ConversationNextReplyMessageSchema>;
 export type ConversationHistoryReplyMessage = Static<typeof ConversationHistoryReplyMessageSchema>;
+export type ConversationListReplyMessage = Static<typeof ConversationListReplyMessageSchema>;
 export type RuntimeCommand = Static<typeof RuntimeCommandSchema>;
 export type RuntimeReply = Static<typeof RuntimeReplySchema>;
 export type CommandMessage = Static<typeof CommandMessageSchema>;

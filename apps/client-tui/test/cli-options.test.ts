@@ -31,3 +31,22 @@ test("server address and mocked server subcommands", () => {
 		assert.throws(() => parseClientArgs(args));
 	}
 });
+
+test("session flags parse --list-sessions, -c/--continue, -r/--resume and reject invalid combinations", () => {
+	assert.deepEqual(parseClientArgs([]).session, { mode: "new" });
+	assert.equal(parseClientArgs([]).listSessions, false);
+	assert.equal(parseClientArgs(["--list-sessions"]).listSessions, true);
+	assert.deepEqual(parseClientArgs(["-c"]).session, { mode: "continue" });
+	assert.deepEqual(parseClientArgs(["--continue"]).session, { mode: "continue" });
+	assert.deepEqual(parseClientArgs(["-r", "42"]).session, { mode: "resume", conversationId: "42" });
+	assert.deepEqual(parseClientArgs(["--resume=root"]).session, { mode: "resume", conversationId: "root" });
+	for (const args of [
+		["--continue", "--resume", "1"],
+		["--list-sessions", "--continue"],
+		["--list-sessions", "--resume", "1"],
+		["--resume", "   "],
+		["server", "start", "--list-sessions"],
+	]) {
+		assert.throws(() => parseClientArgs(args));
+	}
+});

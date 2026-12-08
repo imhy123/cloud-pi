@@ -16,6 +16,8 @@ import {
 	type DetachRequest,
 	type HistoryReply,
 	type HistoryRequest,
+	type ListSessionsReply,
+	type ListSessionsRequest,
 	type NextRuntimeReply,
 	type NextRuntimeRequest,
 	type PushReply,
@@ -35,6 +37,7 @@ export interface RuntimeApi {
 }
 
 export interface ConversationApi {
+	listSessions(args: ListSessionsRequest, context: typeof BACKGROUND_CONTEXT): Promise<ListSessionsReply>;
 	history(args: HistoryRequest, context: typeof BACKGROUND_CONTEXT): Promise<HistoryReply>;
 	submit(args: SubmitRequest, context: typeof BACKGROUND_CONTEXT): Promise<SubmitReply>;
 	abort(args: AbortRequest, context: typeof BACKGROUND_CONTEXT): Promise<AbortReply>;

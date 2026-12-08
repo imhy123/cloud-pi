@@ -1,8 +1,9 @@
 // cloud-pi-protocol: new file. Chord Conversation RPC contract composed from command and reply messages.
 // See PATCHES.md.
-import { bool, int, method, nul, obj, remote, str, union, type Contract, type Static } from "@earendil-works/chord";
+import { bool, int, method, nul, obj, opt, remote, str, union, type Contract, type Static } from "@earendil-works/chord";
 import {
 	ConversationHistoryReplyMessageSchema,
+	ConversationListReplyMessageSchema,
 	ConversationNextReplyMessageSchema,
 } from "../commands.ts";
 import { CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
@@ -46,11 +47,19 @@ export const HistoryRequestSchema = obj({
 
 export const HistoryReplySchema = ConversationHistoryReplyMessageSchema;
 
+export const ListSessionsRequestSchema = obj({
+	limit: opt(int({ min: 1, max: 100 })),
+	cursor: union([str({ max: 4096 }), nul()]),
+});
+
+export const ListSessionsReplySchema = ConversationListReplyMessageSchema;
+
 export const Conversation: Contract<any> = remote("cloud-pi.conversation", {
 	version: PROTOCOL_VERSION,
 	params: {},
 	hostAddress: () => CloudPiServer(),
 	methods: {
+		listSessions: method(ListSessionsRequestSchema, ListSessionsReplySchema),
 		history: method(HistoryRequestSchema, HistoryReplySchema),
 		submit: method(SubmitRequestSchema, SubmitReplySchema),
 		abort: method(AbortRequestSchema, AbortReplySchema),
@@ -66,3 +75,5 @@ export type ConversationNextRequest = Static<typeof ConversationNextRequestSchem
 export type ConversationNextReply = Static<typeof ConversationNextReplySchema>;
 export type HistoryRequest = Static<typeof HistoryRequestSchema>;
 export type HistoryReply = Static<typeof HistoryReplySchema>;
+export type ListSessionsRequest = Static<typeof ListSessionsRequestSchema>;
+export type ListSessionsReply = Static<typeof ListSessionsReplySchema>;

@@ -14,8 +14,9 @@ import {
 	TUI,
 } from "@cloud-pi/tui";
 
+import type { SessionTarget } from "@cloud-pi/protocol";
 import { DEFAULT_SERVER_HOST } from "./connection/client";
-import { ChatController } from "./chat/controller";
+import { ChatController, type ChatState } from "./chat/controller";
 import { loadClientId } from "./models/client-id";
 import { createClientLocale } from "./i18n/locale";
 import { ClientModelsService } from "./models/service";
@@ -29,7 +30,7 @@ import { VERSION } from "./version";
 import { ChatFrameProvider } from "./tui/chat-frame-provider";
 import { Welcome } from "./tui/components/welcome";
 
-export async function startClient(options: { language?: string; host?: string } = {}): Promise<void> {
+export async function startClient(options: { language?: string; host?: string; session?: SessionTarget } = {}): Promise<void> {
 	const settings = new ClientSettings();
 	await settings.load();
 	const locale = createClientLocale(options.language ?? settings.language);
@@ -45,6 +46,7 @@ export async function startClient(options: { language?: string; host?: string } 
 			selection: models.selected,
 			clientId,
 			workspacePath: process.cwd(),
+			...(options.session ? { session: options.session } : {}),
 		})
 		: undefined;
 
@@ -70,8 +72,11 @@ export async function startClient(options: { language?: string; host?: string } 
 	const modelStatus = new Text("", 1, 0);
 	const modelSummary = models.summary();
 	const selected = models.selected;
-	const selectionLine = selected
-		? locale.t("chat.model", selected.provider, selected.id)
+	const modelLabel = selected
+		? (selected.name && selected.name !== selected.id ? selected.name : selected.id)
+		: undefined;
+	const selectionLine = selected && modelLabel
+		? locale.t("chat.model", selected.provider, modelLabel)
 		: locale.t("chat.noModel");
 	modelStatus.setText(modelSummary
 		? `${selectionLine} · ${locale.t.render(modelSummary)}`
@@ -141,13 +146,7 @@ export async function startClient(options: { language?: string; host?: string } 
 	}
 
 	// Update committed history incrementally and refresh only the independent live region.
-	function renderChat(state: {
-		connection: string;
-		entries: readonly { id: string; kind: string; role?: "user" | "assistant" | "tool" | "status"; text: string }[];
-		pending: boolean;
-		error?: string;
-		errorCode?: "retrySamePrompt";
-	}): void {
+	function renderChat(state: ChatState): void {
 		const connectionKey = state.connection === "connected" && state.error
 			? "connection.attachFailed"
 			: state.connection === "attached" ? "connection.attached" : `connection.${state.connection}`;
@@ -209,6 +208,11 @@ export async function startClient(options: { language?: string; host?: string } 
 	tui.addInputListener(data => {
 		if (matchesKey(data, "ctrl+c")) {
 			void quit();
+		}
+		if (matchesKey(data, "ctrl+o")) {
+			frameProvider.toggleExpanded();
+			tui.requestRender(true, { clearScrollback: true });
+			return { consume: true };
 		}
 		return undefined;
 	});

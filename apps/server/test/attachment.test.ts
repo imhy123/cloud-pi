@@ -161,3 +161,72 @@ test("model exchange logging records the complete request and terminal response"
 	assert.equal(block.text, "world");
 	manager.close();
 });
+
+test("multi-session attach supports new, listSessions without stealing lease, continue by cwd, and resume by ID", async t => {
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-sessions-"));
+	const models = createModels();
+	const registry = createRegistry();
+	registry.install(CodingTools);
+	const harness = await Harness.open(new MemoryStorage(), { models, registry }, BACKGROUND_CONTEXT);
+	t.after(async () => {
+		await harness.close(BACKGROUND_CONTEXT);
+		await rm(directory, { recursive: true, force: true });
+	});
+	const manager = new AttachmentManager(harness, models, directory, BACKGROUND_CONTEXT);
+
+	const base = request("client-a");
+	const first = await manager.attach({
+		...base,
+		payload: { ...base.payload, workspace: { path: "/work/alpha" }, session: { mode: "new" } },
+	});
+	const firstId = first.payload.conversationId;
+	await manager.active!.conversation!.commit(async tx => {
+		await tx.appendEntry(manager.active!.conversation!.id, {
+			kind: "pi.user",
+			model: [{ role: "user", content: "Alpha prompt", timestamp: 1000 }],
+		});
+	}, BACKGROUND_CONTEXT);
+
+	// listSessions works while another attachment is active without disturbing it.
+	const listedWhileActive = await manager.listSessions(50, null);
+	assert.equal(listedWhileActive.payload.sessions.length, 1);
+	assert.equal(listedWhileActive.payload.sessions[0]?.id, firstId);
+	assert.equal(listedWhileActive.payload.sessions[0]?.title, "Alpha prompt");
+	assert.equal(listedWhileActive.payload.sessions[0]?.cwd, "/work/alpha");
+	assert.equal(listedWhileActive.payload.sessions[0]?.active, true);
+
+	manager.detach(first.payload.attachmentId, first.payload.epoch, "switch");
+
+	const second = await manager.attach({
+		...base,
+		payload: { ...base.payload, workspace: { path: "/work/beta" }, session: { mode: "new" } },
+	});
+	const secondId = second.payload.conversationId;
+	assert.notEqual(secondId, firstId);
+	manager.detach(second.payload.attachmentId, second.payload.epoch, "switch");
+
+	// continue prefers the most recent conversation matching workspace.path.
+	const continuedAlpha = await manager.attach({
+		...base,
+		payload: { ...base.payload, workspace: { path: "/work/alpha" }, session: { mode: "continue" } },
+	});
+	assert.equal(continuedAlpha.payload.conversationId, firstId);
+	manager.detach(continuedAlpha.payload.attachmentId, continuedAlpha.payload.epoch, "switch");
+
+	// resume opens an explicit conversation ID and rejects unknown IDs.
+	const resumedBeta = await manager.attach({
+		...base,
+		payload: { ...base.payload, workspace: { path: "/work/other" }, session: { mode: "resume", conversationId: secondId } },
+	});
+	assert.equal(resumedBeta.payload.conversationId, secondId);
+	manager.detach(resumedBeta.payload.attachmentId, resumedBeta.payload.epoch, "done");
+
+	await assert.rejects(
+		manager.attach({
+			...base,
+			payload: { ...base.payload, session: { mode: "resume", conversationId: "999999" } },
+		}),
+		/session not found/,
+	);
+	manager.close();
+});

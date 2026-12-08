@@ -45,6 +45,8 @@ export async function createChordService(options: {
 				manager.detach(args.attachmentId, args.epoch, args.reason, principal.connectionId),
 		})) as never);
 		host.serve(Conversation as never, ((_params: unknown, principal: ChordPrincipal) => ({
+			listSessions: (args: { limit?: number; cursor: string | null }) =>
+				manager.listSessions(args.limit, args.cursor),
 			history: (args: { attachmentId: string; epoch: number; cursor: string | null }) =>
 				manager.history(args.attachmentId, args.epoch, args.cursor, principal.connectionId),
 			submit: (args: { attachmentId: string; epoch: number; requestId: string; text: string }) =>
