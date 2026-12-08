@@ -1,7 +1,8 @@
 // cloud-pi-web-ui: new test. Session attachment, history, submit/abort, and model/session switching.
 import { describe, expect, it } from "vitest";
 import type { AttachReply, AttachRequest, ModelInfo } from "@cloud-pi/protocol";
-import { WebSessionStore, type WebSessionTransport } from "../src/adapter/session-store.ts";
+import { ElectronSessionStore } from "../src/adapter/electron-session-store.ts";
+import { WebSessionStore, type WebSessionState, type WebSessionTransport } from "../src/adapter/session-store.ts";
 
 const model = (id: string): ModelInfo => ({
 	id,
@@ -82,9 +83,11 @@ describe("web session store", () => {
 		const fake = fakeTransport();
 		const store = new WebSessionStore(fake.transport);
 		await store.connect({ serverUrl: "http://example.test", token: "token" });
+		expect(store.getSnapshot().connection).toBe("selecting");
+		expect(store.getSnapshot().sessions).toHaveLength(1);
+		await store.resumeSession("root");
 		expect(store.getSnapshot().connection).toBe("attached");
 		expect(store.getSnapshot().activeModel?.id).toBe("one");
-		expect(store.getSnapshot().sessions).toHaveLength(1);
 		expect(fake.attachRequests[0]?.payload.clientType).toBe("web");
 		expect(fake.attachRequests[0]?.payload.activeModel.id).toBe("one");
 
@@ -103,5 +106,48 @@ describe("web session store", () => {
 		expect(fake.attachRequests[3]?.payload.session).toEqual({ mode: "resume", conversationId: "root" });
 		await store.disconnect();
 		expect(store.getSnapshot().connection).toBe("idle");
+	});
+
+	it("delegates ElectronSessionStore state and actions to the Electron main-process bridge", async () => {
+		let pushState: ((state: WebSessionState) => void) | undefined;
+		const calls: string[] = [];
+		const initial: WebSessionState = {
+			connection: "selecting",
+			models: [model("local-1")],
+			activeModel: model("local-1"),
+			sessions: [{ id: "conv-1", title: "Local chat", active: false }],
+			messages: [],
+			live: [],
+			pending: false,
+		};
+		const store = new ElectronSessionStore({
+			getStatus: async () => ({ connected: true, attached: false, localModels: [], serverModels: [] }),
+			getState: async () => initial,
+			connect: async () => { calls.push("connect"); return { ok: true }; },
+			disconnect: async () => { calls.push("disconnect"); },
+			submit: async text => { calls.push(`submit:${text}`); return true; },
+			abort: async () => { calls.push("abort"); },
+			listSessions: async () => [],
+			newSession: async () => { calls.push("new"); },
+			resumeSession: async id => { calls.push(`resume:${id}`); },
+			selectModel: async key => { calls.push(`model:${key}`); },
+			onStateChange: listener => {
+				pushState = listener;
+				return () => { pushState = undefined; };
+			},
+		});
+		await Promise.resolve();
+		expect(store.getSnapshot().connection).toBe("selecting");
+		pushState?.({ ...initial, connection: "attached", conversationId: "conv-1" });
+		expect(store.getSnapshot().connection).toBe("attached");
+		await store.connect({ serverUrl: "http://127.0.0.1:10240", token: "tok" });
+		await store.submit("hi");
+		await store.newSession();
+		await store.resumeSession("conv-1");
+		await store.selectModel(model("local-1"));
+		await store.abort();
+		await store.disconnect();
+		store.dispose();
+		expect(calls).toEqual(["connect", "submit:hi", "new", "resume:conv-1", "model:fixture/local-1", "abort", "disconnect"]);
 	});
 });

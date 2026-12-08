@@ -31,9 +31,15 @@ import { projectConversationEntries, projectConversationView } from "./view-proj
 
 const log = createLogger("server.attachment");
 
+interface ConversationBinding {
+	clientId: string;
+	epoch: number;
+}
+
 interface BindingFile {
 	clientId?: string;
 	epoch?: number;
+	conversations?: Record<string, ConversationBinding>;
 }
 
 function extractSessionTitle(items: readonly unknown[] | undefined): string | undefined {
@@ -146,8 +152,17 @@ export class AttachmentManager {
 			this.#active = undefined;
 		}
 		const stored = this.#readBinding();
-		if (stored.clientId && stored.clientId !== hello.clientId) {
-			throw new Error("this conversation is bound to another client identity");
+		const targetSession = hello.session;
+		if (!targetSession) {
+			if (stored.clientId && stored.clientId !== hello.clientId) {
+				throw new Error("this conversation is bound to another client identity");
+			}
+		} else if (targetSession.mode === "resume") {
+			const targetId = targetSession.conversationId?.trim();
+			const ownerBinding = targetId ? stored.conversations?.[targetId] : undefined;
+			if (ownerBinding && ownerBinding.clientId !== hello.clientId) {
+				throw new Error("this conversation is bound to another client identity");
+			}
 		}
 		const epoch = Math.max(stored.epoch ?? 0, 0) + 1;
 		const acceptsLocalModels = hello.commands.accepts.includes("model.invoke");
@@ -189,10 +204,20 @@ export class AttachmentManager {
 		this.#owner = owner;
 		try {
 			const reply = await attachment.open();
-			writeFileAtomicallySync(this.bindingPath, JSON.stringify({ clientId: hello.clientId, epoch }));
+			const conversationId = reply.payload.conversationId;
+			const conversations: Record<string, ConversationBinding> = {
+				...(stored.conversations ?? {}),
+				[conversationId]: { clientId: hello.clientId, epoch },
+			};
+			const nextBinding: BindingFile = {
+				clientId: targetSession ? (stored.clientId ?? hello.clientId) : hello.clientId,
+				epoch,
+				conversations,
+			};
+			writeFileAtomicallySync(this.bindingPath, JSON.stringify(nextBinding));
 			log.info("client attached", {
 				attachmentId: reply.payload.attachmentId,
-				conversationId: reply.payload.conversationId,
+				conversationId,
 				clientId: hello.clientId,
 				clientType: hello.clientType,
 				epoch,
@@ -296,9 +321,10 @@ export class AttachmentManager {
 		};
 	}
 
-	async listSessions(limit = 50, cursor: string | null = null): Promise<ListSessionsReply> {
+	async listSessions(limit = 50, cursor: string | null = null, clientId?: string): Promise<ListSessionsReply> {
 		const bounded = Math.min(Math.max(1, Math.floor(limit)), 100);
 		const parsed = cursor ? JSON.parse(cursor) as Cursor : undefined;
+		const binding = clientId ? this.#readBinding() : undefined;
 		const page = await this.#harness.commit(
 			tx => tx.scanConversations({ order: "descending" }, bounded, parsed),
 			this.#context,
@@ -306,6 +332,11 @@ export class AttachmentManager {
 		const sessions: SessionSummary[] = [];
 		for (const record of page.items) {
 			if (record.owner) continue;
+			const id = String(record.id);
+			if (clientId && binding) {
+				const ownerId = binding.conversations?.[id]?.clientId;
+				if (ownerId !== clientId) continue;
+			}
 			const conv = await this.#harness.conversation(record.id, this.#context);
 			if (!conv) continue;
 			const agent = await conv.agent(this.#context).catch(() => undefined);
@@ -314,7 +345,7 @@ export class AttachmentManager {
 			const title = extractSessionTitle(firstPage?.items);
 			const updatedAt = extractEntryTimestamp(lastPage?.items?.[0]);
 			sessions.push({
-				id: String(record.id),
+				id,
 				...(agent?.cwd ? { cwd: agent.cwd } : {}),
 				...(title ? { title } : {}),
 				...(updatedAt !== undefined ? { updatedAt } : {}),

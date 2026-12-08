@@ -235,3 +235,76 @@ test("electron attachment declaring model.invoke and env.invoke routes models an
 	manager.close();
 	await execPromise.catch(() => {});
 });
+
+test("distinct clientIds own independent sessions and listSessions filters by clientId", async t => {
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-multi-client-"));
+	const models = createModels();
+	const harness = await Harness.open(new MemoryStorage(), {
+		models,
+		registry: (() => { const registry = createRegistry(); registry.install(CodingTools); return registry; })(),
+	}, BACKGROUND_CONTEXT);
+	const descriptor: ModelInfo = {
+		id: "local-model",
+		name: "Local Model",
+		provider: "local-provider",
+		api: "openai-completions",
+		baseUrl: "http://127.0.0.1:1/v1",
+		reasoning: false,
+		input: ["text"],
+		contextWindow: 1000,
+		maxTokens: 100,
+	};
+	const manager = new AttachmentManager(harness, models, directory, BACKGROUND_CONTEXT);
+	t.after(async () => {
+		manager.close();
+		await harness.close(BACKGROUND_CONTEXT);
+		await rm(directory, { recursive: true, force: true });
+	});
+
+	const makeHello = (clientId: string, clientType: "tui" | "electron", session: { mode: "new" } | { mode: "resume"; conversationId: string }): AttachRequest => ({
+		version: PROTOCOL_VERSION,
+		kind: "command",
+		command: "hello",
+		requestId: `hello-${clientId}-${session.mode}`,
+		sender: "client",
+		payload: {
+			clientId,
+			clientType,
+			clientVersion: "0.0.1",
+			workspace: { path: directory },
+			displayCapabilities: { markdown: true, images: true, thinking: true, streaming: true, interactive: true },
+			commands: DEFAULT_CLIENT_COMMANDS[clientType],
+			modelApis: [descriptor.api],
+			tools: [{ name: "bash" }],
+			models: [descriptor],
+			activeModel: descriptor,
+			session,
+		},
+	});
+
+	// TUI creates a session and detaches.
+	const tuiReply = await manager.attach(makeHello("tui-client-1", "tui", { mode: "new" }));
+	const tuiConvId = tuiReply.payload.conversationId;
+	manager.detach(tuiReply.payload.attachmentId, tuiReply.payload.epoch, "done");
+
+	// Electron (different clientId) creates its own new session without hitting clientId binding error.
+	const elecReply = await manager.attach(makeHello("electron-client-1", "electron", { mode: "new" }));
+	const elecConvId = elecReply.payload.conversationId;
+	assert.notEqual(elecConvId, tuiConvId);
+	manager.detach(elecReply.payload.attachmentId, elecReply.payload.epoch, "done");
+
+	// Electron cannot resume TUI's session, but can resume its own.
+	await assert.rejects(
+		manager.attach(makeHello("electron-client-1", "electron", { mode: "resume", conversationId: tuiConvId })),
+		/bound to another client identity/,
+	);
+	const resumed = await manager.attach(makeHello("electron-client-1", "electron", { mode: "resume", conversationId: elecConvId }));
+	assert.equal(resumed.payload.conversationId, elecConvId);
+	manager.detach(resumed.payload.attachmentId, resumed.payload.epoch, "done");
+
+	// listSessions filtered by clientId returns only that client's sessions.
+	const elecList = await manager.listSessions(50, null, "electron-client-1");
+	assert.deepEqual(elecList.payload.sessions.map(s => s.id), [elecConvId]);
+	const tuiList = await manager.listSessions(50, null, "tui-client-1");
+	assert.deepEqual(tuiList.payload.sessions.map(s => s.id), [tuiConvId]);
+});

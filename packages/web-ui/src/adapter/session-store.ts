@@ -23,7 +23,20 @@ export interface WebSessionTransport {
 	readonly connect: (options: { serverUrl: string; token: string; bootstrap?: ServerBootstrap }) => Promise<ChordConnection>;
 }
 
-export type WebConnectionState = "idle" | "connecting" | "connected" | "attached" | "disconnected" | "error";
+export type WebConnectionState = "idle" | "connecting" | "connected" | "selecting" | "attached" | "disconnected" | "error";
+
+export interface SessionStore {
+	getSnapshot(): WebSessionState;
+	subscribe(listener: () => void): () => void;
+	connect(options: WebSessionOptions): Promise<void>;
+	disconnect(): Promise<void>;
+	submit(text: string): Promise<boolean>;
+	abort(): Promise<void>;
+	newSession(): Promise<void>;
+	resumeSession(conversationId: string): Promise<void>;
+	selectModel(model: ModelInfo): Promise<void>;
+	dispose?(): void;
+}
 
 export interface WebSessionState {
 	readonly connection: WebConnectionState;
@@ -87,7 +100,7 @@ function chooseModel(bootstrap: ServerBootstrap, wanted: ModelInfo | undefined, 
 	return models[0];
 }
 
-export class WebSessionStore {
+export class WebSessionStore implements SessionStore {
 	#state: WebSessionState = INITIAL_STATE;
 	#listeners = new Set<() => void>();
 	#options: WebSessionOptions | undefined;
@@ -152,7 +165,12 @@ export class WebSessionStore {
 			});
 			this.#state = { ...this.#state, activeModel: model };
 			await this.#refreshSessionsInternal();
-			await this.#attach(options.session ?? { mode: "continue" });
+			if (!options.session && this.#state.sessions.length > 0) {
+				this.#emit({ connection: "selecting" });
+				this.#attempt = 0;
+				return;
+			}
+			await this.#attach(options.session ?? { mode: "new" });
 			this.#attempt = 0;
 		} catch (error) {
 			if (this.#disposed) return;
@@ -332,8 +350,12 @@ export class WebSessionStore {
 	async #refreshSessionsInternal(): Promise<void> {
 		const connection = this.#connection;
 		if (!connection) return;
-		const reply = await connection.conversation.listSessions({ limit: 50, cursor: null });
+		const reply = await connection.conversation.listSessions({ limit: 50, cursor: null, clientId: webClientId() });
 		this.#emit({ sessions: reply.payload.sessions });
+	}
+
+	dispose(): void {
+		void this.disconnect();
 	}
 
 	async disconnect(): Promise<void> {

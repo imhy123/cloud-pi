@@ -52,11 +52,11 @@ export function electronClientPaths(clientDir = getClientDir()): ElectronClientP
 		clientDir,
 		modelsConfig: join(clientDir, "models.yml"),
 		modelsCache: join(clientDir, "models.db"),
-		clientIdFile: join(clientDir, "client-id.json"),
+		clientIdFile: join(clientDir, "client-id-electron"),
 	};
 }
 
-export type ElectronConnectionState = "idle" | "connecting" | "connected" | "attached" | "disconnected" | "error";
+export type ElectronConnectionState = "idle" | "connecting" | "connected" | "selecting" | "attached" | "disconnected" | "error";
 
 export interface ElectronSessionState {
 	readonly connection: ElectronConnectionState;
@@ -206,13 +206,13 @@ function collectLocalModels(registry: ModelsRegistry): { entries: AdapterModelEn
 
 async function loadOrCreateClientId(file: string): Promise<string> {
 	try {
-		const raw = JSON.parse(await readFile(file, "utf8")) as { clientId?: unknown };
-		if (typeof raw.clientId === "string" && raw.clientId.trim()) return raw.clientId.trim();
+		const raw = (await readFile(file, "utf8")).trim();
+		if (raw && /^[A-Za-z0-9._:-]{1,128}$/.test(raw)) return raw;
 	} catch {
 		// Create a new persistent client identity below.
 	}
 	const clientId = `electron-${randomUUID()}`;
-	writeFileAtomicallySync(file, JSON.stringify({ clientId }, null, 2));
+	writeFileAtomicallySync(file, `${clientId}\n`);
 	return clientId;
 }
 
@@ -245,6 +245,7 @@ export class ElectronRuntime {
 	#pending = false;
 	#revision = 0;
 	#error: string | undefined;
+	#clientId: string | undefined;
 	#lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string } | undefined;
 
 	constructor(clientDir = getClientDir()) {
@@ -348,6 +349,7 @@ export class ElectronRuntime {
 
 		try {
 			const clientId = await loadOrCreateClientId(this.paths.clientIdFile);
+			this.#clientId = clientId;
 			const wsUrl = toChordWsUrl(options.serverUrl);
 			const socket = new WebSocket(wsUrl, {
 				headers: { authorization: `Bearer ${options.token}` },
@@ -375,12 +377,48 @@ export class ElectronRuntime {
 			this.#conversationApi = conversationApi as unknown as ConversationApi;
 			this.#connected = true;
 			this.#connection = "connected";
+			this.#workspace = options.workspace?.trim() || process.cwd();
 			this.#emit();
 
-			const workspacePath = options.workspace?.trim() || process.cwd();
-			this.#workspace = workspacePath;
+			// If no explicit session target was passed, check this clientId's existing sessions first.
+			if (!options.session) {
+				const ownSessions = await this.#conversationApi.listSessions(
+					{ limit: 50, cursor: null, clientId },
+					BACKGROUND_CONTEXT,
+				).catch(() => ({ payload: { sessions: [] } }));
+				this.#sessions = ownSessions.payload.sessions;
+				if (this.#sessions.length > 0) {
+					this.#connection = "selecting";
+					this.#emit();
+					return { ok: true };
+				}
+			}
+
+			const targetSession: SessionTarget = options.session ?? { mode: "new" };
+			return await this.#attachSession(targetSession);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			log.error("electron runtime connect failed", { error });
+			await this.disconnect();
+			this.#error = message;
+			this.#connection = "error";
+			this.#emit();
+			return { ok: false, error: message };
+		}
+	}
+
+	async #attachSession(targetSession: SessionTarget): Promise<{ ok: boolean; error?: string }> {
+		const runtimeApi = this.#runtimeApi;
+		const conversationApi = this.#conversationApi;
+		const clientId = this.#clientId;
+		const chosen = this.#activeModel;
+		if (!runtimeApi || !conversationApi || !clientId || !chosen) {
+			return { ok: false, error: "Electron runtime is not connected" };
+		}
+		try {
+			const workspacePath = this.#workspace || process.cwd();
 			this.#env = new NodeExecutionEnv({ cwd: workspacePath });
-			const reply = await this.#runtimeApi.attach({
+			const reply = await runtimeApi.attach({
 				version: PROTOCOL_VERSION,
 				kind: "command",
 				command: "hello",
@@ -397,31 +435,34 @@ export class ElectronRuntime {
 					tools: [...DEFAULT_CLIENT_TOOLS],
 					models: this.#localModels,
 					activeModel: chosen,
-					...(options.session ? { session: options.session } : {}),
+					session: targetSession,
 				},
 			}, BACKGROUND_CONTEXT);
 
 			this.#attachment = reply;
 			this.#serverModels = [...(reply.payload.models ?? [])];
 			this.#loopStop = false;
+			this.#revision = 0;
 
-			// Load initial conversation history and session list before exposing attached state.
 			const [historyRes, sessionsRes] = await Promise.all([
-				this.#conversationApi.history({
+				conversationApi.history({
 					attachmentId: reply.payload.attachmentId,
 					epoch: reply.payload.epoch,
 					cursor: null,
 				}, BACKGROUND_CONTEXT).catch(() => ({ payload: { entries: [], cursor: null } })),
-				this.#conversationApi.listSessions({ limit: 50, cursor: null }, BACKGROUND_CONTEXT)
+				conversationApi.listSessions({ limit: 50, cursor: null, clientId }, BACKGROUND_CONTEXT)
 					.catch(() => ({ payload: { sessions: [] } })),
 			]);
 			this.#messages = mergeMessages([], historyRes.payload.entries);
+			this.#live = [];
+			this.#pending = false;
 			this.#sessions = sessionsRes.payload.sessions;
 			this.#connection = "attached";
+			this.#error = undefined;
 			this.#emit();
 
-			void this.#pumpCommands(this.#runtimeApi);
-			void this.#pumpConversation(this.#conversationApi);
+			void this.#pumpCommands(runtimeApi);
+			void this.#pumpConversation(conversationApi);
 			log.info("electron runtime attached", {
 				conversationId: reply.payload.conversationId,
 				provider: chosen.provider,
@@ -430,8 +471,7 @@ export class ElectronRuntime {
 			return { ok: true };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			log.error("electron runtime connect failed", { error });
-			await this.disconnect();
+			log.error("electron runtime attach failed", { error });
 			this.#error = message;
 			this.#connection = "error";
 			this.#emit();
@@ -677,16 +717,27 @@ export class ElectronRuntime {
 
 	async listSessions(): Promise<readonly SessionSummary[]> {
 		if (!this.#conversationApi) return [];
-		const res = await this.#conversationApi.listSessions({ limit: 50, cursor: null }, BACKGROUND_CONTEXT);
+		const res = await this.#conversationApi.listSessions(
+			{ limit: 50, cursor: null, ...(this.#clientId ? { clientId: this.#clientId } : {}) },
+			BACKGROUND_CONTEXT,
+		);
 		return res.payload.sessions;
 	}
 
 	async newSession(): Promise<void> {
+		if (this.#connected && !this.#attachment) {
+			await this.#attachSession({ mode: "new" });
+			return;
+		}
 		if (!this.#lastOptions) return;
 		await this.connect({ ...this.#lastOptions, session: { mode: "new" } });
 	}
 
 	async resumeSession(conversationId: string): Promise<void> {
+		if (this.#connected && !this.#attachment) {
+			await this.#attachSession({ mode: "resume", conversationId });
+			return;
+		}
 		if (!this.#lastOptions) return;
 		await this.connect({ ...this.#lastOptions, session: { mode: "resume", conversationId } });
 	}

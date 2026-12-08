@@ -50,6 +50,7 @@ export const HistoryReplySchema = ConversationHistoryReplyMessageSchema;
 export const ListSessionsRequestSchema = obj({
 	limit: opt(int({ min: 1, max: 100 })),
 	cursor: union([str({ max: 4096 }), nul()]),
+	clientId: opt(Id),
 });
 
 export const ListSessionsReplySchema = ConversationListReplyMessageSchema;

@@ -22,7 +22,7 @@ test("concurrent launches publish one complete client identity", async t => {
 	const home = await temporary(t);
 	const ids = await Promise.all(Array.from({ length: 16 }, () => loadClientId(home)));
 	assert.equal(new Set(ids).size, 1);
-	assert.equal((await readFile(join(home, ".cloud-pi/client/client-id"), "utf8")).trim(), ids[0]);
+	assert.equal((await readFile(join(home, ".cloud-pi/client/client-id-tui"), "utf8")).trim(), ids[0]);
 });
 
 test("keyless, disabled automatic auth, explicit headers, and thinking compat reach HTTP", async t => {

@@ -7,6 +7,7 @@ export * from "./components/Composer.tsx";
 export * from "./components/ConnectionScreen.tsx";
 export * from "./components/ConversationView.tsx";
 export * from "./components/MessageList.tsx";
+export * from "./components/SessionPickerScreen.tsx";
 export * from "./components/SettingsModal.tsx";
 export * from "./components/Sidebar.tsx";
 export * from "./components/ToolCard.tsx";

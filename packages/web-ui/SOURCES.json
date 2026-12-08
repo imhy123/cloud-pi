@@ -97,6 +97,15 @@
 			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
 		},
 		{
+			"file": "src/adapter/electron-session-store.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Electron SessionStore bridge and createSessionStore factory."
+		},
+		{
 			"file": "src/adapter/i18n.tsx",
 			"kind": "new",
 			"origin": "new",
@@ -185,6 +194,15 @@
 			"commit": null,
 			"upstreamSha256": null,
 			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/SessionPickerScreen.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi post-connect session picker for creating or resuming clientId sessions."
 		},
 		{
 			"file": "src/components/SettingsModal.tsx",

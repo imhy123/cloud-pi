@@ -217,6 +217,9 @@ async function createWindow(): Promise<void> {
 	window.once("ready-to-show", () => {
 		if (bounds.maximized) window.maximize();
 		window.show();
+		if (/^(1|true|yes|on)$/i.test(process.env.CLOUD_PI_ELECTRON_DEVTOOLS ?? "")) {
+			window.webContents.openDevTools({ mode: "detach" });
+		}
 	});
 	window.on("enter-full-screen", () => window.webContents.send(IPC.fullscreenChange, true));
 	window.on("leave-full-screen", () => window.webContents.send(IPC.fullscreenChange, false));
