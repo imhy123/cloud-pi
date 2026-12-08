@@ -2,7 +2,7 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Removes Cordis/DeepSeek host subsystems and serves the cloud-pi web client.
 // See PATCHES.md.
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, protocol, session, shell } from "electron";
-import { autoUpdater } from "electron-updater";
+import electronUpdater from "electron-updater";
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { resolveBrandConfig } from "@cloud-pi/common";
 import { configureLogging, flushLogging, getClientDir, initializeEnvironment } from "@cloud-pi/utils/node";
 import { DesktopBackgroundNotice } from "./background-notice.ts";
-import { APP_ORIGIN, SCHEME } from "./constants.ts";
+import { APP_ORIGIN, SCHEME, isAppUrl } from "./constants.ts";
 import { installDirectoryPicker } from "./directory-picker.ts";
 import { installFileActions } from "./file-actions.ts";
 import { IPC, isTrustedSender } from "./ipc.ts";
@@ -21,6 +21,8 @@ import { readSettings, settingsPath, writeSettings, type DesktopSettings } from 
 import { DesktopTray } from "./tray.ts";
 import { checkForUpdates, resolveUpdate } from "./updates.ts";
 import { loadWebAsset } from "./web-document.ts";
+
+const { autoUpdater } = electronUpdater;
 
 protocol.registerSchemesAsPrivileged([{
 	scheme: SCHEME,
@@ -222,11 +224,7 @@ async function createWindow(): Promise<void> {
 		return { action: "deny" };
 	});
 	window.webContents.on("will-navigate", (event, url) => {
-		try {
-			if (new URL(url).origin !== APP_ORIGIN) event.preventDefault();
-		} catch {
-			event.preventDefault();
-		}
+		if (!isAppUrl(url)) event.preventDefault();
 	});
 	await window.loadURL(`${APP_ORIGIN}/`);
 }
@@ -245,13 +243,7 @@ async function bootstrap(): Promise<void> {
 	nativeTheme.themeSource = settings.theme;
 	const dist = distDirectory();
 	protocol.handle(SCHEME, async request => {
-		let origin: string;
-		try {
-			origin = new URL(request.url).origin;
-		} catch {
-			return new Response("Not found", { status: 404 });
-		}
-		if (origin !== APP_ORIGIN) return new Response("Not found", { status: 404 });
+		if (!isAppUrl(request.url)) return new Response("Not found", { status: 404 });
 		const asset = await loadWebAsset(dist, request.url);
 		if (!asset) return new Response("Not found", { status: 404 });
 		return new Response(new Uint8Array(asset.body), {

@@ -1,7 +1,7 @@
 // cloud-pi-client-electron: adapted copy of deepseek-harness apps/desktop/src/ipc.ts
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Keeps strict sender validation behind the cloud-pi IPC channels.
 // See PATCHES.md.
-import { APP_ORIGIN } from "./constants.ts";
+import { isAppUrl } from "./constants.ts";
 
 export interface IpcSender {
 	readonly url: string;
@@ -11,12 +11,7 @@ export interface IpcSender {
 /** The only renderer trusted with privileged desktop IPC: the main frame at cloud-pi://app/. */
 export function isTrustedSender(sender: IpcSender | undefined | null): boolean {
 	if (!sender || !sender.isMainFrame) return false;
-	try {
-		const url = new URL(sender.url);
-		return `${url.protocol}//${url.host}` === APP_ORIGIN;
-	} catch {
-		return false;
-	}
+	return isAppUrl(sender.url);
 }
 
 export function assertTrustedSender(sender: IpcSender | undefined | null): void {
