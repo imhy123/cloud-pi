@@ -1,0 +1,172 @@
+{
+	"origin": "cloud-pi",
+	"upstream": {
+		"repository": "deepseek-harness",
+		"tag": "dsh-v0.2.3-alpha.4",
+		"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
+	},
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "PATCHES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "PATCHES_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "THIRD-PARTY-NOTICES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "index.html",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/web/index.html",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Cloud-pi title/favicon/manifest; removed DSH boot shell."
+		},
+		{
+			"file": "katex-fonts.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/web/katex-fonts.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Renamed plugin id; kept WOFF2-only KaTeX transform."
+		},
+		{
+			"file": "package.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "public/favicon.svg",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "public/manifest.webmanifest",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "src/App.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Vite/React web application file."
+		},
+		{
+			"file": "src/main.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Vite/React web application file."
+		},
+		{
+			"file": "src/vite-env.d.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/web/src/vite-env.d.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Standard Vite client types with provenance header."
+		},
+		{
+			"file": "test/katex-fonts.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "tsconfig.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		},
+		{
+			"file": "vite.config.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Vite/React web application file."
+		},
+		{
+			"file": "vitest.config.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web app workspace, test, or asset."
+		}
+	]
+}

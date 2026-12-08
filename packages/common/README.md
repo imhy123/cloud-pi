@@ -31,6 +31,10 @@ Deliberate deviations (recorded in each file's header):
 
 ## API
 
+Brand configuration is cloud-pi-owned: `DEFAULT_BRAND_CONFIG`, `resolveBrandConfig`,
+and `brandThemeVariables` let Web/Electron surfaces add partner name, logo, theme
+tokens, app id, deep-link scheme, and update feed without forking cloud-pi.
+
 ```ts
 import { composeTranslations, createLanguage, defineMessages, formatNumber, inLanguage, resolveLocale } from "@cloud-pi/common";
 

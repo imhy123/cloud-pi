@@ -1,0 +1,343 @@
+{
+	"origin": "cloud-pi",
+	"upstream": {
+		"repository": "deepseek-harness",
+		"tag": "dsh-v0.2.3-alpha.4",
+		"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
+	},
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "PATCHES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "PATCHES_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "THIRD-PARTY-NOTICES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "electron-builder.config.mjs",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi electron-builder config parameterized by environment/brand."
+		},
+		{
+			"file": "package.json",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/package.json",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "ESM main, cloud-pi deps; dropped DSH/native packages."
+		},
+		{
+			"file": "renderer/update-dialog.html",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/renderer/update-dialog.html",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Minimal cloud-pi update notice."
+		},
+		{
+			"file": "resources/icon.png",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "resources/tray.png",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "src/background-notice.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/background-notice.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Cloud-pi labels and marker."
+		},
+		{
+			"file": "src/constants.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "src/device-info.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/device-info.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Kept local machine diagnostics without feedback flow."
+		},
+		{
+			"file": "src/directory-picker.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/directory-picker.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Cloud-pi IPC names and sender validation."
+		},
+		{
+			"file": "src/duration-env.ts",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/duration-env.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Duration validation preserved."
+		},
+		{
+			"file": "src/file-actions.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/file-actions.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Kept trusted open/reveal actions only."
+		},
+		{
+			"file": "src/ipc.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/ipc.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Strict cloud-pi sender validation."
+		},
+		{
+			"file": "src/locale.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/locale.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Minimal en/zh shell labels."
+		},
+		{
+			"file": "src/main.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/main.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Removed Cordis/DeepSeek host subsystems; serves cloud-pi web client."
+		},
+		{
+			"file": "src/preload-app.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/preload-app.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Narrow cloudPiDesktop bridge."
+		},
+		{
+			"file": "src/preload-update-dialog.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/preload-update-dialog.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Minimal isolated update dialog bridge."
+		},
+		{
+			"file": "src/settings.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/settings.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Cloud-pi connection settings with atomic 0600 writes."
+		},
+		{
+			"file": "src/single-instance.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/single-instance.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Renamed to cloud-pi single-instance helper."
+		},
+		{
+			"file": "src/startup-error.ts",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/startup-error.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Serializable startup errors preserved."
+		},
+		{
+			"file": "src/tray.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/tray.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Inline cloud-pi labels and optional icon."
+		},
+		{
+			"file": "src/updates.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/updates/*.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "BrandConfig feed/channel resolution and electron-updater adapter."
+		},
+		{
+			"file": "src/web-document.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/web-document.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "cloud-pi://app/ static serving with root containment."
+		},
+		{
+			"file": "src/windows-layout.ts",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/src/windows-layout.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Windows titlebar height preserved."
+		},
+		{
+			"file": "src/runtime.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Electron main-process Chord runtime sharing ~/.cloud-pi/client/models.yml and local tool execution."
+		},
+		{
+			"file": "test/ipc.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "test/runtime.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi Electron runtime and shared ~/.cloud-pi/client path coverage."
+		},
+		{
+			"file": "test/settings.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "test/updates.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "test/web-document.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "tsconfig.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi desktop workspace, helper, test, or icon."
+		},
+		{
+			"file": "tsdown.config.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "apps/desktop/tsdown.config.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "ESM main and CJS sandboxed preloads; dropped Cordis/native entries."
+		}
+	]
+}

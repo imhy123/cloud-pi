@@ -28,6 +28,10 @@ registry、store、link）。客户端只渲染消息，因此 vendor 这四个�
 
 ## API
 
+品牌配置为 cloud-pi 原创：`DEFAULT_BRAND_CONFIG`、`resolveBrandConfig` 与
+`brandThemeVariables` 让 Web/Electron 以合作方名称、logo、主题令牌、app id、
+deep-link scheme 和更新 feed 做增量品牌，无需 fork cloud-pi。
+
 ```ts
 import { composeTranslations, createLanguage, defineMessages, formatNumber, inLanguage, resolveLocale } from "@cloud-pi/common";
 

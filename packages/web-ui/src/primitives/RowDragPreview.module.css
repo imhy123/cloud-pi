@@ -1,0 +1,14 @@
+/* cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/RowDragPreview.module.css
+ * (commit da0d9842537f; dsh-v0.2.3-alpha.4). */
+.preview {
+  position: fixed;
+  top: 0;
+  pointer-events: none;
+}
+
+.preview > :first-child {
+  box-sizing: border-box;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}

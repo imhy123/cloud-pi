@@ -1,0 +1,16 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"jsx": "react-jsx",
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"types": ["node", "vite/client", "vitest/globals"],
+		"paths": {
+			"@cloud-pi/common": ["../../packages/common/src/index.ts"],
+			"@cloud-pi/protocol": ["../../packages/protocol/src/index.ts"],
+			"@cloud-pi/web-ui": ["../../packages/web-ui/src/index.ts"],
+			"@cloud-pi/web-ui/*": ["../../packages/web-ui/src/*"]
+		}
+	},
+	"include": ["src", "test", "katex-fonts.ts", "vite.config.ts"],
+	"exclude": ["node_modules", "dist"]
+}

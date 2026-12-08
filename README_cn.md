@@ -2,9 +2,10 @@
 
 一个团队与多设备共用的编码 agent：pi 的内核运行在云端，本地只跑瘦客户端，会话可以随时在笔记本和云端之间移交。
 
-**状态：早期实现。** 下文设计章节仍是长期目标。第一个 durable 往返已实现：服务端持有
-pi-durable Harness、SQLite 记录、调度与工具包装；已附加的客户端持有选中的模型请求、
-凭据、工作区以及 read/write/edit/bash 执行。Chord 承载认证后的执行与会话契约。
+**状态：早期实现。** 下文设计章节仍是长期目标。durable 往返与 React Web/Electron
+客户端已实现：服务端持有 pi-durable Harness、SQLite 记录、调度、工具包装以及服务端
+`models.yml`；TUI/headless 客户端也可以持有模型请求与本地工作区。Web/Electron 会话在
+服务端执行已配置模型和工具。Chord 承载认证后的执行与会话契约。
 
 ## 运行第一个 durable 往返
 
@@ -14,7 +15,8 @@ pi-durable Harness、SQLite 记录、调度与工具包装；已附加的客户�
   流量、启动工作目录、文件系统与子进程。它运行 pi-ai provider 和本地
   `NodeExecutionEnv`；不运行 agent 循环或第二个 Harness。
 - **服务端**：pi-durable Harness、SQLite 数据库、输入接纳、记录、生成/工具任务调度、
-  CodingTools 包装。它没有 provider 凭据，也绝不回退到服务端本地工作区或 shell。
+  CodingTools 包装以及服务端 `models.yml`。Web/Electron 附件选择服务端配置模型，
+  并在服务端的工作区执行工具；TUI/headless 附件仍在客户端执行模型请求与工具。
 
 ```sh
 export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
@@ -22,7 +24,18 @@ npm run build
 npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240
 # 另一个终端，使用同一 token
 npm run client -- --host ws://127.0.0.1:10240
+# 或服务端开启 --serve-web 后打开内置 Web 客户端
+open http://127.0.0.1:10240/ui/
+# 或启动连接该服务端的 Electron 客户端
+npm run client:electron
 ```
+
+`npm run build` 也会构建 `@cloud-pi/client-web` 与 `@cloud-pi/client-electron`。
+服务端内置 `/ui/` 静态 Web 托管通过 `--serve-web`（或 `CLOUD_PI_SERVE_WEB=1`）按需开启；
+独立静态部署的 `client-web` SPA 可通过 `--cors-origin` / `CLOUD_PI_CORS_ORIGINS` 配置跨域接入，
+并支持通过 URL 参数（如 `#server=https://host:10240&token=...`）跳过首次配置页直连。
+浏览器（`web`）会话使用服务端 `<agentDir>/models.yml` 与服务端本地工具执行；
+TUI、headless 与 Electron 客户端共享 `~/.cloud-pi/client`（含 `models.yml`），在本地执行模型与工具。
 
 Chord 端点为 `/chord`。token 通过 WebSocket 握手 `Authorization` 头发送，与本地实例
 停止 token 分离。客户端将稳定（非秘密）身份保存在 `~/.cloud-pi/client/client-id`。
@@ -137,7 +150,7 @@ cloud-pi 是 [pi](https://github.com/earendil-works/pi) 的一种发行形态：
                      │  raw 层 → 注入层（晋升）                      │
                      └─────────────────────────────────────────────┘
 
-  客户端：pi-tui 终端客户端 · Web 客户端 · electron/tauri 壳（提供本地工具与挂载）
+  客户端：pi-tui 终端客户端 · React Web 客户端 · Electron 壳（安全 preload + 服务端工具执行）
 ```
 
 自下而上的分层：
@@ -363,8 +376,8 @@ npm run server -- stop
 ```
 
 `start` 在前台运行；不传子命令也会启动。默认监听 `127.0.0.1:10240`。
-HTTP 与 WebSocket 共用端口：`GET /health` 检查 Harness，`GET /ui/` 返回未来 Web 客户端的
-占位页面，`ws://127.0.0.1:10240/` 接受 demo 连接。可覆盖监听与连接地址：
+HTTP 与 WebSocket 共用端口：`GET /health` 检查 Harness，`GET /ui/` 返回构建后的 React Web 客户端（可用
+`CLOUD_PI_WEB_DIST` 覆盖 bundle 路径），`ws://127.0.0.1:10240/` 接受 demo 连接。可覆盖监听与连接地址：
 
 ```sh
 npm run server -- start --listen 0.0.0.0 --port 10241
@@ -426,7 +439,7 @@ hello 演示，原 WebSocket 路径明确返回升级错误。客户端本地模
 |---|---|---|
 | 终端 | pi-tui 组件（`Editor`、`Markdown`、`SelectList`） | pi-tui 是 Node/Bun 库，不能跑在浏览器里 |
 | Web | React（或同类），同样的视图模型 | 只能走 WS，无本地进程 |
-| 桌面 | Electron 壳 + React（参考 DeepSeek Harness） | 增加本地工具、挂载、keychain、通知与合作方联合品牌定制 |
+| 桌面 | Electron 壳 + React（适配 DeepSeek Harness） | 安全 preload、托盘/更新/设置、通知与合作方联合品牌；模型/工具在服务端执行 |
 | 移动（未来） | React Native / WebView over WS | 复用同一套 `ConversationMessage` / `ContentBlock` 协议，无本地 `env.invoke` |
 | IM | 通过 adapter 投递渠道消息并接收回复 | Telegram/WeChat 等集成，按投递目标协商能力（§4.5） |
 

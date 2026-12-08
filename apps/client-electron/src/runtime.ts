@@ -1,0 +1,584 @@
+// cloud-pi-client-electron: new file. Electron main-process Chord client runtime supporting shared ~/.cloud-pi/client/models.yml, local LLM streaming, and local tool execution.
+// See PATCHES.md.
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import WebSocket from "ws";
+import { createHost, webSocketLink } from "@earendil-works/chord";
+import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/chord/context";
+import { ExecutionError, FileError } from "@earendil-works/pi-durable/env";
+import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { ModelsRegistry } from "@cloud-pi/models";
+import {
+	PiAiSnapshotStore,
+	SUPPORTED_EXECUTION_APIS,
+	classifyModelError,
+	isSupportedExecutionApi,
+	type AdapterModelEntry,
+	type AdapterObserver,
+} from "@cloud-pi/pi-ai-adapter";
+import {
+	CHORD_PATH,
+	Conversation,
+	DEFAULT_CLIENT_COMMANDS,
+	DEFAULT_CLIENT_TOOLS,
+	MAX_REPORTED_MODELS,
+	PROTOCOL_VERSION,
+	Runtime,
+	resolveDisplayCapabilities,
+	type AttachReply,
+	type ModelInfo,
+	type ModelWireTrace,
+	type RuntimeCommand,
+	type RuntimeReply,
+	type SessionSummary,
+	type SessionTarget,
+} from "@cloud-pi/protocol";
+import { createLogger, getClientDir, writeFileAtomicallySync } from "@cloud-pi/utils/node";
+
+const log = createLogger("client-electron.runtime");
+
+export interface ElectronClientPaths {
+	readonly clientDir: string;
+	readonly modelsConfig: string;
+	readonly modelsCache: string;
+	readonly clientIdFile: string;
+}
+
+/** Shared ~/.cloud-pi/client paths aligned with client-tui. */
+export function electronClientPaths(clientDir = getClientDir()): ElectronClientPaths {
+	return {
+		clientDir,
+		modelsConfig: join(clientDir, "models.yml"),
+		modelsCache: join(clientDir, "models.db"),
+		clientIdFile: join(clientDir, "client-id.json"),
+	};
+}
+
+export interface ElectronRuntimeStatus {
+	readonly connected: boolean;
+	readonly attached: boolean;
+	readonly conversationId?: string;
+	readonly activeModel?: { provider: string; id: string; name?: string };
+	readonly localModels: readonly { provider: string; id: string; name?: string }[];
+	readonly serverModels: readonly { provider: string; id: string; name?: string }[];
+	readonly error?: string;
+}
+
+interface RuntimeApi {
+	attach(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<AttachReply>;
+	next(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ commands: RuntimeCommand[] }>;
+	push(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ accepted: boolean }>;
+	detach(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ detached: boolean }>;
+	release?(): void;
+}
+
+interface ConversationApi {
+	submit(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ accepted: boolean }>;
+	abort(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ aborted: boolean }>;
+	listSessions(req: unknown, ctx: typeof BACKGROUND_CONTEXT): Promise<{ payload: { sessions: SessionSummary[] } }>;
+	release?(): void;
+}
+
+function toChordWsUrl(serverUrl: string): string {
+	const parsed = new URL(serverUrl);
+	parsed.protocol = parsed.protocol === "https:" || parsed.protocol === "wss:" ? "wss:" : "ws:";
+	parsed.pathname = CHORD_PATH;
+	parsed.search = "";
+	parsed.hash = "";
+	return parsed.toString();
+}
+
+function wireValue(value: unknown): unknown {
+	if (value instanceof Uint8Array) return { base64: Buffer.from(value).toString("base64") };
+	if (Array.isArray(value)) return value.map(wireValue);
+	if (value && typeof value === "object") {
+		if (value instanceof FileError || value instanceof ExecutionError) return wireError(value);
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(value)) out[key] = wireValue(entry);
+		return out;
+	}
+	return value;
+}
+
+function wireError(error: unknown): { name: string; code: string; message: string; path?: string } {
+	if (error instanceof FileError) {
+		return { name: "FileError", code: error.code, message: error.message, ...(error.path ? { path: error.path } : {}) };
+	}
+	if (error instanceof ExecutionError) {
+		return { name: "ExecutionError", code: error.code, message: error.message };
+	}
+	return { name: "Error", code: "unknown", message: error instanceof Error ? error.message : String(error) };
+}
+
+function decodeContent(content: unknown): string | Uint8Array {
+	if (typeof content === "string") return content;
+	if (content && typeof content === "object" && typeof (content as { base64?: unknown }).base64 === "string") {
+		return Buffer.from((content as { base64: string }).base64, "base64");
+	}
+	return "";
+}
+
+function collectLocalModels(registry: ModelsRegistry): { entries: AdapterModelEntry[]; protocol: ModelInfo[] } {
+	const entries: AdapterModelEntry[] = [];
+	const protocol: ModelInfo[] = [];
+	const snapshot = registry.snapshot();
+	for (const provider of snapshot.providers) {
+		if (!provider.configured) continue;
+		for (const summary of provider.models) {
+			if (!isSupportedExecutionApi(summary.api)) continue;
+			const model = registry.getModel(provider.provider, summary.id);
+			if (!model) continue;
+			entries.push({
+				provider: model.provider,
+				id: model.id,
+				name: model.name,
+				api: model.api,
+				baseUrl: model.baseUrl,
+				model,
+			});
+			if (protocol.length < MAX_REPORTED_MODELS) {
+				protocol.push({
+					id: model.id,
+					name: model.name,
+					provider: model.provider,
+					api: model.api,
+					baseUrl: model.baseUrl,
+					reasoning: model.reasoning,
+					input: [...model.input],
+					contextWindow: model.contextWindow,
+					maxTokens: model.maxTokens,
+					...(summary.kind ? { kind: summary.kind } : {}),
+					...(model.supportsTools !== undefined ? { supportsTools: model.supportsTools } : {}),
+					cost: { ...model.cost },
+				});
+			}
+		}
+	}
+	return { entries, protocol };
+}
+
+async function loadOrCreateClientId(file: string): Promise<string> {
+	try {
+		const raw = JSON.parse(await readFile(file, "utf8")) as { clientId?: unknown };
+		if (typeof raw.clientId === "string" && raw.clientId.trim()) return raw.clientId.trim();
+	} catch {
+		// Create a new persistent client identity below.
+	}
+	const clientId = `electron-${randomUUID()}`;
+	writeFileAtomicallySync(file, JSON.stringify({ clientId }, null, 2));
+	return clientId;
+}
+
+/**
+ * Main-process Chord runtime for Electron.
+ * Shares `~/.cloud-pi/client/models.yml` with `client-tui` and executes `model.invoke` + `env.invoke` locally.
+ */
+export class ElectronRuntime {
+	readonly paths: ElectronClientPaths;
+	readonly #registry: ModelsRegistry;
+	readonly #store: PiAiSnapshotStore;
+	#localModels: ModelInfo[] = [];
+	#serverModels: ModelInfo[] = [];
+	#activeModel: ModelInfo | undefined;
+	#attachment: AttachReply | undefined;
+	#host: ReturnType<typeof createHost> | undefined;
+	#runtimeApi: RuntimeApi | undefined;
+	#conversationApi: ConversationApi | undefined;
+	#socket: WebSocket | undefined;
+	#env: NodeExecutionEnv | undefined;
+	#controllers = new Map<string, AbortController>();
+	#loopStop = false;
+	#connected = false;
+	#error: string | undefined;
+	#lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string } | undefined;
+
+	constructor(clientDir = getClientDir()) {
+		this.paths = electronClientPaths(clientDir);
+		this.#registry = new ModelsRegistry({
+			configPath: this.paths.modelsConfig,
+			cachePath: this.paths.modelsCache,
+		});
+		this.#store = new PiAiSnapshotStore();
+	}
+
+	async loadModels(): Promise<readonly ModelInfo[]> {
+		await mkdir(this.paths.clientDir, { recursive: true });
+		try {
+			await this.#registry.load();
+			const { entries, protocol } = collectLocalModels(this.#registry);
+			this.#store.rebuild(entries, this.#registry);
+			this.#localModels = protocol;
+			if (!this.#activeModel) {
+				this.#activeModel = protocol.find(m => m.kind === undefined || m.kind === "chat") ?? protocol[0];
+			}
+		} catch (error) {
+			log.warn("failed to load shared models.yml", { error, path: this.paths.modelsConfig });
+			this.#localModels = [];
+		}
+		return this.#localModels;
+	}
+
+	status(): ElectronRuntimeStatus {
+		return {
+			connected: this.#connected,
+			attached: Boolean(this.#attachment),
+			...(this.#attachment ? { conversationId: this.#attachment.payload.conversationId } : {}),
+			...(this.#activeModel ? { activeModel: { provider: this.#activeModel.provider, id: this.#activeModel.id, name: this.#activeModel.name } } : {}),
+			localModels: this.#localModels.map(m => ({ provider: m.provider, id: m.id, name: m.name })),
+			serverModels: this.#serverModels.map(m => ({ provider: m.provider, id: m.id, name: m.name })),
+			...(this.#error ? { error: this.#error } : {}),
+		};
+	}
+
+	async connect(options: {
+		serverUrl: string;
+		token: string;
+		workspace?: string;
+		modelKey?: string;
+		session?: SessionTarget;
+	}): Promise<{ ok: boolean; error?: string }> {
+		await this.disconnect();
+		this.#lastOptions = options;
+		this.#error = undefined;
+		await this.loadModels();
+
+		const chosen = options.modelKey
+			? this.#localModels.find(m => `${m.provider}/${m.id}` === options.modelKey) ?? this.#activeModel
+			: this.#activeModel;
+		if (!chosen) {
+			this.#error = "No configured local chat model in ~/.cloud-pi/client/models.yml";
+			return { ok: false, error: this.#error };
+		}
+		this.#activeModel = chosen;
+
+		try {
+			const clientId = await loadOrCreateClientId(this.paths.clientIdFile);
+			const wsUrl = toChordWsUrl(options.serverUrl);
+			const socket = new WebSocket(wsUrl, {
+				headers: { authorization: `Bearer ${options.token}` },
+			});
+			const host = createHost({ onError: error => log.warn("chord host error", { error }) });
+			const rejected = Promise.withResolvers<never>();
+			rejected.promise.catch(() => {});
+			socket.on("error", err => rejected.reject(err instanceof Error ? err : new Error(String(err))));
+			socket.once("unexpected-response", (_req, res) => {
+				rejected.reject(new Error(`Chord connection rejected with HTTP ${res.statusCode}`));
+			});
+			host.connect(webSocketLink(socket as never), { principal: { kind: "server" } }, BACKGROUND_CONTEXT);
+			await Promise.race([host.load([], BACKGROUND_CONTEXT), rejected.promise]);
+			const [runtimeApi, conversationApi] = await Promise.race([
+				Promise.all([
+					host.get(Runtime, {}, BACKGROUND_CONTEXT),
+					host.get(Conversation, {}, BACKGROUND_CONTEXT),
+				]),
+				rejected.promise,
+			]);
+
+			this.#socket = socket;
+			this.#host = host;
+			this.#runtimeApi = runtimeApi as unknown as RuntimeApi;
+			this.#conversationApi = conversationApi as unknown as ConversationApi;
+			this.#connected = true;
+
+			const workspacePath = options.workspace?.trim() || process.cwd();
+			this.#env = new NodeExecutionEnv({ cwd: workspacePath });
+			const reply = await this.#runtimeApi.attach({
+				version: PROTOCOL_VERSION,
+				kind: "command",
+				command: "hello",
+				requestId: randomUUID(),
+				sender: "client",
+				payload: {
+					clientId,
+					clientType: "electron",
+					clientVersion: "0.0.1",
+					workspace: { path: workspacePath },
+					displayCapabilities: resolveDisplayCapabilities("electron"),
+					commands: DEFAULT_CLIENT_COMMANDS.electron,
+					modelApis: [...SUPPORTED_EXECUTION_APIS],
+					tools: [...DEFAULT_CLIENT_TOOLS],
+					models: this.#localModels,
+					activeModel: chosen,
+					...(options.session ? { session: options.session } : {}),
+				},
+			}, BACKGROUND_CONTEXT);
+
+			this.#attachment = reply;
+			this.#serverModels = [...(reply.payload.models ?? [])];
+			this.#loopStop = false;
+			void this.#pumpCommands(this.#runtimeApi);
+			log.info("electron runtime attached", {
+				conversationId: reply.payload.conversationId,
+				provider: chosen.provider,
+				modelId: chosen.id,
+			});
+			return { ok: true };
+		} catch (error) {
+			this.#error = error instanceof Error ? error.message : String(error);
+			log.error("electron runtime connect failed", { error });
+			await this.disconnect();
+			return { ok: false, error: this.#error };
+		}
+	}
+
+	async #pumpCommands(runtime: RuntimeApi): Promise<void> {
+		const attachment = this.#attachment;
+		if (!attachment) return;
+		while (!this.#loopStop && this.#attachment === attachment) {
+			try {
+				const batch = await runtime.next({
+					attachmentId: attachment.payload.attachmentId,
+					epoch: attachment.payload.epoch,
+					maxWaitMs: 20_000,
+					maxOperations: 8,
+				}, BACKGROUND_CONTEXT);
+				for (const op of batch.commands) {
+					void this.#executeCommand(runtime, attachment, op);
+				}
+			} catch (error) {
+				if (!this.#loopStop) log.warn("electron command pump ended", { error });
+				break;
+			}
+		}
+	}
+
+	async #executeCommand(
+		runtime: RuntimeApi,
+		attachment: AttachReply,
+		op: RuntimeCommand,
+	): Promise<void> {
+		const pushReply = async (reply: RuntimeReply): Promise<void> => {
+			await runtime.push({
+				attachmentId: attachment.payload.attachmentId,
+				epoch: attachment.payload.epoch,
+				replies: [reply],
+			}, BACKGROUND_CONTEXT);
+		};
+
+		if (op.command === "task.cancel") {
+			this.#controllers.get(op.payload.targetRequestId)?.abort();
+			return;
+		}
+
+		const controller = new AbortController();
+		this.#controllers.set(op.requestId, controller);
+		try {
+			if (op.command === "model.invoke") {
+				await this.#executeModelInvoke(pushReply, op, controller);
+			} else if (op.command === "env.invoke") {
+				await this.#executeEnvInvoke(pushReply, op, controller);
+			}
+		} finally {
+			this.#controllers.delete(op.requestId);
+		}
+	}
+
+	async #executeModelInvoke(
+		pushReply: (reply: RuntimeReply) => Promise<void>,
+		op: Extract<RuntimeCommand, { command: "model.invoke" }>,
+		controller: AbortController,
+	): Promise<void> {
+		let pendingWireTrace: ModelWireTrace | undefined;
+		const wireObserver: AdapterObserver | undefined = op.payload.traceWire
+			? {
+				onWireRequest: info => {
+					pendingWireTrace = { ...pendingWireTrace, request: info };
+				},
+				onWireResponse: info => {
+					pendingWireTrace = { ...pendingWireTrace, response: info };
+				},
+			}
+			: undefined;
+
+		let seq = 1;
+		try {
+			const stream = this.#store.stream(
+				op.payload.provider,
+				op.payload.modelId,
+				op.payload.context as never,
+				{ ...(op.payload.options as Record<string, unknown> | undefined), signal: controller.signal } as never,
+				op.payload.simple,
+				undefined,
+				wireObserver,
+			);
+			for await (const event of stream) {
+				const trace = pendingWireTrace;
+				pendingWireTrace = undefined;
+				const isFinal = event.type === "done" || event.type === "error";
+				await pushReply({
+					version: PROTOCOL_VERSION,
+					kind: "reply",
+					command: "model.invoke",
+					requestId: op.requestId,
+					sender: "client",
+					final: isFinal,
+					seq: seq++,
+					payload: {
+						events: [event as Record<string, unknown>],
+						...(trace ? { wireTrace: trace } : {}),
+					},
+				});
+			}
+		} catch (error) {
+			const meta = classifyModelError(error);
+			const message = error instanceof Error ? error.message : String(error);
+			const trace = pendingWireTrace;
+			pendingWireTrace = undefined;
+			await pushReply({
+				version: PROTOCOL_VERSION,
+				kind: "reply",
+				command: "model.invoke",
+				requestId: op.requestId,
+				sender: "client",
+				final: true,
+				seq: seq++,
+				payload: {
+					events: [{
+						type: "error",
+						reason: controller.signal.aborted ? "aborted" : "error",
+						error: {
+							role: "assistant",
+							content: [],
+							api: "",
+							provider: op.payload.provider,
+							model: op.payload.modelId,
+							usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+							stopReason: controller.signal.aborted ? "aborted" : "error",
+							errorMessage: message,
+							timestamp: Date.now(),
+						},
+					}],
+					errorMeta: meta,
+					...(trace ? { wireTrace: trace } : {}),
+				},
+			});
+		}
+	}
+
+	async #executeEnvInvoke(
+		pushReply: (reply: RuntimeReply) => Promise<void>,
+		op: Extract<RuntimeCommand, { command: "env.invoke" }>,
+		controller: AbortController,
+	): Promise<void> {
+		const env = this.#env;
+		if (!env) return;
+		const ctx = withAbortSignal(controller.signal, BACKGROUND_CONTEXT);
+		const args = (op.payload.args ?? {}) as Record<string, unknown>;
+		let value: unknown;
+		try {
+			switch (op.payload.method) {
+				case "joinPath": value = await env.joinPath(args.parts as string[], ctx); break;
+				case "absolutePath": value = await env.absolutePath(String(args.path), ctx); break;
+				case "readTextFile": value = await env.readTextFile(String(args.path), ctx); break;
+				case "readTextLines": value = await env.readTextLines(String(args.path), args.options as { maxLines?: number } | undefined, ctx); break;
+				case "readBinaryFile": {
+					const result = await env.readBinaryFile(String(args.path), ctx);
+					value = result.ok ? { ok: true, value: { base64: Buffer.from(result.value).toString("base64") } } : result;
+					break;
+				}
+				case "writeFile": value = await env.writeFile(String(args.path), decodeContent(args.content), ctx); break;
+				case "appendFile": value = await env.appendFile(String(args.path), decodeContent(args.content), ctx); break;
+				case "truncateFile": value = await env.truncateFile(String(args.path), Number(args.size), ctx); break;
+				case "flushFile": value = await env.flushFile(String(args.path), ctx); break;
+				case "renameFile": value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), ctx); break;
+				case "fileInfo": value = await env.fileInfo(String(args.path), ctx); break;
+				case "listDir": value = await env.listDir(String(args.path), ctx); break;
+				case "canonicalPath": value = await env.canonicalPath(String(args.path), ctx); break;
+				case "exists": value = await env.exists(String(args.path), ctx); break;
+				case "createDir": value = await env.createDir(String(args.path), args.options as { recursive?: boolean } | undefined, ctx); break;
+				case "remove": value = await env.remove(String(args.path), args.options as { recursive?: boolean; force?: boolean } | undefined, ctx); break;
+				case "createTempDir": value = await env.createTempDir(args.prefix as string | undefined, ctx); break;
+				case "createTempFile": value = await env.createTempFile(args.options as { prefix?: string; suffix?: string } | undefined, ctx); break;
+				case "cleanup": await env.cleanup(ctx); value = { ok: true, value: undefined }; break;
+				case "exec": value = await env.exec(String(args.command ?? ""), (args.options ?? {}) as Record<string, unknown>, ctx); break;
+				default: value = { ok: false, error: { name: "FileError", code: "not_supported", message: `unsupported environment method: ${op.payload.method}` } };
+			}
+		} catch (error) {
+			value = { ok: false, error: wireError(error) };
+		}
+		await pushReply({
+			version: PROTOCOL_VERSION,
+			kind: "reply",
+			command: "env.invoke",
+			requestId: op.requestId,
+			sender: "client",
+			final: true,
+			payload: { phase: "result", result: wireValue(value) },
+		});
+	}
+
+	async submit(text: string): Promise<boolean> {
+		if (!this.#conversationApi || !this.#attachment) return false;
+		const res = await this.#conversationApi.submit({
+			attachmentId: this.#attachment.payload.attachmentId,
+			epoch: this.#attachment.payload.epoch,
+			requestId: randomUUID(),
+			text,
+		}, BACKGROUND_CONTEXT);
+		return res.accepted;
+	}
+
+	async abort(): Promise<void> {
+		if (!this.#conversationApi || !this.#attachment) return;
+		await this.#conversationApi.abort({
+			attachmentId: this.#attachment.payload.attachmentId,
+			epoch: this.#attachment.payload.epoch,
+		}, BACKGROUND_CONTEXT);
+	}
+
+	async listSessions(): Promise<readonly SessionSummary[]> {
+		if (!this.#conversationApi) return [];
+		const res = await this.#conversationApi.listSessions({ limit: 50, cursor: null }, BACKGROUND_CONTEXT);
+		return res.payload.sessions;
+	}
+
+	async newSession(): Promise<void> {
+		if (!this.#lastOptions) return;
+		await this.connect({ ...this.#lastOptions, session: { mode: "new" } });
+	}
+
+	async resumeSession(conversationId: string): Promise<void> {
+		if (!this.#lastOptions) return;
+		await this.connect({ ...this.#lastOptions, session: { mode: "resume", conversationId } });
+	}
+
+	async selectModel(modelKey: string): Promise<void> {
+		if (!this.#lastOptions) return;
+		await this.connect({ ...this.#lastOptions, modelKey });
+	}
+
+	async disconnect(): Promise<void> {
+		this.#loopStop = true;
+		for (const controller of this.#controllers.values()) controller.abort();
+		this.#controllers.clear();
+		const host = this.#host;
+		const runtimeApi = this.#runtimeApi;
+		const conversationApi = this.#conversationApi;
+		const attachment = this.#attachment;
+		this.#host = undefined;
+		this.#runtimeApi = undefined;
+		this.#conversationApi = undefined;
+		this.#attachment = undefined;
+		this.#connected = false;
+		if (runtimeApi && attachment) {
+			await runtimeApi.detach({
+				attachmentId: attachment.payload.attachmentId,
+				epoch: attachment.payload.epoch,
+				reason: "electron client disconnected",
+			}, BACKGROUND_CONTEXT).catch(() => {});
+		}
+		runtimeApi?.release?.();
+		conversationApi?.release?.();
+		await host?.close(BACKGROUND_CONTEXT).catch(() => {});
+		this.#socket?.terminate();
+		this.#socket = undefined;
+		await this.#env?.cleanup(BACKGROUND_CONTEXT).catch(() => {});
+		this.#env = undefined;
+	}
+
+	async dispose(): Promise<void> {
+		await this.disconnect();
+		this.#registry.dispose();
+	}
+}

@@ -1,0 +1,38 @@
+{
+	"name": "@cloud-pi/client-electron",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Cloud-pi Electron desktop shell",
+	"type": "module",
+	"main": "lib/main.js",
+	"license": "MIT",
+	"scripts": {
+		"build": "tsdown",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"test": "node --test test/*.test.ts",
+		"dist": "npm run build && electron-builder --config electron-builder.config.mjs",
+		"start": "electron ."
+	},
+	"dependencies": {
+		"@cloud-pi/common": "0.0.1",
+		"@cloud-pi/models": "0.0.1",
+		"@cloud-pi/pi-ai-adapter": "0.0.1",
+		"@cloud-pi/protocol": "0.0.1",
+		"@cloud-pi/utils": "0.0.1",
+		"@earendil-works/chord": "1.7.0",
+		"@earendil-works/pi-ai": "1.7.0",
+		"@earendil-works/pi-durable": "1.7.0",
+		"electron-updater": "^6.8.9",
+		"semver": "^7.8.5",
+		"ws": "^8.21.0",
+		"yaml": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.19.2",
+		"@types/semver": "^7.8.0",
+		"@types/ws": "^8.18.2",
+		"electron": "^44.11.5",
+		"electron-builder": "^26.17.0",
+		"tsdown": "^0.22.2"
+	}
+}

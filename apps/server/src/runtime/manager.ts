@@ -1,10 +1,11 @@
 // cloud-pi: new file. Server-owned attachment lease, binding persistence, and runtime/conversation methods.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Context } from "@earendil-works/chord/context";
 import type { MutableModels } from "@earendil-works/pi-ai/models";
 import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
+import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import type { ConversationView, Harness, Cursor } from "@earendil-works/pi-durable";
 import {
 	PROTOCOL_VERSION,
@@ -80,6 +81,7 @@ export class AttachmentManager {
 	#serverVersion: string;
 	#serverModels: readonly ModelInfo[];
 	#serverSettings: ServerSettings;
+	#localEnvs = new Map<string, NodeExecutionEnv>();
 
 	constructor(
 		harness: Harness,
@@ -108,6 +110,15 @@ export class AttachmentManager {
 	envFor(cwd: string | undefined): ExecutionEnv {
 		const attachment = this.#active;
 		if (!attachment || attachment.closed) throw new Error("no client execution attachment is connected");
+		if (!attachment.clientCommands.accepts.includes("env.invoke")) {
+			const root = resolve(cwd ?? attachment.workspacePath);
+			let env = this.#localEnvs.get(root);
+			if (!env) {
+				env = new NodeExecutionEnv({ cwd: root });
+				this.#localEnvs.set(root, env);
+			}
+			return env;
+		}
 		return new RemoteExecutionEnv(attachment, cwd ?? attachment.workspacePath);
 	}
 
@@ -139,7 +150,18 @@ export class AttachmentManager {
 			throw new Error("this conversation is bound to another client identity");
 		}
 		const epoch = Math.max(stored.epoch ?? 0, 0) + 1;
-		if (!hello.modelApis.includes(hello.activeModel.api)) {
+		const acceptsLocalModels = hello.commands.accepts.includes("model.invoke");
+		const clientHasActiveModel = hello.models.some(
+			model => model.provider === hello.activeModel.provider && model.id === hello.activeModel.id,
+		);
+		const hasServerModel = Boolean(this.#models.getModel(hello.activeModel.provider, hello.activeModel.id));
+		if (!acceptsLocalModels) {
+			if (!hasServerModel) {
+				throw new Error(`server model not found: ${hello.activeModel.provider}/${hello.activeModel.id}`);
+			}
+		} else if (!clientHasActiveModel && hasServerModel) {
+			// Electron/TUI client selected a server-hosted model explicitly.
+		} else if (!hello.modelApis.includes(hello.activeModel.api)) {
 			throw new Error(`unsupported model API: ${hello.activeModel.api}`);
 		}
 		const attachment = new Attachment(
@@ -352,6 +374,8 @@ export class AttachmentManager {
 	close(): void {
 		this.#active?.close("server closed");
 		this.#active = undefined;
+		for (const env of this.#localEnvs.values()) void env.cleanup(this.#context).catch(() => {});
+		this.#localEnvs.clear();
 	}
 
 	#require(attachmentId: string, epoch: number, owner = "local"): Attachment {

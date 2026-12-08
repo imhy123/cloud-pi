@@ -1,0 +1,31 @@
+{
+	"name": "@cloud-pi/client-web",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Cloud-pi React web client",
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@cloud-pi/common": "0.0.1",
+		"@cloud-pi/protocol": "0.0.1",
+		"@cloud-pi/web-ui": "0.0.1",
+		"@earendil-works/chord": "1.7.0",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.19.2",
+		"@types/react": "^19.2.2",
+		"@types/react-dom": "^19.2.2",
+		"@vitejs/plugin-react": "^4.3.4",
+		"lightningcss": "^1.30.2",
+		"vite": "^6.4.3",
+		"vitest": "5.1.0"
+	}
+}

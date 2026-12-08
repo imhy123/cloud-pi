@@ -9,7 +9,12 @@
   历史分页及持久客户端绑定。
 - `main.ts`、`runtime/attachment.ts`：诊断日志写入 `<agentDir>/logs`；设置
   `CLOUD_PI_LOG_LLM=1` 后，以 JSONL 记录每次完整模型请求与最终响应，包括压缩调用。
-- `runtime/remote-env.ts`：文件/进程远程方法传递取消信号，无服务端本地回退。
+- `runtime/remote-env.ts`：TUI/headless 附件的文件/进程远程方法传递取消信号。
+- `runtime/manager.ts`、`runtime/attachment.ts`：Web/Electron 附件使用服务端
+  `models.yml` provider 与服务端本地 `NodeExecutionEnv`；TUI/headless 附件仍在
+  客户端执行模型/工具。
+- `http-server.ts`：在 `/ui/` 提供 `@cloud-pi/client-web`（含 SPA 回退），并为
+  浏览器 WebSocket 升级签发一次性 `/auth/ws-ticket`。
 - `agent/client-provider.ts`：基于客户端的稳定模型身份，不依赖临时 attachment ID；
   安装客户端 provider 后才开始 Harness 调度。
 - `models/service.ts`、`models/providers.ts`：通过 `@cloud-pi/models` 与 `@cloud-pi/catalog`

@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
@@ -16,7 +17,7 @@ import {
 	parseModelLogLevel,
 } from "@cloud-pi/utils/node";
 import { createChordService, type ChordService } from "./chord/service.ts";
-import { createDemoServer } from "./http-server.ts";
+import { createDemoServer, type HttpTransport } from "./http-server.ts";
 import { SERVER_TOKEN_ENV } from "@cloud-pi/protocol";
 import { claimInstance, stopInstance } from "./instance.ts";
 import { installServerProviders } from "./models/providers.ts";
@@ -32,7 +33,7 @@ export async function runServer(options: ServerOptions): Promise<void> {
 	let harness: Harness | undefined;
 	let serverModels: ServerModelsService | undefined;
 	let chord: ChordService | undefined;
-	let transport: ReturnType<typeof createDemoServer> | undefined;
+	let transport: HttpTransport | undefined;
 	let instance: Awaited<ReturnType<typeof claimInstance>> | undefined;
 	let closing: Promise<void> | undefined;
 	const log = createLogger("server");
@@ -125,15 +126,23 @@ export async function runServer(options: ServerOptions): Promise<void> {
 		);
 		const currentHarness = harness;
 		const conversation = await harness.root(BACKGROUND_CONTEXT);
+		const protocolModels = currentServerModels.protocolModels();
 		chord = await createChordService({
 			harness,
 			models,
 			agentDir: agentDirectory,
 			context: BACKGROUND_CONTEXT,
-			serverModels: currentServerModels.protocolModels(),
+			serverModels: protocolModels,
 		});
 		const token = process.env[SERVER_TOKEN_ENV];
 		if (!token) log.warn(`${SERVER_TOKEN_ENV} is not set; Chord clients cannot attach`);
+		const selected = currentServerModels.selected;
+		const defaultModel = selected === undefined
+			? undefined
+			: protocolModels.find(model => model.provider === selected.provider && model.id === selected.id);
+		const serveWeb = options.serveWeb ?? false;
+		const webDist = resolve(process.env.CLOUD_PI_WEB_DIST
+			?? fileURLToPath(new URL("../../client-web/dist/", import.meta.url)));
 		transport = createDemoServer(async () => {
 			const inspection = await currentHarness.inspect(BACKGROUND_CONTEXT);
 			return {
@@ -144,7 +153,15 @@ export async function runServer(options: ServerOptions): Promise<void> {
 				submissions: inspection.submissions.length,
 				models: modelsSummary,
 			};
-		}, chord, token);
+		}, chord, token, {
+			serveUi: serveWeb,
+			...(serveWeb ? { dist: webDist } : {}),
+			...(options.corsOrigins && options.corsOrigins.length > 0 ? { corsOrigins: options.corsOrigins } : {}),
+			models: protocolModels,
+			...(defaultModel ? { defaultModel } : {}),
+			workspace: process.cwd(),
+			settings: {},
+		});
 		const server = transport.server;
 		await new Promise<void>((resolve, reject) => {
 			server.once("error", reject);

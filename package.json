@@ -12,7 +12,7 @@
 		"apps/*"
 	],
 	"scripts": {
-		"build": "npm run build -w @cloud-pi/protocol && npm run build -w @oh-my-pi/omptype && npm run build -w @oh-my-pi/pi-utils && npm run build -w @cloud-pi/utils && npm run build -w @cloud-pi/catalog && npm run build -w @cloud-pi/models && npm run build -w @cloud-pi/pi-ai-adapter && npm run build -w @cloud-pi/tui",
+		"build": "npm run build -w @cloud-pi/protocol && npm run build -w @oh-my-pi/omptype && npm run build -w @oh-my-pi/pi-utils && npm run build -w @cloud-pi/utils && npm run build -w @cloud-pi/catalog && npm run build -w @cloud-pi/models && npm run build -w @cloud-pi/pi-ai-adapter && npm run build -w @cloud-pi/tui && npm run build -w @cloud-pi/client-web && npm run build -w @cloud-pi/client-electron",
 		"typecheck": "npm run typecheck --workspaces --if-present",
 		"test": "npm run test:provenance && npm run test --workspaces --if-present",
 		"test:dist": "npm run test:dist -w @cloud-pi/protocol && npm run test:dist -w @cloud-pi/utils && npm run test:dist -w @cloud-pi/tui && npm run test:dist -w @cloud-pi/catalog && npm run test:dist -w @cloud-pi/models && npm run test:dist -w @cloud-pi/pi-ai-adapter",
@@ -21,7 +21,9 @@
 		"example": "npm --prefix packages/tui/examples run",
 		"client": "npm run start -w @cloud-pi/client-tui --",
 		"server": "npm run start -w @cloud-pi/server --",
-		"test:provenance": "node --test scripts/provenance-lib.test.mjs"
+		"test:provenance": "node --test scripts/provenance-lib.test.mjs",
+		"client:web": "npm run dev -w @cloud-pi/client-web",
+		"client:electron": "npm run start -w @cloud-pi/client-electron"
 	},
 	"devDependencies": {
 		"@types/node": "^24.19.2",

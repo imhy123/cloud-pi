@@ -9,6 +9,15 @@ export interface ServerOptions {
 	dir?: string;
 	/** Suppress structured console log mirroring (file logging stays active). */
 	quiet?: boolean;
+	/** Enable serving the static web UI bundle at /ui/. */
+	serveWeb?: boolean;
+	/** Allowed CORS origins for externally hosted static web-ui clients. */
+	corsOrigins?: readonly string[];
+}
+
+export function parseCorsOrigins(raw?: string): string[] {
+	if (!raw) return [];
+	return raw.split(",").map(item => item.trim()).filter(Boolean);
 }
 
 function parseArguments(args: string[]) {
@@ -20,6 +29,8 @@ function parseArguments(args: string[]) {
 			listen: { type: "string" },
 			"agent-dir": { type: "string" },
 			quiet: { type: "boolean", short: "q" },
+			"serve-web": { type: "boolean" },
+			"cors-origin": { type: "string", multiple: true },
 		},
 	});
 }
@@ -51,11 +62,21 @@ export function parseServerArgs(args: string[], env: NodeJS.ProcessEnv = process
 	if (!listen.trim()) {
 		throw new Error("--listen must not be empty");
 	}
+	const cliCors = (values["cors-origin"] ?? []).flatMap(entry => parseCorsOrigins(entry));
+	const envCors = parseCorsOrigins(env.CLOUD_PI_CORS_ORIGINS);
+	const corsOrigins = cliCors.length > 0 ? cliCors : envCors;
+	const serveWeb = values["serve-web"] !== undefined
+		? values["serve-web"]
+		: env.CLOUD_PI_SERVE_WEB !== undefined
+			? /^(1|true|yes|on)$/i.test(env.CLOUD_PI_SERVE_WEB.trim())
+			: undefined;
 	return {
 		command,
 		listen,
 		port,
 		...(dir === undefined ? {} : { dir }),
 		...(values.quiet ? { quiet: true } : {}),
+		...(serveWeb !== undefined ? { serveWeb } : {}),
+		...(corsOrigins.length > 0 ? { corsOrigins } : {}),
 	};
 }

@@ -10,6 +10,16 @@ test("server defaults and CLI overrides", () => {
 	assert.equal(parseServerArgs(["--port", "10241"], { CLOUD_PI_PORT: "10242" }).port, 10241);
 	assert.equal(parseServerArgs(["start", "--quiet"], {}).quiet, true);
 	assert.equal(parseServerArgs(["start", "-q"], {}).quiet, true);
+	assert.equal(parseServerArgs(["start", "--serve-web"], {}).serveWeb, true);
+	assert.equal(parseServerArgs([], { CLOUD_PI_SERVE_WEB: "1" }).serveWeb, true);
+	assert.deepEqual(
+		parseServerArgs(["start", "--cors-origin", "https://web.example.com,https://app.example.com"], {}).corsOrigins,
+		["https://web.example.com", "https://app.example.com"],
+	);
+	assert.deepEqual(
+		parseServerArgs([], { CLOUD_PI_CORS_ORIGINS: "https://static.example.com" }).corsOrigins,
+		["https://static.example.com"],
+	);
 	assert.equal(parseServerArgs([], { CLOUD_PI_PORT: "10242" }).port, 10242);
 	assert.equal(parseServerArgs(["stop"], {}).command, "stop");
 	for (const args of [["restart"], ["start", "extra"], ["--port", "0"], ["--port", "65536"],

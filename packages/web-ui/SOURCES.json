@@ -1,0 +1,1954 @@
+{
+	"origin": "cloud-pi",
+	"upstream": {
+		"repository": "deepseek-harness",
+		"tag": "dsh-v0.2.3-alpha.4",
+		"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
+	},
+	"files": [
+		{
+			"file": "LICENSE",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "PATCHES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "PATCHES_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "README.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "README_cn.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "THIRD-PARTY-NOTICES.md",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "package.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/brand-context.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/chat-projector.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/config-store.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/i18n.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/session-store.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/adapter/transport.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/AppProviders.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI provider composition (brand, theme, i18n)."
+		},
+		{
+			"file": "src/components/WorkspaceShell.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI workspace shell (connection, sidebar, conversation, settings)."
+		},
+		{
+			"file": "src/components/Composer.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/ConnectionScreen.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/ConversationView.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/MessageList.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/SettingsModal.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/Sidebar.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/ToolCard.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/app.module.css",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/components/columns.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/index.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/primitives/AnimatedRows.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/AnimatedRows.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/AnimatedRows.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/AnimatedRows.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Button.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Button.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Button.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Button.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Checkbox.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Checkbox.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Checkbox.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Checkbox.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/CloudPiWordmark.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi wordmark replacing DSH brand art."
+		},
+		{
+			"file": "src/primitives/CodeCard.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/CodeCard.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/CodeFileIcon.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/CodeFileIcon.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/CodeToolbar.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/CodeToolbar.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/CommandText.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/CommandText.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/CommandText.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/CommandText.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ConfigField.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ConfigField.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ConfigField.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ConfigField.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ConnectionIndicator.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ConnectionIndicator.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ConnectionIndicator.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ConnectionIndicator.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DetailDocument.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DetailDocument.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DetailDocument.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DetailDocument.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DiffBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DiffBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DiffBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DiffBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DisclosureRow.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DisclosureRow.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DisclosureRow.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DisclosureRow.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/DraggableImage.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/DraggableImage.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/FileTypeIcon.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/FileTypeIcon.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/FileTypeIcon.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/FileTypeIcon.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/FoldToggle.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/FoldToggle.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/HoverCard.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/HoverCard.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/HoverCard.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/HoverCard.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/HoverCardGroup.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/HoverCardGroup.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ImageLightbox.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ImageLightbox.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ImageLightbox.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ImageLightbox.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ImagePreview.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ImagePreview.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ImagePreview.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ImagePreview.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/InlineEditor.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/InlineEditor.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/InlineEditor.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/InlineEditor.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Input.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Input.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Input.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Input.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/InspectButton.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/InspectButton.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/InspectButton.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/InspectButton.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/JsonTree.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/JsonTree.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/JsonTree.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/JsonTree.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/LinkIcon.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/LinkIcon.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Marquee.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Marquee.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Marquee.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Marquee.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Menu.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Menu.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Menu.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Menu.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/MenuGroup.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/MenuGroup.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/MenuGroup.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/MenuGroup.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/MenuRow.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/MenuRow.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/MenuSurface.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/MenuSurface.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/MenuSurface.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/MenuSurface.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Modal.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Modal.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Modal.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Modal.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/PathLabel.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/PathLabel.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/PathLabel.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/PathLabel.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/PermissionIcon.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/PermissionIcon.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Pill.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Pill.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Pill.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Pill.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/QuotePreview.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/QuotePreview.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/QuotePreview.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/QuotePreview.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ReadBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ReadBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ReadBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ReadBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ReferenceIcon.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ReferenceIcon.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/RiskConfirmation.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/RiskConfirmation.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/RiskConfirmation.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/RiskConfirmation.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/RowDragPreview.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/RowDragPreview.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SearchBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SearchBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SearchBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SearchBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SearchField.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SearchField.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SearchField.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SearchField.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SegmentedControl.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SegmentedControl.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SegmentedControl.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SegmentedControl.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SegmentedTabs.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SegmentedTabs.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SegmentedTabs.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SegmentedTabs.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ShortcutKeys.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ShortcutKeys.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ShortcutKeys.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ShortcutKeys.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SiteGlyph.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SiteGlyph.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/StateDot.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/StateDot.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/StateDot.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/StateDot.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/SubmenuPanel.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/SubmenuPanel.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Switch.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Switch.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Switch.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Switch.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Tag.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Tag.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Tag.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Tag.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/TerminalBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/TerminalBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/TerminalBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/TerminalBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/TextShimmer.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/TextShimmer.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/TextShimmer.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/TextShimmer.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Toast.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Toast.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Toast.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Toast.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Tooltip.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Tooltip.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/Tooltip.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/Tooltip.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/UserMessageBubble.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/UserMessageBubble.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/UserMessageBubble.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/UserMessageBubble.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/WebBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/WebBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/WebBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/WebBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ZoomControls.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ZoomControls.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ZoomControls.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ZoomControls.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ansi.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ansi.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/clipboard.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/clipboard.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/code-file-icon-artwork.manifest.json",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/code-file-icon-artwork.manifest.json",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/code-file-icon-artwork.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/code-file-icon-artwork.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/code-file-types.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/code-file-types.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/code-highlighting.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/code-highlighting.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/code-language.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/util/code-language/src/index.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Copied highlighting extension table with provenance header."
+		},
+		{
+			"file": "src/primitives/css-modules.d.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/css-modules.d.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/darwin-desktop.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/darwin-desktop.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/document-zoom.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/document-zoom.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/file-drag-actions.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/file-drag-actions.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/file-drag.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/util/file-drag/src/index.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Keeps only the DragFileName type needed by primitives."
+		},
+		{
+			"file": "src/primitives/file-size.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/file-size.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/focus.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/focus.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/head-tail-cap.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/head-tail-cap.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/icons/artwork.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/icons/artwork.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/icons/index.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/icons/index.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/icons/props.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/icons/props.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/icons/shared-artwork.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/icons/shared-artwork.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/image-drag.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/image-drag.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/index.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/index.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/input-modality.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/input-modality.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/keyboard-composition.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/keyboard-composition.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/CodeBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/CodeBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/CodeBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/CodeBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/FenceBlocks.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/FenceBlocks.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/JsonBlock.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/JsonBlock.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/JsonBlock.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/JsonBlock.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/MarkdownDelegate.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/MarkdownDelegate.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/MarkdownText.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/MarkdownText.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/MarkdownText.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/MarkdownText.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/cjkFriendlyStrong.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/cjkFriendlyStrong.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/copy-tex.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/copy-tex.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/diff-fence.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/diff-fence.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/file-link.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/file-link.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/highlight.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/highlight.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/incremental.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/incremental.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/katex.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/katex.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/local-image-syntax.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/local-image-syntax.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/math.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/math.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/parse.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/parse.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/plain-text.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/plain-text.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/quote-text.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/quote-text.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/render.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/render.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/useViewportHighlighting.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/useViewportHighlighting.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/markdown/windows-path-destinations.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/markdown/windows-path-destinations.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/menu-submenu-position.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/menu-submenu-position.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/ongoingLoaderClock.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/ongoingLoaderClock.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/overlay-top-margin.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/overlay-top-margin.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/plugin-artwork.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/plugin-artwork.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/pointer-grace.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/pointer-grace.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/relative-time.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/relative-time.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/settings-form/SettingsForm.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/settings-form/SettingsForm.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/settings-form/SettingsForm.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/settings-form/SettingsForm.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/settings-form/fields.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/settings-form/fields.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/settings-form/fields.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/settings-form/fields.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/settings-form/form-model.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/settings-form/form-model.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/tooltip-placement.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/tooltip-placement.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/use-clipboard-copy.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/use-clipboard-copy.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useAnchoredMaxHeight.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useAnchoredMaxHeight.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useDismissOnOutsidePointer.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useDismissOnOutsidePointer.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useMenuSubmenu.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useMenuSubmenu.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useModalLayer.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useModalLayer.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useOngoingLoaderClock.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useOngoingLoaderClock.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/useRowDragPreview.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/useRowDragPreview.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/user-text.module.css",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/user-text.module.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/user-text.tsx",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-primitives/src/client/user-text.tsx",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Rewired internal imports; removed DSH workspace/Cordis dependencies; added provenance header."
+		},
+		{
+			"file": "src/primitives/workspace-path.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/util/workspace-path/src/index.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Keeps only pathPartsOf for PathLabel."
+		},
+		{
+			"file": "src/store/contract.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/store/src/client/contract.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Snapshot/store contract retained; provenance header added."
+		},
+		{
+			"file": "src/store/index.ts",
+			"kind": "adapted",
+			"origin": "deepseek-harness",
+			"source": "packages/client/store/src/client/index.ts",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Replaced zustand/immer engine with a dependency-free observable store; kept defineStore/snapshot semantics."
+		},
+		{
+			"file": "src/theme/index.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "src/theme/styles/Montserrat-OFL.txt",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/Montserrat-OFL.txt",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/base.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/base.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/brand-font.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/brand-font.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/corner-shape.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/corner-shape.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/design-platform.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/design-platform.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/focus.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/focus.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/gradient-shadow-text.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/montserrat-light.woff2",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/montserrat-medium.woff2",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/montserrat-regular.woff2",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/onboarding.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/onboarding.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/scrollbar.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/scrollbar.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "src/theme/styles/shiki.css",
+			"kind": "verbatim",
+			"origin": "deepseek-harness",
+			"source": "packages/client/ui-theme/src/styles/shiki.css",
+			"commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+			"upstreamSha256": null,
+			"changes": "Design tokens/styles/fonts preserved; CSS header only."
+		},
+		{
+			"file": "test/adapter-config.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "test/brand-theme.test.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "test/chat-projector.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "test/markdown.test.tsx",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "test/session-store.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "test/store.test.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "tsconfig.json",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		},
+		{
+			"file": "vitest.config.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi web UI adapter/component, test, or workspace file."
+		}
+	]
+}

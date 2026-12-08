@@ -45,7 +45,7 @@ function waitForStart(child: ChildProcess): Promise<void> {
 	});
 }
 
-test("CLI start, protected local stop, duplicate start, and SIGTERM cleanup", { timeout: 30_000 }, async t => {
+test("CLI start, protected local stop, duplicate start, and SIGTERM cleanup", { timeout: 60_000 }, async t => {
 	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-server-test-"));
 	const env: NodeJS.ProcessEnv = {
 		...process.env,

@@ -4,11 +4,12 @@ A team- and device-shared coding agent: pi's core runs in the cloud, thin client
 locally, and a session can be handed between a laptop and the cloud at any moment.
 
 **Status: early implementation.** The design sections below remain the long-term
-target. The first durable round trip is implemented: the server owns the
-pi-durable Harness, SQLite transcript, scheduling and tool wrappers; the attached
-client owns the selected model request, credentials, workspace and read/write/
-edit/bash execution. Chord carries the authenticated execution and conversation
-contracts.
+target. The durable round trip and the React Web/Electron clients are implemented:
+the server owns the pi-durable Harness, SQLite transcript, scheduling, tool wrappers,
+and the server `models.yml`; a TUI/headless client may own the model request and
+local workspace instead. Web and Electron sessions execute their configured server
+model and tools on the server. Chord carries the authenticated execution and
+conversation contracts.
 
 ## Running the first durable round trip
 
@@ -19,16 +20,31 @@ Authority is split by process:
   processes. It runs pi-ai providers and a local `NodeExecutionEnv`; it does not
   run an agent loop or a second Harness.
 - **Server**: pi-durable Harness, SQLite database, input admission, transcript,
-  generation/tool task scheduling, and the CodingTools wrappers. It has no
-  provider credential and never falls back to a server-local workspace or shell.
+  generation/tool task scheduling, the CodingTools wrappers, and the server
+  `models.yml`. Web/Electron attachments select a configured server model and run
+  tools in the attachment workspace on the server; TUI/headless attachments keep
+  model requests and tool execution on the client.
 
 ```sh
 export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
 npm run build
-npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240
+npm run server -- --agent-dir /tmp/cloud-pi-agent --listen 127.0.0.1 --port 10240 --serve-web
 # another terminal, same token
 npm run client -- --host ws://127.0.0.1:10240
+# or open the web client after the server is running (optional --serve-web)
+open http://127.0.0.1:10240/ui/
+# or launch the Electron client against that server
+npm run client:electron
 ```
+
+`npm run build` also builds `@cloud-pi/client-web` and `@cloud-pi/client-electron`.
+Static web UI hosting at `/ui/` is opt-in via `--serve-web` (or `CLOUD_PI_SERVE_WEB=1`);
+externally hosted static `client-web` SPAs can connect cross-origin by configuring
+`--cors-origin` / `CLOUD_PI_CORS_ORIGINS` (and can skip the first-run setup screen via
+URL query/hash parameters such as `#server=https://host:10240&token=...`).
+Browser (`web`) sessions use server-configured `<agentDir>/models.yml` and server-local
+tool execution, while TUI, headless, and Electron clients share `~/.cloud-pi/client`
+(`models.yml`) and run models and tools locally.
 
 The Chord endpoint is `/chord`. The token is sent in the WebSocket handshake
 `Authorization` header; it is separate from the loopback instance stop token.
@@ -173,7 +189,7 @@ Three properties define the product:
                      │  raw layer → injected layer (promotion)     │
                      └─────────────────────────────────────────────┘
 
-  Clients: pi-tui client · web client · electron/tauri shell (adds local tools + mounts)
+  Clients: pi-tui client · React web client · Electron shell (secure preload + server-executed tools)
 ```
 
 Layers, bottom to top:
@@ -451,7 +467,7 @@ npm run server -- stop
 
 `start` runs in the foreground; invoking the server without a subcommand also starts it.
 The default listener is `127.0.0.1:10240`. HTTP and WebSocket use the same port:
-`GET /health` inspects the Harness, `GET /ui/` serves a placeholder for the future web client,
+`GET /health` inspects the Harness, `GET /ui/` serves the built React web client (`CLOUD_PI_WEB_DIST` overrides the bundle path),
 and `ws://127.0.0.1:10240/` accepts the demo connection. Override addresses with:
 
 ```sh
@@ -521,8 +537,8 @@ All clients consume the same session view model; only rendering differs.
 | Client | Rendering | Notes |
 |---|---|---|
 | Terminal | pi-tui components (`Editor`, `Markdown`, `SelectList`) | pi-tui is a Node/Bun library; cannot run in a browser |
-| Web | React (or similar), same view model | WS only; no local process |
-| Desktop | Electron shell + React (referencing DeepSeek Harness) | adds local tools, mounts, keychain, notifications, partner co-branding |
+| Web | React 19 + Vite (`packages/web-ui`, `apps/client-web`) | WS only; server executes models/tools |
+| Desktop | Electron shell + React renderer (adapted from DeepSeek Harness) | secure preload, tray/update/settings, partner co-branding; server executes models/tools |
 | Mobile (future) | React Native / WebView over WS | same `ConversationMessage` / `ContentBlock` protocol; no local `env.invoke` |
 | IM | Channel messages and replies through an adapter | Telegram/WeChat-style integration; capabilities negotiated per delivery target (§4.5) |
 

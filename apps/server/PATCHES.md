@@ -13,8 +13,13 @@ CodingTools and NodeExecutionEnv are used as npm dependencies.
 - `main.ts`, `runtime/attachment.ts`: diagnostics go to `<agentDir>/logs`; setting
   `CLOUD_PI_LOG_LLM=1` adds an opt-in JSONL record of every complete model request
   and terminal response, including compaction calls.
-- `runtime/remote-env.ts`: cancellation-aware remote filesystem/process methods;
-  no server-local fallback.
+- `runtime/remote-env.ts`: cancellation-aware remote filesystem/process methods for
+  TUI/headless attachments.
+- `runtime/manager.ts`, `runtime/attachment.ts`: web/Electron attachments use the
+  server `models.yml` provider and a server-local `NodeExecutionEnv`; TUI/headless
+  attachments keep client-side model/tool execution.
+- `http-server.ts`: serves `@cloud-pi/client-web` at `/ui/` with SPA fallback and
+  issues one-time `/auth/ws-ticket` values for browser WebSocket upgrades.
 - `agent/client-provider.ts`: stable client-qualified model identity, independent
   of ephemeral attachment IDs. Harness scheduling starts after provider attachment.
 - `models/service.ts`, `models/providers.ts`: server-owned `<agentDir>/models.yml`

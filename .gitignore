@@ -39,3 +39,7 @@ demo/
 /references/
 PLAN.md
 TODOS.md
+
+# generated electron bundles and packaging output
+apps/client-electron/lib/
+apps/client-electron/release/

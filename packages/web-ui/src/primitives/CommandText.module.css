@@ -1,0 +1,14 @@
+/* cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/CommandText.module.css
+ * (commit da0d9842537f; dsh-v0.2.3-alpha.4). */
+.text {
+  display: block;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: var(--dsl-command-whitespace, pre);
+  overflow-wrap: anywhere;
+}
+
+.text:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}

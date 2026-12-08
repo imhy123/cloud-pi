@@ -156,7 +156,17 @@ export class Attachment implements ModelExchange {
 		this.#serverVersion = request.serverVersion ?? "0.0.1";
 		this.#serverModels = request.serverModels ?? [];
 		this.#serverSettings = request.serverSettings ?? {};
-		this.modelRef = installClientProvider(models, this.clientId, request.descriptor, this);
+		const acceptsLocalModels = request.clientCommands.accepts.includes("model.invoke");
+		const clientHasActiveModel = request.clientModels.some(
+			model => model.provider === request.descriptor.provider && model.id === request.descriptor.id,
+		);
+		const serverModel = models.getModel(request.descriptor.provider, request.descriptor.id);
+		if (!acceptsLocalModels || (!clientHasActiveModel && serverModel)) {
+			if (!serverModel) throw new Error(`server model not found: ${request.descriptor.provider}/${request.descriptor.id}`);
+			this.modelRef = { provider: serverModel.provider, modelId: serverModel.id };
+		} else {
+			this.modelRef = installClientProvider(models, this.clientId, request.descriptor, this);
+		}
 	}
 
 	#helloRequestId: string;
