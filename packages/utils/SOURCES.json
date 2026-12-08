@@ -110,6 +110,15 @@
 			"changes": "Original cloud-pi logger facade; delegates levels, context, and file output to the vendored oh-my-pi logger."
 		},
 		{
+			"file": "src/redact.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Original cloud-pi platform-neutral redaction helpers for LLM wire headers, URLs, and binary payloads."
+		},
+		{
 			"file": "test/logger.test.ts",
 			"kind": "new",
 			"origin": "new",

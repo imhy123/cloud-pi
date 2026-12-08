@@ -28,6 +28,7 @@
 	"dependencies": {
 		"@cloud-pi/catalog": "0.0.1",
 		"@cloud-pi/models": "0.0.1",
+		"@cloud-pi/utils": "0.0.1",
 		"@earendil-works/pi-ai": "1.7.0"
 	},
 	"devDependencies": {

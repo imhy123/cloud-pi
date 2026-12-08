@@ -12,6 +12,7 @@ import type {
 import { createModels } from "@earendil-works/pi-ai/models";
 import type { ModelsRegistry } from "@cloud-pi/models";
 import {
+	ADAPTER_OBSERVER_KEY,
 	apiStreams,
 	createAdaptedProvider,
 	prepareStreamInvocation,
@@ -20,6 +21,7 @@ import {
 	type AdapterModelEntry,
 } from "./adapter.ts";
 import { assertSupportedCompat } from "./compat.ts";
+import type { AdapterObserver } from "./observer.ts";
 
 interface IndexedSnapshotModel {
 	readonly entry: AdapterModelEntry;
@@ -150,6 +152,7 @@ export class PiAiSnapshotStore {
 		callOptions: Record<string, unknown> | undefined,
 		simple: boolean,
 		onResponse?: (response: ProviderResponse) => void,
+		observer?: AdapterObserver,
 	): AssistantMessageEventStream {
 		const snapshot = this.#current;
 		const indexed = snapshot.entries.get(modelIndexKey(provider, modelId));
@@ -157,6 +160,9 @@ export class PiAiSnapshotStore {
 			throw new Error(`Model "${provider}/${modelId}" is not available in the active snapshot`);
 		}
 		const { requestContext, mergedOptions } = prepareStreamInvocation(indexed.entry.model, context, callOptions, onResponse);
+		if (observer) {
+			(mergedOptions as Record<PropertyKey, unknown>)[ADAPTER_OBSERVER_KEY] = observer;
+		}
 		return simple
 			? snapshot.models.streamSimple(indexed.model, requestContext, mergedOptions as never)
 			: snapshot.models.stream(indexed.model, requestContext, mergedOptions as never);

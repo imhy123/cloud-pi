@@ -1,4 +1,5 @@
 // cloud-pi: new file. Shared @cloud-pi/models -> @earendil-works/pi-ai provider & execution adapter.
+import { randomUUID } from "node:crypto";
 import type {
 	Api,
 	AssistantMessageEventStream,
@@ -26,9 +27,13 @@ import {
 	mergePayloadBody,
 } from "./compat.ts";
 import { isSupportedExecutionApi, type SupportedExecutionApi } from "./drift-gate.ts";
+import { createObservingFetch, observeEventStream, type AdapterObserver } from "./observer.ts";
 
 // Sentinel API key used to satisfy pi-ai SDK auth checks on keyless / authHeader:false endpoints.
 export const NO_AUTOMATIC_AUTH = "cloud-pi-keyless-placeholder";
+
+// Non-serializable per-request observer symbol passed through pi-ai call options.
+export const ADAPTER_OBSERVER_KEY: unique symbol = Symbol.for("cloud-pi.adapter.observer") as never;
 
 // Structural model entry shared by client-tui and server model services.
 export interface AdapterModelEntry {
@@ -43,6 +48,7 @@ export interface AdapterModelEntry {
 // Optional hooks for provider construction.
 export interface AdaptedProviderOptions {
 	readonly authSource?: string;
+	readonly observer?: AdapterObserver;
 }
 
 // Resolve the pi-ai lazy stream adapter for a supported API name.
@@ -121,6 +127,8 @@ function preparePerRequestInvocation(
 	effectiveModel: Model<Api>;
 	effectiveOptions: Record<string, unknown>;
 	strictMode: unknown;
+	requestId: string;
+	observer?: AdapterObserver;
 } {
 	const full = entry.model;
 	const requestedReasoning = options?.reasoning ?? options?.reasoningEffort ?? full.thinking?.defaultLevel;
@@ -151,6 +159,18 @@ function preparePerRequestInvocation(
 		? options.onPayload as (payload: unknown, model: Model<Api>) => unknown
 		: undefined;
 	const baseFetch = typeof options?.fetch === "function" ? options.fetch as typeof fetch : fetch;
+	const observer = (options as { [ADAPTER_OBSERVER_KEY]?: AdapterObserver } | undefined)?.[ADAPTER_OBSERVER_KEY];
+	const requestId = typeof options?.requestId === "string" && options.requestId ? options.requestId : randomUUID();
+	let lastWirePayload: unknown;
+	const strippedFetch = createKeylessStrippingFetch(baseFetch);
+	const effectiveFetch = observer && (observer.onWireRequest || observer.onWireResponse)
+		? createObservingFetch(
+			strippedFetch,
+			{ requestId, provider: entry.provider, modelId: entry.id, api: entry.api },
+			observer,
+			() => lastWirePayload,
+		)
+		: strippedFetch;
 
 	const effectiveOptions: Record<string, unknown> = {
 		...(budgets ? { thinkingBudgets: budgets } : {}),
@@ -163,17 +183,20 @@ function preparePerRequestInvocation(
 				? applyOpenAIWireCompat(payload, source)
 				: payload;
 			const merged = extraBody ? mergePayloadBody(translated, extraBody) : translated;
-			return userOnPayload ? userOnPayload(merged, model) : merged;
+			const finalPayload = userOnPayload ? userOnPayload(merged, model) : merged;
+			lastWirePayload = finalPayload;
+			return finalPayload;
 		},
-		fetch: createKeylessStrippingFetch(baseFetch),
+		fetch: effectiveFetch,
 	};
-	return { effectiveModel, effectiveOptions, strictMode: source?.toolStrictMode };
+	return { effectiveModel, effectiveOptions, strictMode: source?.toolStrictMode, requestId, observer };
 }
 
-// Wrap a pi-ai ProviderStreams adapter so per-request compat, wire translation, and keyless stripping run lazily.
+// Wrap a pi-ai ProviderStreams adapter so per-request compat, wire translation, keyless stripping, and observation run lazily.
 function wrapProviderStreams(
 	adapter: ProviderStreams,
 	entriesByRequestId: ReadonlyMap<string, AdapterModelEntry>,
+	providerObserver?: AdapterObserver,
 ): ProviderStreams {
 	const invoke = (
 		simple: boolean,
@@ -187,7 +210,14 @@ function wrapProviderStreams(
 				? adapter.streamSimple(requestModel, context, options as never)
 				: adapter.stream(requestModel, context, options as never);
 		}
-		const { effectiveModel, effectiveOptions, strictMode } = preparePerRequestInvocation(entry, requestModel, options);
+		const mergedCallOptions = providerObserver && !(options && ADAPTER_OBSERVER_KEY in options)
+			? { ...(options ?? {}), [ADAPTER_OBSERVER_KEY]: providerObserver }
+			: options;
+		const { effectiveModel, effectiveOptions, strictMode, requestId, observer } = preparePerRequestInvocation(
+			entry,
+			requestModel,
+			mergedCallOptions,
+		);
 		const effectiveContext = {
 			...context,
 			messages: context.messages.map(message =>
@@ -195,9 +225,28 @@ function wrapProviderStreams(
 					? { ...message, toolsAdded: mapToolsForStrictMode(message.toolsAdded, strictMode) }
 					: message),
 		} as Parameters<ProviderStreams["stream"]>[1];
-		return simple
+		const startedAt = Date.now();
+		if (observer?.onRequest) {
+			try {
+				observer.onRequest({
+					requestId,
+					provider: entry.provider,
+					modelId: entry.id,
+					api: entry.api,
+					simple,
+					options: sanitizeCallOptionsForObserver(options),
+					context: effectiveContext,
+				});
+			} catch {
+				// Diagnostics must never break provider streaming.
+			}
+		}
+		const stream = simple
 			? adapter.streamSimple(effectiveModel, effectiveContext, effectiveOptions as never)
 			: adapter.stream(effectiveModel, effectiveContext, effectiveOptions as never);
+		return observer
+			? observeEventStream(stream, { requestId, provider: entry.provider, modelId: entry.id, startedAt }, observer)
+			: stream;
 	};
 
 	return {
@@ -208,6 +257,16 @@ function wrapProviderStreams(
 			return invoke(true, requestModel, context, options as Record<string, unknown> | undefined);
 		},
 	};
+}
+
+function sanitizeCallOptionsForObserver(options: Record<string, unknown> | undefined): Record<string, unknown> {
+	if (!options) return {};
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(options)) {
+		if (typeof value === "function" || key === "signal" || key === "fetch" || key === "apiKey" || key === "headers") continue;
+		out[key] = value;
+	}
+	return out;
 }
 
 // Create a pi-ai Provider for one configured provider group with lazy credential resolution.
@@ -231,7 +290,7 @@ export function createAdaptedProvider(
 		if (!apiMap[entry.api]) {
 			const adapter = apiStreams(entry.api);
 			if (!adapter) throw new Error(`unsupported model API: ${entry.api}`);
-			apiMap[entry.api] = wrapProviderStreams(adapter, entriesByRequestId);
+			apiMap[entry.api] = wrapProviderStreams(adapter, entriesByRequestId, options.observer);
 		}
 	}
 	return createProvider({

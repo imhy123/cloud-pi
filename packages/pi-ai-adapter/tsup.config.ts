@@ -8,5 +8,5 @@ export default defineConfig({
 	clean: true,
 	dts: true,
 	sourcemap: true,
-	external: ["@cloud-pi/catalog", "@cloud-pi/models", /^@earendil-works\/pi-ai(\/.*)?$/],
+	external: ["@cloud-pi/catalog", "@cloud-pi/models", "@cloud-pi/utils", /^@earendil-works\/pi-ai(\/.*)?$/],
 });

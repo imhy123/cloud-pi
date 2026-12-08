@@ -16,7 +16,8 @@ research-phase part of cloud-pi.
 
 - `packages/*` — workspace packages; `packages/tui` is `@cloud-pi/tui`,
   `packages/catalog` is `@cloud-pi/catalog`, `packages/models` is
-  `@cloud-pi/models`, and `packages/protocol` is `@cloud-pi/protocol`.
+  `@cloud-pi/models`, `packages/protocol` is `@cloud-pi/protocol`, and
+  `packages/pi-ai-adapter` is `@cloud-pi/pi-ai-adapter`.
 - `packages/vendor/omp/*` — private Node.js workspaces vendoring the shared
   `@oh-my-pi/pi-utils` and `@oh-my-pi/omptype` dependency closure.
 - `packages/utils` — original cloud-pi utilities; the root entry is platform-neutral,
@@ -83,6 +84,14 @@ headers remain authoritative for individual files and exceptions.
 | `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
 | client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
 | `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.7.0 dependencies, not vendored source |
+| Future desktop Electron shell & React UI | DeepSeek Harness (`dsh`) `apps/desktop` and selected `packages/client/ui-*` patterns | selective architectural/UI reference only; no Cordis runtime; consumes `@cloud-pi/protocol` directly |
+
+Partner distributions (server, CLI, Electron, future mobile) must remain
+zero-fork via declarative brand/bundle manifests (`cloud-pi.brand.yaml` and
+`BrandConfig` injection, including configurable auto-update feeds per install
+method). `cloud-pi` stays the primary product identity; partner branding
+(partner name, logo, icon, theme, bundled capabilities) is additive/co-branded
+on top of it (following the `Welcome` component pattern in `client-tui`).
 
 New cloud-pi code must not acquire an upstream attribution merely because it
 imports a migrated package. Conversely, copied fragments must not lose their

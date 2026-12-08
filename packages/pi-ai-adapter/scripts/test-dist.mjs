@@ -18,6 +18,8 @@ try {
 	cpSync(path.join(repoRoot, "packages/catalog/package.json"), path.join(temp, "node_modules/@cloud-pi/catalog/package.json"));
 	cpSync(path.join(repoRoot, "packages/models/dist"), path.join(temp, "node_modules/@cloud-pi/models/dist"), { recursive: true });
 	cpSync(path.join(repoRoot, "packages/models/package.json"), path.join(temp, "node_modules/@cloud-pi/models/package.json"));
+	cpSync(path.join(repoRoot, "packages/utils/dist"), path.join(temp, "node_modules/@cloud-pi/utils/dist"), { recursive: true });
+	cpSync(path.join(repoRoot, "packages/utils/package.json"), path.join(temp, "node_modules/@cloud-pi/utils/package.json"));
 	writeFileSync(path.join(temp, "package.json"), JSON.stringify({ type: "module", private: true }));
 	const smoke = `
 		import assert from "node:assert/strict";

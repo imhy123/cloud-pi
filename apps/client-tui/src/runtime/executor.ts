@@ -6,7 +6,7 @@ import type { ProviderResponse } from "@earendil-works/pi-ai";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { ExecutionError, FileError } from "@earendil-works/pi-durable/env";
 import type { ModelsRegistry } from "@cloud-pi/models";
-import { classifyModelError, createIdleWatchdog } from "@cloud-pi/pi-ai-adapter";
+import { classifyModelError, createIdleWatchdog, type AdapterObserver } from "@cloud-pi/pi-ai-adapter";
 import {
 	DEFAULT_CLIENT_COMMANDS,
 	DEFAULT_CLIENT_TOOLS,
@@ -17,6 +17,7 @@ import {
 	type DisplayCapabilities,
 	type ModelErrorMeta,
 	type ModelInfo,
+	type ModelWireTrace,
 	type PeerCommandCapabilities,
 	type RuntimeCommand,
 	type RuntimeReply,
@@ -294,15 +295,43 @@ export class ClientExecutor {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let lastResponse: ProviderResponse | undefined;
 		let terminalErrorMeta: ModelErrorMeta | undefined;
+		let pendingWireTrace: ModelWireTrace | undefined;
+		const wireObserver: AdapterObserver | undefined = op.payload.traceWire
+			? {
+				onWireRequest(event) {
+					pendingWireTrace = {
+						...pendingWireTrace,
+						request: {
+							method: event.method,
+							url: event.url,
+							headers: event.headers,
+							...(event.body !== undefined ? { body: event.body } : {}),
+						},
+					};
+				},
+				onWireResponse(event) {
+					pendingWireTrace = {
+						...pendingWireTrace,
+						response: {
+							status: event.status,
+							headers: event.headers,
+							durationMs: event.durationMs,
+						},
+					};
+				},
+			}
+			: undefined;
 		const flush = async (final = false) => {
 			if (timer) {
 				clearTimeout(timer);
 				timer = undefined;
 			}
-			if (batch.length === 0 && !final) return;
+			if (batch.length === 0 && !final && !pendingWireTrace) return;
 			const events = batch;
 			batch = [];
 			batchBytes = 0;
+			const wireTrace = pendingWireTrace;
+			pendingWireTrace = undefined;
 			const currentSeq = seq++;
 			const reply: RuntimeReply = {
 				version: PROTOCOL_VERSION,
@@ -315,6 +344,7 @@ export class ClientExecutor {
 				payload: {
 					events,
 					...(final && terminalErrorMeta ? { errorMeta: terminalErrorMeta } : {}),
+					...(wireTrace ? { wireTrace } : {}),
 				},
 			};
 			await sender.send(reply, async item => {
@@ -353,6 +383,7 @@ export class ClientExecutor {
 				{ ...(op.payload.options as Record<string, unknown>), signal: watchdog.signal },
 				op.payload.simple,
 				response => { lastResponse = response; },
+				wireObserver,
 			);
 			iterator = stream[Symbol.asyncIterator]();
 			while (true) {

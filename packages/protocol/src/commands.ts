@@ -193,6 +193,29 @@ export const HelloReplySchema = replyEnvelope("hello", HelloReplyPayloadSchema);
 // 2. model.invoke (streaming model invocation)
 // ---------------------------------------------------------------------------
 
+export const ModelWireRequestTraceSchema = obj({
+	method: BoundedString,
+	url: Text,
+	headers: map(ShortText),
+	body: opt(Json),
+});
+
+export const ModelWireResponseTraceSchema = obj({
+	status: int({ min: 0, max: 999 }),
+	headers: map(ShortText),
+	durationMs: int({ min: 0 }),
+});
+
+// Sanitized wire-level HTTP trace optionally returned by a client tunnel when traceWire=true.
+export const ModelWireTraceSchema = obj({
+	request: opt(ModelWireRequestTraceSchema),
+	response: opt(ModelWireResponseTraceSchema),
+});
+
+export type ModelWireRequestTrace = Static<typeof ModelWireRequestTraceSchema>;
+export type ModelWireResponseTrace = Static<typeof ModelWireResponseTraceSchema>;
+export type ModelWireTrace = Static<typeof ModelWireTraceSchema>;
+
 export const ModelInvokeCommandPayloadSchema = obj({
 	opId: Id,
 	provider: BoundedString,
@@ -200,11 +223,13 @@ export const ModelInvokeCommandPayloadSchema = obj({
 	context: Json,
 	options: Json,
 	simple: bool(),
+	traceWire: opt(bool()),
 });
 
 export const ModelInvokeReplyPayloadSchema = obj({
 	events: arr(Json, { max: 256 }),
 	errorMeta: opt(ModelErrorMetaSchema),
+	wireTrace: opt(ModelWireTraceSchema),
 });
 
 export const ModelInvokeCommandSchema = commandEnvelope("model.invoke", ModelInvokeCommandPayloadSchema);

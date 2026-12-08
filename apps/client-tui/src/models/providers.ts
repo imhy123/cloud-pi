@@ -7,6 +7,7 @@ import {
 	assertSupportedCompat,
 	isSupportedExecutionApi,
 	type AdapterModelEntry,
+	type AdapterObserver,
 	type PiAiModelsSnapshot,
 	type SkippedModel,
 } from "@cloud-pi/pi-ai-adapter";
@@ -27,6 +28,7 @@ export interface ClientProviders {
 		options: Record<string, unknown> | undefined,
 		simple: boolean,
 		onResponse?: (response: ProviderResponse) => void,
+		observer?: AdapterObserver,
 	): AssistantMessageEventStream;
 }
 
@@ -52,7 +54,7 @@ export function createClientProviders(
 		skippedModels: snapshot.skippedModels,
 		store,
 		snapshot,
-		stream: (provider, modelId, context, options, simple, onResponse) =>
-			store.stream(provider, modelId, context, options, simple, onResponse),
+		stream: (provider, modelId, context, options, simple, onResponse, observer) =>
+			store.stream(provider, modelId, context, options, simple, onResponse, observer),
 	};
 }

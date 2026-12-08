@@ -1,5 +1,6 @@
 // cloud-pi: new file. Public entrypoint for @cloud-pi/pi-ai-adapter.
 export {
+	ADAPTER_OBSERVER_KEY,
 	NO_AUTOMATIC_AUTH,
 	apiStreams,
 	createAdaptedProvider,
@@ -10,6 +11,17 @@ export {
 	type AdapterModelEntry,
 	type SingleModelExecution,
 } from "./adapter.ts";
+export {
+	createObservingFetch,
+	extractUsageSummary,
+	observeEventStream,
+	type AdapterObserver,
+	type AdapterRequestEvent,
+	type AdapterResponseEvent,
+	type AdapterUsageSummary,
+	type AdapterWireRequestEvent,
+	type AdapterWireResponseEvent,
+} from "./observer.ts";
 export {
 	OPENAI_WIRE_COMPAT,
 	SPECIAL_COMPAT,

@@ -522,15 +522,26 @@ All clients consume the same session view model; only rendering differs.
 |---|---|---|
 | Terminal | pi-tui components (`Editor`, `Markdown`, `SelectList`) | pi-tui is a Node/Bun library; cannot run in a browser |
 | Web | React (or similar), same view model | WS only; no local process |
-| Desktop | electron/tauri wrapping the web view | adds local tools, mounts, keychain, notifications |
+| Desktop | Electron shell + React (referencing DeepSeek Harness) | adds local tools, mounts, keychain, notifications, partner co-branding |
+| Mobile (future) | React Native / WebView over WS | same `ConversationMessage` / `ContentBlock` protocol; no local `env.invoke` |
 | IM | Channel messages and replies through an adapter | Telegram/WeChat-style integration; capabilities negotiated per delivery target (§4.5) |
 
 Shared code as TypeScript packages: `protocol` (record types), `client` (command correlation,
 event subscription), `view-model` (event reducer), plus per-platform renderers.
 
-Tauri note: the core is Node/TypeScript, so a Rust front end parses the same JSONL by hand or
-runs a Node sidecar. Electron gets the exported `RpcClient` almost for free (swap spawn/stdio
-for a socket).
+### Desktop (Electron) direction: selective DSH reference
+
+The desktop client targets **Electron + React + `electron-builder`**, referencing
+**DeepSeek Harness (`dsh`)** rather than `opencode` (which relies on Bun, Effect, and SolidJS):
+
+- **What we adopt from DSH**: Electron shell architecture (`apps/desktop` window/tray/preload
+  isolation, `electron-builder` packaging and signing workflows) and React UI patterns
+  (`ui-primitives`, `ui-theme`, `ui-chat`, `ui-tool`, `ui-sidebar-*`, and `ui-brand-official`
+  for additive partner branding slots).
+- **What we do not adopt**: Cordis plugin orchestration (`cordis.yml`, `script-realm`, and DSH's
+  60+ Cordis client plugins). The Electron main process reuses cloud-pi's own
+  `@cloud-pi/protocol`, `@cloud-pi/models`, `@cloud-pi/pi-ai-adapter`, and `ClientExecutor`,
+  while the React renderer consumes typed `ConversationMessage` / `ContentBlock[]` directly.
 
 ### OpenTUI as a recorded fallback, not the plan
 
@@ -696,6 +707,37 @@ from packages at any time; memory cannot be rebuilt at all. It needs backup and 
 attention even when it starts as dumb storage — SQLite is enough initially (oh-my-pi's `mnemopi`
 backend is the reference shape); vector search is not a requirement until retrieval demonstrably
 outgrows SQL.
+
+### 8.4 Zero-fork partner customization, multi-target packaging, and auto-update
+
+Partners and teams must be able to assemble customized distributions **without cloning or
+forking cloud-pi source code**. This applies uniformly across **Server**, **CLI (TUI)**,
+**Desktop (Electron)**, and future **Mobile** targets:
+
+- **Declarative brand & bundle manifest (`cloud-pi.brand.yaml`)**: specifies `appId`,
+  `productName`, `cliName`, partner logo/icon assets, theme overrides, default server URL,
+  bundled `skills/`, server/client tool plugins (server tools via `pi-durable` extensions;
+  client tools via protocol `tool.invoke`), platform-keyed binaries/scripts
+  (`bin/${platform}-${arch}/` injected into child-process `PATH` at runtime), and custom
+  update feed endpoints.
+- **Additive co-branding (`cloud-pi` first)**: `cloud-pi` remains the primary product identity
+  (following the `Welcome` component pattern in `client-tui`), while partner name, logo, icon,
+  theme, and default endpoints are layered in via an injected `BrandConfig`.
+- **Assembly without source builds**: a published `@cloud-pi/packager` CLI merges partner
+  assets, `brand.json`, and bundled payloads into prebuilt official artifacts (repackaging
+  Electron via `electron-builder`, CLI tarballs/packages, or a server Docker overlay image).
+- **Install-method-aware auto-update** (aligned with `oh-my-pi`'s `update-cli.ts` /
+  `npm-registry.ts` and `opencode`): the updater inspects how the binary/CLI was installed and
+  routes updates to the owning manager using the partner's configured update source:
+
+| Install method | Detection | Update strategy |
+|---|---|---|
+| **npm / pnpm / yarn** | Resolved binary sits under global `npm prefix -g` / `node_modules` shim | Resolve registry + auth from `.npmrc` (or brand override) and run the package manager (`npm i -g <pkg>@latest`); never overwrite files in place |
+| **Homebrew** | Resolved path points into `brew --prefix <formula>` / `Cellar` | Delegate to `brew upgrade <tap>/<formula>`; never mutate Cellar directly |
+| **Install script / standalone binary** | Plain executable outside package-manager prefixes | Fetch signed binary + checksum from the configured release feed and atomically swap |
+| **Nix / mise / OS package manager** | Immutable store or version-manager shim detected | Report the new version and print the exact manager upgrade command without mutating |
+| **Electron desktop** | Packaged app bundle | `electron-updater` against the brand's configured feed URL (`latest.yml` / `latest-mac.yml`) with signature check |
+| **Mobile (future)** | App store / enterprise MDM bundle | Store or enterprise MDM release channel configured in the brand manifest |
 
 ---
 

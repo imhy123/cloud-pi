@@ -93,7 +93,7 @@ test("model exchange logging records the complete request and terminal response"
 	const registry = createRegistry();
 	registry.install(CodingTools);
 	const harness = await Harness.open(new MemoryStorage(), { models, registry }, BACKGROUND_CONTEXT);
-	configureModelExchangeLog({ directory, enabled: true });
+	configureModelExchangeLog({ directory, level: "wire" });
 	t.after(async () => {
 		closeModelExchangeLog();
 		await harness.close(BACKGROUND_CONTEXT);
@@ -115,6 +115,7 @@ test("model exchange logging records the complete request and terminal response"
 	const queued = await manager.next(attached.payload.attachmentId, attached.payload.epoch, 100, 10);
 	const operation = queued.commands.find(entry => entry.command === "model.invoke");
 	assert.ok(operation && operation.command === "model.invoke");
+	assert.equal(operation.payload.traceWire, true);
 	const assistant: AssistantMessage = {
 		role: "assistant",
 		content: [{ type: "text", text: "world" }],
@@ -144,19 +145,35 @@ test("model exchange logging records the complete request and terminal response"
 		sender: "client",
 		seq: 0,
 		final: true,
-		payload: { events },
+		payload: {
+			events,
+			wireTrace: {
+				request: {
+					method: "POST",
+					url: "http://127.0.0.1:1/v1/chat/completions",
+					headers: { authorization: "[REDACTED]", "content-type": "application/json" },
+					body: { model: "m" },
+				},
+				response: {
+					status: 200,
+					headers: { "content-type": "text/event-stream" },
+					durationMs: 12,
+				},
+			},
+		},
 	}] as unknown as RuntimeReply[]);
 	flushModelExchangeLog();
 	const file = readdirSync(directory).find(name => name.startsWith("llm."));
 	assert.ok(file);
-	const records = readFileSync(join(directory, file), "utf8").trim().split("\n").map(line => JSON.parse(line) as ModelLogRecord);
-	assert.equal(records.length, 2);
-	assert.equal(records[0]?.event, "request");
+	const records = readFileSync(join(directory, file), "utf8").trim().split("\n").map(line => JSON.parse(line) as ModelLogRecord & { event: string; usage?: { totalTokens: number }; chunkCount?: number; ttfbMs?: number });
+	assert.deepEqual(records.map(r => r.event), ["request", "wire_request", "wire_response", "response"]);
 	assert.equal(records[0]?.requestId, operation.requestId);
 	assert.equal(records[0]?.context?.messages?.[0]?.content, "hello");
-	assert.equal(records[1]?.event, "response");
-	assert.equal(records[1]?.status, "done");
-	const block = records[1]?.message?.content[0];
+	assert.equal(records[3]?.status, "done");
+	assert.equal(records[3]?.usage?.totalTokens, 2);
+	assert.equal(records[3]?.chunkCount, 2);
+	assert.equal(typeof records[3]?.ttfbMs, "number");
+	const block = records[3]?.message?.content[0];
 	assert.ok(block?.type === "text");
 	assert.equal(block.text, "world");
 	manager.close();

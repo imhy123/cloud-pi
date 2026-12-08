@@ -21,7 +21,14 @@ import {
 	type SessionTarget,
 } from "@cloud-pi/protocol";
 import { ExecutionError } from "@earendil-works/pi-durable/env";
-import { logModelRequest, logModelResponse } from "@cloud-pi/utils/node";
+import { extractUsageSummary } from "@cloud-pi/pi-ai-adapter";
+import {
+	getModelExchangeLogLevel,
+	logModelRequest,
+	logModelResponse,
+	logModelWireRequest,
+	logModelWireResponse,
+} from "@cloud-pi/utils/node";
 import { installClientProvider, serializeModelOptions, type ModelExchange } from "../agent/client-provider.ts";
 
 const MODEL_RESULT_TIMEOUT_MS = 30 * 60_000;
@@ -47,7 +54,10 @@ interface PendingModel {
 	settled: boolean;
 	provider: string;
 	modelId: string;
+	api: string;
 	startedAt: number;
+	firstChunkAt?: number;
+	chunkCount: number;
 	cleanup?(): void;
 	started?: boolean;
 }
@@ -357,10 +367,13 @@ export class Attachment implements ModelExchange {
 			settled: false,
 			provider: this.descriptor.provider,
 			modelId: this.descriptor.id,
+			api: this.descriptor.api,
 			startedAt,
+			chunkCount: 0,
 			cleanup: () => signal.removeEventListener("abort", onAbort),
 		});
 		signal.addEventListener("abort", onAbort, { once: true });
+		const traceWire = getModelExchangeLogLevel() === "wire";
 		try {
 			this.#enqueue({
 				version: PROTOCOL_VERSION,
@@ -375,6 +388,7 @@ export class Attachment implements ModelExchange {
 					context: wireContext,
 					options: serializedOptions,
 					simple,
+					...(traceWire ? { traceWire: true } : {}),
 				},
 			});
 			logModelRequest({
@@ -455,6 +469,34 @@ export class Attachment implements ModelExchange {
 					throw new Error("Out-of-order model event batch");
 				}
 				pending.lastSeq = seq;
+				const conversationId = this.conversation === undefined ? undefined : String(this.conversation.id);
+				const wireTrace = reply.payload.wireTrace;
+				if (wireTrace?.request) {
+					logModelWireRequest({
+						requestId: reply.requestId,
+						attachmentId: this.id,
+						...(conversationId !== undefined ? { conversationId } : {}),
+						provider: pending.provider,
+						modelId: pending.modelId,
+						api: pending.api,
+						method: wireTrace.request.method,
+						url: wireTrace.request.url,
+						headers: wireTrace.request.headers,
+						...(wireTrace.request.body !== undefined ? { body: wireTrace.request.body } : {}),
+					});
+				}
+				if (wireTrace?.response) {
+					logModelWireResponse({
+						requestId: reply.requestId,
+						attachmentId: this.id,
+						...(conversationId !== undefined ? { conversationId } : {}),
+						provider: pending.provider,
+						modelId: pending.modelId,
+						status: wireTrace.response.status,
+						headers: wireTrace.response.headers,
+						durationMs: wireTrace.response.durationMs,
+					});
+				}
 				for (const event of reply.payload.events as AssistantMessageEvent[]) {
 					if (!event || typeof event !== "object" || typeof event.type !== "string"
 						|| !["start", "text_start", "text_delta", "text_end", "thinking_start", "thinking_delta", "thinking_end", "toolcall_start", "toolcall_delta", "toolcall_end", "done", "error"].includes(event.type)) {
@@ -465,6 +507,13 @@ export class Attachment implements ModelExchange {
 						this.#settleModelError(reply.requestId, "Model event arrived before start");
 						throw new Error("Model event arrived before start");
 					}
+					pending.chunkCount++;
+					if (
+						pending.firstChunkAt === undefined
+						&& (event.type === "text_delta" || event.type === "thinking_delta" || event.type === "toolcall_delta" || event.type === "done")
+					) {
+						pending.firstChunkAt = Date.now();
+					}
 					if (event.type === "start") {
 						if (pending.started) {
 							this.#settleModelError(reply.requestId, "Duplicate model start");
@@ -473,13 +522,18 @@ export class Attachment implements ModelExchange {
 						pending.started = true;
 					}
 					if (event.type === "done") {
+						const usage = extractUsageSummary(event.message);
 						logModelResponse({
 							requestId: reply.requestId,
 							attachmentId: this.id,
+							...(conversationId !== undefined ? { conversationId } : {}),
 							provider: pending.provider,
 							modelId: pending.modelId,
 							status: "done",
 							durationMs: Date.now() - pending.startedAt,
+							...(pending.firstChunkAt !== undefined ? { ttfbMs: pending.firstChunkAt - pending.startedAt } : {}),
+							chunkCount: pending.chunkCount,
+							...(usage ? { usage } : {}),
 							message: event.message,
 						});
 					} else if (event.type === "error") {
@@ -487,13 +541,18 @@ export class Attachment implements ModelExchange {
 							this.#settleModelError(reply.requestId, "Invalid model error event");
 							throw new Error("Invalid model error event");
 						}
+						const usage = extractUsageSummary(event.error);
 						logModelResponse({
 							requestId: reply.requestId,
 							attachmentId: this.id,
+							...(conversationId !== undefined ? { conversationId } : {}),
 							provider: pending.provider,
 							modelId: pending.modelId,
 							status: "error",
 							durationMs: Date.now() - pending.startedAt,
+							...(pending.firstChunkAt !== undefined ? { ttfbMs: pending.firstChunkAt - pending.startedAt } : {}),
+							chunkCount: pending.chunkCount,
+							...(usage ? { usage } : {}),
 							message: event.error,
 							detail: typeof event.error.errorMessage === "string" ? event.error.errorMessage : "client reported model error",
 							...(reply.payload.errorMeta ? { errorMeta: reply.payload.errorMeta } : {}),

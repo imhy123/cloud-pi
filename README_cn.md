@@ -426,12 +426,24 @@ hello 演示，原 WebSocket 路径明确返回升级错误。客户端本地模
 |---|---|---|
 | 终端 | pi-tui 组件（`Editor`、`Markdown`、`SelectList`） | pi-tui 是 Node/Bun 库，不能跑在浏览器里 |
 | Web | React（或同类），同样的视图模型 | 只能走 WS，无本地进程 |
-| 桌面 | electron/tauri 包裹 Web 视图 | 增加本地工具、挂载、keychain、通知 |
+| 桌面 | Electron 壳 + React（参考 DeepSeek Harness） | 增加本地工具、挂载、keychain、通知与合作方联合品牌定制 |
+| 移动（未来） | React Native / WebView over WS | 复用同一套 `ConversationMessage` / `ContentBlock` 协议，无本地 `env.invoke` |
 | IM | 通过 adapter 投递渠道消息并接收回复 | Telegram/WeChat 等集成，按投递目标协商能力（§4.5） |
 
 共享代码以 TS 包形式给出：`protocol`（记录类型）、`client`（命令关联、事件订阅）、`view-model`（事件 reducer），外加各平台的渲染层。
 
-Tauri 注意：内核是 Node/TypeScript，Rust 前端要么手写解析同一套 JSONL，要么跑一个 Node sidecar。Electron 几乎免费拿到导出的 `RpcClient`（把 spawn/stdio 换成 socket 即可）。
+### 桌面端（Electron）方向：选择性参考 DSH
+
+桌面端采用 **Electron + React + `electron-builder`**，参考 **DeepSeek Harness（`dsh`）**
+而非 `opencode`（后者重度依赖 Bun、Effect 与 SolidJS）：
+
+- **从 DSH 借鉴**：Electron 壳架构（`apps/desktop` 窗口/托盘/preload 隔离、`electron-builder`
+  打包与签名流程）以及 React UI 组件与设计模式（`ui-primitives`、`ui-theme`、`ui-chat`、
+  `ui-tool`、`ui-sidebar-*` 与用于附加合作方品牌槽位的 `ui-brand-official`）。
+- **不引入的部分**：不搬运 Cordis 全插件运行时（`cordis.yml`、`script-realm` 及 60+ 个
+  Cordis 客户端插件）。Electron 主进程直接复用 cloud-pi 自有的 `@cloud-pi/protocol`、
+  `@cloud-pi/models`、`@cloud-pi/pi-ai-adapter` 与 `ClientExecutor`，React 渲染层直接消费
+  强类型 `ConversationMessage` / `ContentBlock[]`。
 
 ### OpenTUI：记录在案的备选，不是当前方案
 
@@ -566,6 +578,34 @@ harness 镜像只承载**能力**（skills、工具、MCP 接线、配置）。�
 - **晋升在服务内部，不在构建里。** raw → 注入层的晋升管线（含反馈规则：很少被复用、常被仓库现状推翻的条目自动退出注入名单）是记忆服务的内部机制，与 `hbs` 没有构建时耦合。
 
 运维注意：记忆服务是团队不可再生的资产。镜像随时可以从包重建，记忆不能。它需要备份与可用性关注——起步时最简存储即可（SQLite 够用，oh-my-pi 的 `mnemopi` 后端是参照形态）；检索需求确实超出 SQL 之前不引入向量检索。
+
+### 8.4 免 fork 合作方定制、多端打包与自动更新
+
+合作方和团队必须能够在**不 clone / fork cloud-pi 源码**的前提下，装配并发布自己的定制版本，覆盖
+**服务端**、**CLI（TUI）**、**桌面端（Electron）**以及未来的**移动端**：
+
+- **声明式品牌与资源清单（`cloud-pi.brand.yaml`）**：统一声明 `appId`、`productName`、
+  `cliName`、合作方 Logo/图标资源、主题覆盖、默认服务端地址、预置 `skills/`、服务端/客户端工具插件
+  （服务端工具通过 `pi-durable` 扩展注册；客户端工具通过协议 `tool.invoke` 执行）、按平台架构
+  组织的外部二进制/脚本（`bin/${platform}-${arch}/`，运行期前置注入子进程 `PATH`）以及自定义
+  自动更新源。
+- **以 `cloud-pi` 为核心的附加式品牌（Co-branding）**：`cloud-pi` 始终作为强产品心智保留
+  （参照 `client-tui` 中 `Welcome` 组件的呈现方式），合作方名称、Logo、图标、主题与默认连接
+  地址通过注入的 `BrandConfig` 附加叠加。
+- **免源码编译装配**：通过官方发布的 `@cloud-pi/packager` CLI 将合作方资源、`brand.json` 与预置
+  载荷注入预编译好的官方底座产物中（基于 `electron-builder` 重打包桌面端、打包 CLI 分发包，或生成
+  服务端 Docker overlay 镜像）。
+- **按安装方式路由的自动更新**（参照 `oh-my-pi` 的 `update-cli.ts` / `npm-registry.ts` 与
+  `opencode`）：更新器先识别当前可执行文件/CLI 的安装来源，再按合作方配置的更新源委托给对应管理器：
+
+| 安装方式 | 识别方式 | 更新策略 |
+|---|---|---|
+| **npm / pnpm / yarn** | 可执行路径位于全局 `npm prefix -g` / `node_modules` shim 下 | 从 `.npmrc`（含 scoped registry 与鉴权 token）或品牌配置解析源，调用包管理器升级（`npm i -g <pkg>@latest`），不直接覆写文件 |
+| **Homebrew** | 解析路径指向 `brew --prefix <formula>` / `Cellar` | 委托 `brew upgrade <tap>/<formula>`，不直接修改 Cellar |
+| **安装脚本 / 独立二进制** | 独立可执行文件，不属于任何包管理器前缀 | 从配置的发布源下载带签名与校验和的新版本二进制并原子替换 |
+| **Nix / mise / 系统包管理器** | 检测到不可变 store 或版本管理器 shim | 提示新版本并输出对应管理器的升级命令，不原地修改 |
+| **Electron 桌面端** | 打包后的桌面应用 | 通过 `electron-updater` 对接品牌配置的更新源（`latest.yml` / `latest-mac.yml`）并校验签名 |
+| **移动端（未来）** | 应用商店 / 企业 MDM 包 | 走品牌清单配置的商店或企业 MDM 分发渠道 |
 
 ---
 

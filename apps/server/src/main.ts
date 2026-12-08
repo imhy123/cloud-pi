@@ -5,7 +5,14 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { getAgentDir, closeModelExchangeLog, configureLogging, configureModelExchangeLog, flushLogging } from "@cloud-pi/utils/node";
+import {
+	getAgentDir,
+	closeModelExchangeLog,
+	configureLogging,
+	configureModelExchangeLog,
+	flushLogging,
+	parseModelLogLevel,
+} from "@cloud-pi/utils/node";
 import { createChordService, type ChordService } from "./chord/service.ts";
 import { createDemoServer } from "./http-server.ts";
 import { SERVER_TOKEN_ENV } from "@cloud-pi/protocol";
@@ -72,9 +79,14 @@ export async function runServer(options: ServerOptions): Promise<void> {
 		await mkdir(agentDirectory, { recursive: true });
 		const logsDirectory = join(agentDirectory, "logs");
 		configureLogging({ directory: logsDirectory });
+		const maxMb = Number(process.env.CLOUD_PI_LOG_LLM_MAX_MB);
+		const maxFiles = Number(process.env.CLOUD_PI_LOG_LLM_MAX_FILES);
 		configureModelExchangeLog({
 			directory: logsDirectory,
-			enabled: /^(?:1|true|yes|on)$/i.test(process.env.CLOUD_PI_LOG_LLM?.trim() ?? ""),
+			level: parseModelLogLevel(process.env.CLOUD_PI_LOG_LLM),
+			...(Number.isFinite(maxMb) && maxMb > 0 ? { maxBytes: Math.floor(maxMb * 1024 * 1024) } : {}),
+			...(Number.isFinite(maxFiles) && maxFiles > 0 ? { maxFiles: Math.floor(maxFiles) } : {}),
+			...(process.env.CLOUD_PI_LOG_LLM_CONVERSATION ? { conversationIdFilter: process.env.CLOUD_PI_LOG_LLM_CONVERSATION } : {}),
 		});
 		// Load server-owned agentDir/models.yml offline before opening Harness; missing or invalid configs never block startup.
 		serverModels = new ServerModelsService({ agentDir: agentDirectory });
