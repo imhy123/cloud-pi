@@ -1,64 +1,76 @@
 // cloud-pi client-tui: adapted from oh-my-pi packages/coding-agent/src/config/settings.ts
-// (commit e325ffc73ab8; v18.18.7). Node YAML storage for the shared client directory;
-// client-tui language and theme mappings are supported. See ../../PATCHES.md.
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { getClientDir } from "@cloud-pi/utils/node";
-import { dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
+// (commit e325ffc73ab8; v18.18.7). Node YAML storage backed by client.yml + client.tui.yml overrides.
+// See ../../PATCHES.md.
+import { dirname } from "node:path";
+import {
+	baseClientConfigPath,
+	deepMergeConfig,
+	getClientDir,
+	readYamlMapping,
+	typeClientConfigPath,
+	updateClientConfigPatch,
+} from "@cloud-pi/utils/node";
 import { messages, LocalizedError } from "@cloud-pi/common";
-import { isMap, parseDocument } from "yaml";
 
 export type ClientLanguage = "en" | "zh-CN";
 export const CLIENT_LANGUAGES: readonly ClientLanguage[] = ["en", "zh-CN"];
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export class ClientSettings {
 	readonly path: string;
+	readonly overridePath: string;
 	language: ClientLanguage | undefined;
 	darkTheme: string | undefined;
 	lightTheme: string | undefined;
 	error: LocalizedError | undefined;
 	#loaded = false;
-	#snapshot: string | null = null;
 	#saving: Promise<void> = Promise.resolve();
 
-	constructor(path = join(getClientDir(), "config.yml")) {
+	constructor(path = baseClientConfigPath(getClientDir())) {
 		this.path = path;
+		this.overridePath = typeClientConfigPath("tui", dirname(path));
 	}
 
 	async load(): Promise<void> {
 		try {
-			const raw = await this.#read();
-			const doc = parseDocument(raw ?? "");
-			if (doc.errors.length > 0) throw doc.errors[0];
-			if (doc.contents !== null && !isMap(doc.contents)) {
+			const base = (await readYamlMapping(this.path)) ?? {};
+			const override = await readYamlMapping(this.overridePath);
+			const merged = override ? deepMergeConfig(base, override) : base;
+
+			const common = merged.common;
+			if (common !== undefined && !isPlainObject(common)) {
 				throw new LocalizedError("Expected a YAML mapping", messages.message("settings.error.invalidMapping"));
 			}
-			const client = doc.get("client-tui", true);
-			if (client !== undefined && !isMap(client)) {
-				throw new LocalizedError("client-tui must be a mapping", messages.message("settings.error.invalidClient"));
+			const tuiSection = merged.tui;
+			if (tuiSection !== undefined && !isPlainObject(tuiSection)) {
+				throw new LocalizedError("tui must be a mapping", messages.message("settings.error.invalidClient"));
 			}
-			const themes = doc.getIn(["client-tui", "theme"], true);
-			if (themes !== undefined && !isMap(themes)) {
-				throw new LocalizedError("client-tui.theme must be a mapping", messages.message("settings.error.invalidTheme"));
+			const themes = isPlainObject(tuiSection) ? tuiSection.theme : undefined;
+			if (themes !== undefined && !isPlainObject(themes)) {
+				throw new LocalizedError("tui.theme must be a mapping", messages.message("settings.error.invalidTheme"));
 			}
-			const legacy = doc.get("appearance", true);
-			const language = doc.getIn(["client-tui", "language"])
-				?? (isMap(legacy) ? doc.getIn(["appearance", "language"]) : undefined);
-			if (language !== undefined && language !== "en" && language !== "zh-CN") {
-				throw new LocalizedError("client-tui.language must be en or zh-CN", messages.message("settings.error.invalidLanguage"));
+
+			const rawLang = (isPlainObject(tuiSection) ? tuiSection.language : undefined)
+				?? (isPlainObject(common) ? common.language : undefined);
+			if (rawLang !== undefined && rawLang !== "en" && rawLang !== "zh-CN") {
+				throw new LocalizedError("language must be en or zh-CN", messages.message("settings.error.invalidLanguage"));
 			}
-			const dark = doc.getIn(["client-tui", "theme", "dark"]);
-			const light = doc.getIn(["client-tui", "theme", "light"]);
+
+			const dark = isPlainObject(themes) ? themes.dark : undefined;
+			const light = isPlainObject(themes) ? themes.light : undefined;
 			if (
 				(dark !== undefined && (typeof dark !== "string" || !dark.trim()))
 				|| (light !== undefined && (typeof light !== "string" || !light.trim()))
 			) {
 				throw new LocalizedError("Theme values must be nonempty strings", messages.message("settings.error.invalidTheme"));
 			}
-			this.language = language;
+
+			this.language = rawLang;
 			this.darkTheme = dark as string | undefined;
 			this.lightTheme = light as string | undefined;
-			this.#snapshot = raw;
 			this.error = undefined;
 			this.#loaded = true;
 		} catch (error) {
@@ -73,7 +85,7 @@ export class ClientSettings {
 		if (!CLIENT_LANGUAGES.includes(language)) {
 			throw new LocalizedError("Unsupported language", messages.message("settings.error.invalidLanguage"));
 		}
-		await this.#save(["client-tui", "language"], language);
+		await this.#save(["common", "language"], language);
 		this.language = language;
 	}
 
@@ -81,7 +93,7 @@ export class ClientSettings {
 		if (!name.trim()) {
 			throw new LocalizedError("Theme must be nonempty", messages.message("settings.error.invalidTheme"));
 		}
-		await this.#save(["client-tui", "theme", mode], name);
+		await this.#save(["tui", "theme", mode], name);
 		if (mode === "dark") {
 			this.darkTheme = name;
 		} else {
@@ -94,28 +106,7 @@ export class ClientSettings {
 			if (!this.#loaded) {
 				throw this.error ?? new LocalizedError("Settings have not been loaded", messages.message("settings.error.notLoaded"));
 			}
-			const current = await this.#read();
-			this.#assertUnchanged(current);
-			const doc = parseDocument(current ?? "");
-			const legacy = doc.getIn(["appearance", "language"]);
-			if (this.language && doc.getIn(["client-tui", "language"]) === undefined) {
-				doc.setIn(["client-tui", "language"], this.language);
-			}
-			if (legacy === "en" || legacy === "zh-CN") {
-				doc.deleteIn(["appearance", "language"]);
-			}
-			doc.setIn(path, value);
-			const output = doc.toString();
-			await mkdir(dirname(this.path), { recursive: true });
-			const temp = `${this.path}.${randomUUID()}.tmp`;
-			try {
-				await writeFile(temp, output, { encoding: "utf8", mode: 0o600, flag: "wx" });
-				this.#assertUnchanged(await this.#read());
-				await rename(temp, this.path);
-			} finally {
-				await unlink(temp).catch(() => {});
-			}
-			this.#snapshot = output;
+			await updateClientConfigPatch(dirname(this.path), "tui", [[path, value]]);
 		};
 		const pending = this.#saving.then(save).catch((error: unknown) => {
 			if (error instanceof LocalizedError) throw error;
@@ -123,23 +114,5 @@ export class ClientSettings {
 		});
 		this.#saving = pending.catch(() => {});
 		return pending;
-	}
-
-	#assertUnchanged(current: string | null): void {
-		if (current !== this.#snapshot) {
-			throw new LocalizedError(
-				"Configuration changed externally; restart before saving",
-				messages.message("settings.error.conflict"),
-			);
-		}
-	}
-
-	async #read(): Promise<string | null> {
-		try {
-			return await readFile(this.path, "utf8");
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-			throw error;
-		}
 	}
 }

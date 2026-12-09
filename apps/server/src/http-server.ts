@@ -246,13 +246,19 @@ export function createDemoServer(
 			return;
 		}
 		sockets.handleUpgrade(request, socket, head, connection => {
-			sockets.emit("connection", connection);
+			sockets.emit("connection", connection, request);
 		});
 	});
 
-	sockets.on("connection", socket => {
+	sockets.on("connection", (socket, request) => {
 		socket.on("error", () => {});
-		chord?.accept(socket);
+		const rawAddr = request.socket?.remoteAddress;
+		const remoteAddress = rawAddr?.startsWith("::ffff:") ? rawAddr.slice(7) : rawAddr;
+		const remotePort = request.socket?.remotePort;
+		chord?.accept(socket, {
+			...(remoteAddress ? { remoteAddress } : {}),
+			...(remotePort !== undefined ? { remotePort } : {}),
+		});
 	});
 
 	return {

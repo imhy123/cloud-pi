@@ -43,6 +43,7 @@ export class ChatController {
 	readonly #connectHost: typeof connectChord;
 	readonly #selection: ClientModelSelection;
 	readonly #clientId: string;
+	readonly #instanceId: string | undefined;
 	readonly #workspacePath: string;
 	readonly #displayCapabilities: DisplayCapabilities;
 	readonly #sessionTarget: SessionTarget | undefined;
@@ -63,6 +64,7 @@ export class ChatController {
 		registry: ModelsRegistry;
 		selection: ClientModelSelection;
 		clientId: string;
+		instanceId?: string;
 		workspacePath: string;
 		displayCapabilities?: DisplayCapabilities;
 		session?: SessionTarget;
@@ -72,6 +74,7 @@ export class ChatController {
 		this.#connectHost = options.connect ?? connectChord;
 		this.#selection = options.selection;
 		this.#clientId = options.clientId;
+		this.#instanceId = options.instanceId;
 		this.#workspacePath = options.workspacePath;
 		this.#displayCapabilities = options.displayCapabilities ?? CLIENT_CAPABILITY_PRESETS.tui;
 		this.#sessionTarget = options.session;
@@ -133,6 +136,7 @@ export class ChatController {
 				selection: this.#selection,
 				workspacePath: this.#workspacePath,
 				clientId: this.#clientId,
+				...(this.#instanceId ? { instanceId: this.#instanceId } : {}),
 				displayCapabilities: this.#displayCapabilities,
 				...(this.#sessionTarget ? { session: this.#sessionTarget } : {}),
 				onError: error => this.#emit({ error: error.message }),

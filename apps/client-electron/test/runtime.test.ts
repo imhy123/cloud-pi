@@ -14,8 +14,9 @@ test("electron shares ~/.cloud-pi/client paths for models.yml and settings", asy
 	const paths = electronClientPaths(clientDir);
 	assert.equal(paths.modelsConfig, join(clientDir, "models.yml"));
 	assert.equal(paths.modelsCache, join(clientDir, "models.db"));
-	assert.equal(paths.clientIdFile, join(clientDir, "client-id-electron"));
-	assert.equal(settingsPath(clientDir), join(clientDir, "electron-settings.json"));
+	assert.equal(paths.clientConfig, join(clientDir, "client.yml"));
+	assert.equal(paths.electronConfig, join(clientDir, "client.electron.yml"));
+	assert.equal(settingsPath(clientDir), join(clientDir, "client.yml"));
 
 	await writeFile(
 		paths.modelsConfig,

@@ -12,7 +12,7 @@ import { SettingsSelectorComponent } from "../src/tui/components/settings-select
 
 async function isolated(run: (path: string) => Promise<void>) {
 	const dir = await mkdtemp(join(tmpdir(), "cloud-pi-settings-"));
-	try { await run(join(dir, "client", "config.yml")); } finally { await rm(dir, { recursive: true, force: true }); }
+	try { await run(join(dir, "client", "client.yml")); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
 async function waitForOptions(panel: SettingsSelectorComponent): Promise<void> {
@@ -29,7 +29,7 @@ test("creates shared YAML and retains unknown fields and comments", async () => 
 	assert.equal(settings.language, undefined);
 	await settings.setLanguage("zh-CN");
 	assert.match(await readFile(path, "utf8"), /language: zh-CN/);
-	await writeFile(path, "# shared settings\nappearance:\n  language: zh-CN\notherClient:\n  value: 4\n");
+	await writeFile(path, "# shared settings\ncommon:\n  language: zh-CN\notherClient:\n  value: 4\n");
 	await settings.load();
 	await settings.setLanguage("en");
 	const output = await readFile(path, "utf8");
@@ -40,15 +40,18 @@ test("creates shared YAML and retains unknown fields and comments", async () => 
 	assert.equal(reloaded.language, "en");
 }));
 
-test("preserves malformed and externally changed files", async () => isolated(async path => {
+test("preserves malformed files and supports client.tui.yml overrides", async () => isolated(async path => {
 	const settings = new ClientSettings(path); await settings.load(); await settings.setLanguage("en");
-	await writeFile(path, "appearance: [\n"); await settings.load();
+	await writeFile(path, "common: [\n"); await settings.load();
 	assert.ok(settings.error); await assert.rejects(settings.setLanguage("zh-CN"));
-	assert.equal(await readFile(path, "utf8"), "appearance: [\n");
-	await writeFile(path, "appearance:\n  language: en\n"); await settings.load();
-	await writeFile(path, "appearance:\n  language: zh-CN\nexternal: true\n");
-	await assert.rejects(settings.setLanguage("zh-CN"), /changed externally/);
-	assert.match(await readFile(path, "utf8"), /external: true/);
+	assert.equal(await readFile(path, "utf8"), "common: [\n");
+	await writeFile(path, "common:\n  language: en\ntui:\n  theme:\n    dark: dark\n");
+	await writeFile(settings.overridePath, "common:\n  language: zh-CN\n");
+	await settings.load();
+	assert.equal(settings.language, "zh-CN");
+	assert.equal(settings.darkTheme, "dark");
+	await settings.setTheme("dark", "midnight");
+	assert.match(await readFile(path, "utf8"), /dark: midnight/);
 }));
 
 test("settings panel keeps Language and language names readable in both locales", async () => isolated(async path => {
@@ -86,14 +89,14 @@ test("selecting the native language label saves its locale and leaves current UI
 	assert.ok(panel.render(80).join("\n").includes("Restart to apply"));
 }));
 
-test("stores separate theme mappings under client-tui and preserves shared provider configuration", async () => isolated(async path => {
+test("stores separate theme mappings under tui and preserves shared client.yml sections", async () => isolated(async path => {
 	const settings = new ClientSettings(path); await settings.load();
 	await settings.setLanguage("zh-CN");
-	await writeFile(path, `# shared\nproviders:\n  example:\n    enabled: true\nclient-tui:\n  language: zh-CN\n`);
+	await writeFile(path, `# shared\ncommon:\n  language: zh-CN\nelectron:\n  theme: system\n`);
 	await settings.load(); await settings.setTheme("dark", "dark"); await settings.setTheme("light", "light");
 	const output = await readFile(path, "utf8");
-	assert.match(output, /providers:\n  example:\n    enabled: true/);
-	assert.match(output, /client-tui:\n  language: zh-CN\n  theme:\n    dark: dark\n    light: light/);
+	assert.match(output, /electron:\n  theme: system/);
+	assert.match(output, /tui:\n  theme:\n    dark: dark\n    light: light/);
 	const reloaded = new ClientSettings(path); await reloaded.load();
 	assert.equal(reloaded.language, "zh-CN"); assert.equal(reloaded.darkTheme, "dark"); assert.equal(reloaded.lightTheme, "light");
 }));
@@ -112,14 +115,23 @@ test("full screen frame exposes categories and mock entries do not mutate settin
 	await assert.rejects(readFile(path, "utf8"), { code: "ENOENT" });
 }));
 
-test("migrates the old language while preserving shared fields and existing client theme", async () => isolated(async path => {
-	const settings = new ClientSettings(path); await settings.load(); await settings.setLanguage("en");
-	await writeFile(path, '# legacy\nappearance:\n  language: zh-CN\n  other: keep\nclient-tui:\n  theme:\n    dark: titanium\nproviders:\n  sample: enabled\n');
-	await settings.load(); assert.equal(settings.language, "zh-CN"); await settings.setTheme("light", "light");
-	const output = await readFile(path, "utf8");
-	assert.match(output, /client-tui:[\s\S]*language: zh-CN/);
-	assert.match(output, /appearance:\n  other: keep/);
-	assert.match(output, /providers:\n  sample: enabled/);
+test("routes overridden keys back to client.tui.yml while keeping non-overridden keys in client.yml", async () => isolated(async path => {
+	const { mkdir } = await import("node:fs/promises");
+	await mkdir(join(path, ".."), { recursive: true });
+	const settings = new ClientSettings(path); await settings.load();
+	await writeFile(path, "# base\ncommon:\n  language: en\nelectron:\n  theme: system\n");
+	await writeFile(settings.overridePath, "tui:\n  theme:\n    dark: titanium\n");
+	await settings.load();
+	assert.equal(settings.language, "en");
+	assert.equal(settings.darkTheme, "titanium");
+	await settings.setTheme("dark", "midnight");
+	await settings.setTheme("light", "light");
+	const baseOut = await readFile(path, "utf8");
+	const overrideOut = await readFile(settings.overridePath, "utf8");
+	assert.match(overrideOut, /dark: midnight/);
+	assert.doesNotMatch(overrideOut, /light:/);
+	assert.match(baseOut, /light: light/);
+	assert.match(baseOut, /electron:\n  theme: system/);
 }));
 
 test("theme selectors save independent dark and light mappings", async () => isolated(async path => {

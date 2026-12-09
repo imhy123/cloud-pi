@@ -5,6 +5,7 @@ import type { MutableModels } from "@earendil-works/pi-ai/models";
 import type { ModelInfo } from "@cloud-pi/protocol";
 
 export const CLIENT_PROVIDER_ID = "cloud-pi-client";
+export const CLIENT_PROVIDER_PREFIX = `${CLIENT_PROVIDER_ID}:`;
 
 export interface ModelExchange {
 	requestModel(
@@ -14,6 +15,14 @@ export interface ModelExchange {
 		simple: boolean,
 		signal: AbortSignal,
 	): AssistantMessageEventStream;
+}
+
+export function clientProviderId(conversationId: string | number): string {
+	return `${CLIENT_PROVIDER_ID}:conv:${conversationId}`;
+}
+
+export function isClientProviderId(provider: string): boolean {
+	return provider === CLIENT_PROVIDER_ID || provider.startsWith(CLIENT_PROVIDER_PREFIX);
 }
 
 export function clientModelId(clientId: string, model: ModelInfo): string {
@@ -36,12 +45,12 @@ export function serializeModelOptions(options: Record<string, unknown> | undefin
 	return result;
 }
 
-function modelFromInfo(descriptor: ModelInfo, id: string): Model<Api> {
+function modelFromInfo(providerId: string, descriptor: ModelInfo, id: string): Model<Api> {
 	return {
 		id,
 		name: descriptor.name,
 		api: descriptor.api,
-		provider: CLIENT_PROVIDER_ID,
+		provider: providerId,
 		baseUrl: descriptor.baseUrl,
 		input: descriptor.input,
 		cost: descriptor.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -51,15 +60,17 @@ function modelFromInfo(descriptor: ModelInfo, id: string): Model<Api> {
 	} as Model<Api>;
 }
 
-/** Install or replace the attachment's source-qualified model in the server collection. */
+/** Install or replace the attachment's conversation-isolated model provider in the server collection. */
 export function installClientProvider(
 	models: MutableModels,
+	conversationId: string | number,
 	clientId: string,
 	descriptor: ModelInfo,
 	exchange: ModelExchange,
 ): { provider: string; modelId: string } {
+	const providerId = clientProviderId(conversationId);
 	const id = clientModelId(clientId, descriptor);
-	const model = modelFromInfo(descriptor, id);
+	const model = modelFromInfo(providerId, descriptor, id);
 	const streams = {
 		stream(requestModel: Model<Api>, context: Context, options?: Record<string, unknown>) {
 			return exchange.requestModel(
@@ -81,8 +92,8 @@ export function installClientProvider(
 		},
 	};
 	const provider = createProvider({
-		id: CLIENT_PROVIDER_ID,
-		name: "cloud-pi client",
+		id: providerId,
+		name: `cloud-pi client (${conversationId})`,
 		auth: {
 			apiKey: {
 				name: "cloud-pi attachment",
@@ -93,5 +104,10 @@ export function installClientProvider(
 		api: { [descriptor.api]: streams } as never,
 	});
 	models.setProvider(provider);
-	return { provider: CLIENT_PROVIDER_ID, modelId: id };
+	return { provider: providerId, modelId: id };
+}
+
+export function uninstallClientProvider(models: MutableModels, providerId: string): void {
+	if (!isClientProviderId(providerId)) return;
+	models.deleteProvider(providerId);
 }

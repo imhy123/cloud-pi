@@ -117,9 +117,9 @@ export async function runServer(options: ServerOptions): Promise<void> {
 			{
 				models,
 				registry,
-				env: ({ cwd }) => {
+				env: ({ conversationId, cwd }) => {
 					if (!chord) throw new Error("client execution attachment is not available");
-					return chord.manager.envFor(cwd);
+					return chord.manager.envFor(conversationId, cwd);
 				},
 			},
 			BACKGROUND_CONTEXT,

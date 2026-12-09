@@ -40,7 +40,8 @@
 		"@oh-my-pi/pi-utils": "18.18.7",
 		"http-proxy-agent": "^9.1.0",
 		"https-proxy-agent": "^9.1.0",
-		"socks-proxy-agent": "^10.1.0"
+		"socks-proxy-agent": "^10.1.0",
+		"yaml": "^2.8.1"
 	},
 	"devDependencies": {
 		"esbuild": "0.28.2",

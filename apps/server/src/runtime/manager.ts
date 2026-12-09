@@ -1,17 +1,25 @@
-// cloud-pi: new file. Server-owned attachment lease, binding persistence, and runtime/conversation methods.
+// cloud-pi: new file. Multi-client conversation attachment manager with SQLite bindings and per-conversation routing.
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { Context } from "@earendil-works/chord/context";
 import type { MutableModels } from "@earendil-works/pi-ai/models";
 import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import type { ConversationView, Harness, Cursor } from "@earendil-works/pi-durable";
 import {
+	ROOT_CONVERSATION_ID,
+	type Conversation,
+	type ConversationId,
+	type ConversationView,
+	type Harness,
+	type Cursor,
+} from "@earendil-works/pi-durable";
+import {
+	DEFAULT_CONVERSATION_ID,
 	PROTOCOL_VERSION,
 	type AbortReply,
 	type AttachReply,
 	type AttachRequest,
+	type AttachmentRole,
 	type ConversationNextReply,
 	type DetachReply,
 	type HistoryReply,
@@ -24,22 +32,47 @@ import {
 	type SessionSummary,
 	type SubmitReply,
 } from "@cloud-pi/protocol";
-import { createLogger, withLogContext, writeFileAtomicallySync } from "@cloud-pi/utils/node";
+import { createLogger, withLogContext } from "@cloud-pi/utils/node";
+import { isClientProviderId } from "../agent/client-provider.ts";
 import { Attachment } from "./attachment.ts";
+import {
+	ConversationBindingDoc,
+	canAccessConversation,
+	matchesSessionFilter,
+	snapshotBinding,
+	type ConversationBindingState,
+	type ConversationFilter,
+} from "./binding-doc.ts";
 import { RemoteExecutionEnv } from "./remote-env.ts";
 import { projectConversationEntries, projectConversationView } from "./view-projector.ts";
 
 const log = createLogger("server.attachment");
 
-interface ConversationBinding {
-	clientId: string;
-	epoch: number;
+export interface ConnectionPeer {
+	readonly connectionId: string;
+	readonly remoteAddress?: string;
+	readonly remotePort?: number;
 }
 
-interface BindingFile {
-	clientId?: string;
-	epoch?: number;
-	conversations?: Record<string, ConversationBinding>;
+export type ConversationConcurrencyPolicy = "exclusive" | "single-writer-multi-reader" | "multi-writer";
+
+interface ConversationSlot {
+	readonly conversationId: ConversationId;
+	readonly policy: ConversationConcurrencyPolicy;
+	readonly writers: Set<Attachment>;
+	readonly readers: Set<Attachment>;
+}
+
+function parseConversationId(raw: string): ConversationId | undefined {
+	if (raw === DEFAULT_CONVERSATION_ID) return ROOT_CONVERSATION_ID;
+	if (!/^\d+$/.test(raw)) return undefined;
+	const parsed = Number(raw);
+	if (!Number.isSafeInteger(parsed) || parsed < 1) return undefined;
+	return parsed as ConversationId;
+}
+
+function normalizePeer(peer: string | ConnectionPeer): ConnectionPeer {
+	return typeof peer === "string" ? { connectionId: peer } : peer;
 }
 
 function extractSessionTitle(items: readonly unknown[] | undefined): string | undefined {
@@ -75,11 +108,12 @@ function extractEntryTimestamp(raw: unknown): number | undefined {
 }
 
 export class AttachmentManager {
-	#active: Attachment | undefined;
-	#owner: string | undefined;
-	#attaching = false;
-	#drain: Promise<void> = Promise.resolve();
-	readonly bindingPath: string;
+	#attachments = new Map<string, Attachment>();
+	#byConnection = new Map<string, Set<Attachment>>();
+	#slots = new Map<ConversationId, ConversationSlot>();
+	#attachingConnections = new Set<string>();
+	#attachingConversations = new Set<ConversationId>();
+	#conversationDrains = new Map<ConversationId, Promise<void>>();
 
 	#harness: Harness;
 	#models: MutableModels;
@@ -92,7 +126,7 @@ export class AttachmentManager {
 	constructor(
 		harness: Harness,
 		models: MutableModels,
-		agentDir: string,
+		_agentDir: string,
 		context: Context,
 		serverInfo?: {
 			serverVersion?: string;
@@ -106,15 +140,32 @@ export class AttachmentManager {
 		this.#serverVersion = serverInfo?.serverVersion ?? "0.0.1";
 		this.#serverModels = serverInfo?.serverModels ?? [];
 		this.#serverSettings = serverInfo?.serverSettings ?? {};
-		this.bindingPath = join(agentDir, "chord-binding.json");
 	}
 
 	get active(): Attachment | undefined {
-		return this.#active;
+		for (const attachment of this.#attachments.values()) {
+			if (!attachment.closed) return attachment;
+		}
+		return undefined;
 	}
 
-	envFor(cwd: string | undefined): ExecutionEnv {
-		const attachment = this.#active;
+	get activeAttachments(): readonly Attachment[] {
+		return [...this.#attachments.values()].filter(attachment => !attachment.closed);
+	}
+
+	attachmentFor(conversationId: ConversationId): Attachment | undefined {
+		const slot = this.#slots.get(conversationId);
+		if (!slot) return undefined;
+		for (const writer of slot.writers) {
+			if (!writer.closed) return writer;
+		}
+		return undefined;
+	}
+
+	envFor(conversationId: ConversationId | undefined, cwd: string | undefined): ExecutionEnv {
+		const attachment = conversationId !== undefined
+			? this.attachmentFor(conversationId)
+			: (this.#attachments.size === 1 ? this.active : undefined);
 		if (!attachment || attachment.closed) throw new Error("no client execution attachment is connected");
 		if (!attachment.clientCommands.accepts.includes("env.invoke")) {
 			const root = resolve(cwd ?? attachment.workspacePath);
@@ -128,48 +179,82 @@ export class AttachmentManager {
 		return new RemoteExecutionEnv(attachment, cwd ?? attachment.workspacePath);
 	}
 
-	async attach(request: AttachRequest, owner = "local"): Promise<AttachReply> {
-		if (this.#attaching) throw new Error("client attachment is starting");
-		this.#attaching = true;
+	async attach(request: AttachRequest, peer: string | ConnectionPeer = "local"): Promise<AttachReply> {
+		const normalized = normalizePeer(peer);
+		if (this.#attachingConnections.has(normalized.connectionId)) {
+			throw new Error("client attachment is starting");
+		}
+		this.#attachingConnections.add(normalized.connectionId);
 		try {
-			return await this.#attach(request, owner);
+			return await this.#attach(request, normalized);
 		} finally {
-			this.#attaching = false;
+			this.#attachingConnections.delete(normalized.connectionId);
 		}
 	}
 
-	async #attach(request: AttachRequest, owner: string): Promise<AttachReply> {
-		await this.#drain;
+	async #resolveTargetConversation(request: AttachRequest): Promise<Conversation> {
 		const hello = request.payload;
-		if (this.#active && !this.#active.closed && this.#owner !== owner) {
-			throw new Error("another connection owns this conversation");
+		const target = hello.session;
+		if (!target) {
+			return await this.#harness.root(this.#context);
 		}
-		if (this.#active && !this.#active.closed && this.#active.clientId !== hello.clientId) {
-			throw new Error("another client owns this conversation");
+		if (target.mode === "new") {
+			return await this.#harness.createConversation({ ownership: { kind: "ownerless" } }, this.#context);
 		}
-		if (this.#active && !this.#active.closed) {
-			this.#active.close("attachment replaced by a new epoch");
-			this.#active = undefined;
+		if (target.mode === "resume") {
+			const rawId = target.conversationId?.trim();
+			if (!rawId) throw new Error("resume requires a session ID");
+			const id = parseConversationId(rawId);
+			if (id === undefined) throw new Error(`invalid session ID: ${rawId}`);
+			const found = await this.#harness.conversation(id, this.#context);
+			if (!found) throw new Error(`session not found: ${rawId}`);
+			return found;
 		}
-		const stored = this.#readBinding();
-		const targetSession = hello.session;
-		if (!targetSession) {
-			if (stored.clientId && stored.clientId !== hello.clientId) {
-				throw new Error("this conversation is bound to another client identity");
+
+		// mode === "continue": prefer the most recent top-level session accessible to this client matching workspace.path.
+		const role: AttachmentRole = hello.role ?? "writer";
+		const snapshot = await this.#harness.commit(async tx => {
+			const page = await tx.scanConversations({ order: "descending" }, 50, undefined);
+			const bindings = new Map<ConversationId, ConversationBindingState>();
+			for (const record of page.items) {
+				if (record.owner) continue;
+				bindings.set(record.id, snapshotBinding(await tx.doc(ConversationBindingDoc, record.id)));
 			}
-		} else if (targetSession.mode === "resume") {
-			const targetId = targetSession.conversationId?.trim();
-			const ownerBinding = targetId ? stored.conversations?.[targetId] : undefined;
-			if (ownerBinding && ownerBinding.clientId !== hello.clientId) {
-				throw new Error("this conversation is bound to another client identity");
-			}
+			return { page, bindings };
+		}, this.#context);
+
+		let fallback: Conversation | undefined;
+		for (const record of snapshot.page.items) {
+			if (record.owner) continue;
+			const binding = snapshot.bindings.get(record.id);
+			if (!binding || !canAccessConversation(binding, { clientId: hello.clientId, role })) continue;
+			const conv = await this.#harness.conversation(record.id, this.#context);
+			if (!conv) continue;
+			fallback ??= conv;
+			const convAgent = await conv.agent(this.#context).catch(() => undefined);
+			if (convAgent?.cwd === hello.workspace.path) return conv;
 		}
-		const epoch = Math.max(stored.epoch ?? 0, 0) + 1;
+		if (fallback) return fallback;
+		return await this.#harness.createConversation({ ownership: { kind: "ownerless" } }, this.#context);
+	}
+
+	async #attach(request: AttachRequest, peer: ConnectionPeer): Promise<AttachReply> {
+		const hello = request.payload;
+		const role: AttachmentRole = hello.role ?? "writer";
+		if (role !== "writer") {
+			throw new Error("read-only attachments are not yet enabled");
+		}
+
 		const acceptsLocalModels = hello.commands.accepts.includes("model.invoke");
+		if (isClientProviderId(hello.activeModel.provider)) {
+			throw new Error(`client model provider is reserved: ${hello.activeModel.provider}`);
+		}
 		const clientHasActiveModel = hello.models.some(
 			model => model.provider === hello.activeModel.provider && model.id === hello.activeModel.id,
 		);
-		const hasServerModel = Boolean(this.#models.getModel(hello.activeModel.provider, hello.activeModel.id));
+		const rawServerModel = this.#models.getModel(hello.activeModel.provider, hello.activeModel.id);
+		const hasServerModel = Boolean(rawServerModel && (this.#serverModels.length === 0
+			|| this.#serverModels.some(m => m.provider === rawServerModel.provider && m.id === rawServerModel.id)));
 		if (!acceptsLocalModels) {
 			if (!hasServerModel) {
 				throw new Error(`server model not found: ${hello.activeModel.provider}/${hello.activeModel.id}`);
@@ -179,55 +264,113 @@ export class AttachmentManager {
 		} else if (!hello.modelApis.includes(hello.activeModel.api)) {
 			throw new Error(`unsupported model API: ${hello.activeModel.api}`);
 		}
-		const attachment = new Attachment(
-			this.#harness,
-			this.#context,
-			{
-				clientId: hello.clientId,
-				clientType: hello.clientType,
-				displayCapabilities: hello.displayCapabilities,
-				clientCommands: hello.commands,
-				clientTools: hello.tools,
-				clientModels: hello.models,
-				workspacePath: hello.workspace.path,
-				descriptor: hello.activeModel,
-				epoch,
-				helloRequestId: request.requestId,
-				...(hello.session ? { session: hello.session } : {}),
-				serverVersion: this.#serverVersion,
-				serverModels: this.#serverModels,
-				serverSettings: this.#serverSettings,
-			},
-			this.#models,
-		);
-		this.#active = attachment;
-		this.#owner = owner;
+
+		const target = await this.#resolveTargetConversation(request);
+		const conversationId = target.id;
+		if (this.#attachingConversations.has(conversationId)) {
+			throw new Error("conversation attachment is starting");
+		}
+		this.#attachingConversations.add(conversationId);
 		try {
-			const reply = await attachment.open();
-			const conversationId = reply.payload.conversationId;
-			const conversations: Record<string, ConversationBinding> = {
-				...(stored.conversations ?? {}),
-				[conversationId]: { clientId: hello.clientId, epoch },
-			};
-			const nextBinding: BindingFile = {
-				clientId: targetSession ? (stored.clientId ?? hello.clientId) : hello.clientId,
-				epoch,
-				conversations,
-			};
-			writeFileAtomicallySync(this.bindingPath, JSON.stringify(nextBinding));
-			log.info("client attached", {
-				attachmentId: reply.payload.attachmentId,
-				conversationId,
-				clientId: hello.clientId,
-				clientType: hello.clientType,
-				epoch,
-			});
-			return reply;
-		} catch (error) {
-			log.warn("client attach failed", { clientId: hello.clientId, epoch, error });
-			attachment.close("attachment setup failed");
-			this.#active = undefined;
-			throw error;
+			const drain = this.#conversationDrains.get(conversationId);
+			if (drain) await drain;
+			// Replace previous attachment held by this exact connection+client identity if reattaching/switching.
+			const connectionAttachments = this.#byConnection.get(peer.connectionId);
+			if (connectionAttachments) {
+				for (const existing of [...connectionAttachments]) {
+					if (existing.closed) {
+						this.#unregister(existing, "cleaned up closed attachment");
+						continue;
+					}
+					if (existing.clientId !== hello.clientId) {
+						if (existing.conversation.id === conversationId) {
+							throw new Error(`another client owns this conversation (${existing.instanceId})`);
+						}
+						continue;
+					}
+					this.#unregister(existing, "attachment replaced by connection");
+				}
+			}
+
+			const existingSlot = this.#slots.get(conversationId);
+			if (existingSlot && existingSlot.policy === "exclusive") {
+				for (const writer of existingSlot.writers) {
+					if (writer.closed) continue;
+					if (writer.clientId !== hello.clientId) {
+						throw new Error(`another client owns this conversation (${writer.instanceId})`);
+					}
+					throw new Error(`another connection owns this conversation (${writer.instanceId})`);
+				}
+			}
+
+			const epoch = await this.#harness.commit(async tx => {
+				const doc = await tx.doc(ConversationBindingDoc, conversationId);
+				if (!canAccessConversation(doc, { clientId: hello.clientId, role })) {
+					throw new Error("this conversation is bound to another client identity");
+				}
+				const nextEpoch = (typeof doc.epoch === "number" && Number.isSafeInteger(doc.epoch) && doc.epoch >= 0
+					? doc.epoch
+					: 0) + 1;
+				doc.epoch = nextEpoch;
+				if (!doc.ownerClientId) doc.ownerClientId = hello.clientId;
+				doc.lastInstanceId = hello.instanceId;
+				return nextEpoch;
+			}, this.#context);
+
+			const attachment = new Attachment(
+				this.#harness,
+				this.#context,
+				{
+					conversation: target,
+					clientId: hello.clientId,
+					instanceId: hello.instanceId,
+					role,
+					connectionId: peer.connectionId,
+					...(peer.remoteAddress ? { remoteAddress: peer.remoteAddress } : {}),
+					...(peer.remotePort !== undefined ? { remotePort: peer.remotePort } : {}),
+					clientType: hello.clientType,
+					displayCapabilities: hello.displayCapabilities,
+					clientCommands: hello.commands,
+					clientTools: hello.tools,
+					clientModels: hello.models,
+					workspacePath: hello.workspace.path,
+					descriptor: hello.activeModel,
+					epoch,
+					helloRequestId: request.requestId,
+					serverVersion: this.#serverVersion,
+					serverModels: this.#serverModels,
+					serverSettings: this.#serverSettings,
+				},
+				this.#models,
+			);
+			this.#register(attachment);
+			try {
+				const reply = await attachment.open();
+				log.info("client attached", {
+					attachmentId: reply.payload.attachmentId,
+					conversationId: reply.payload.conversationId,
+					clientId: hello.clientId,
+					instanceId: hello.instanceId,
+					clientType: hello.clientType,
+					role,
+					epoch,
+					connectionId: peer.connectionId,
+					...(peer.remoteAddress ? { remoteAddress: peer.remoteAddress } : {}),
+					...(peer.remotePort !== undefined ? { remotePort: peer.remotePort } : {}),
+				});
+				return reply;
+			} catch (error) {
+				log.warn("client attach failed", {
+					clientId: hello.clientId,
+					instanceId: hello.instanceId,
+					epoch,
+					error,
+				});
+				this.#unregister(attachment, "attachment setup failed");
+				throw error;
+			}
+		} finally {
+			this.#attachingConversations.delete(conversationId);
 		}
 	}
 
@@ -250,12 +393,13 @@ export class AttachmentManager {
 		const attachment = this.#require(attachmentId, epoch, owner);
 		log.info("client detached", {
 			attachmentId,
-			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+			conversationId: String(attachment.conversation.id),
+			clientId: attachment.clientId,
+			instanceId: attachment.instanceId,
 			epoch,
 			reason,
 		});
-		attachment.close(reason);
-		if (this.#active === attachment) this.#active = undefined;
+		this.#unregister(attachment, reason);
 		return { detached: true };
 	}
 
@@ -263,7 +407,7 @@ export class AttachmentManager {
 		const attachment = this.#require(attachmentId, epoch, owner);
 		const ctx = {
 			attachmentId,
-			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+			conversationId: String(attachment.conversation.id),
 		};
 		return withLogContext(ctx, async () => {
 			log.info("prompt submitted", { requestId, textLength: text.length });
@@ -276,7 +420,7 @@ export class AttachmentManager {
 		const attachment = this.#require(attachmentId, epoch, owner);
 		const ctx = {
 			attachmentId,
-			...(attachment.conversation ? { conversationId: String(attachment.conversation.id) } : {}),
+			conversationId: String(attachment.conversation.id),
 		};
 		return withLogContext(ctx, async () => {
 			log.info("generation abort requested", { epoch });
@@ -294,7 +438,7 @@ export class AttachmentManager {
 		const attachment = this.#require(attachmentId, epoch, owner);
 		const result = await attachment.waitForState(afterRevision, maxWaitMs);
 		let view: ConversationView | undefined = result.view;
-		if (!view && attachment.conversation) {
+		if (!view) {
 			const page = await attachment.conversation.entries({ order: "ascending" }, 200, undefined, this.#context);
 			view = {
 				conversation: { id: attachment.conversation.id } as ConversationView["conversation"],
@@ -321,22 +465,31 @@ export class AttachmentManager {
 		};
 	}
 
-	async listSessions(limit = 50, cursor: string | null = null, clientId?: string): Promise<ListSessionsReply> {
+	async listSessions(
+		limit = 50,
+		cursor: string | null = null,
+		filterArg?: string | ConversationFilter,
+	): Promise<ListSessionsReply> {
+		const filter: ConversationFilter | undefined = typeof filterArg === "string"
+			? { clientId: filterArg }
+			: filterArg;
 		const bounded = Math.min(Math.max(1, Math.floor(limit)), 100);
 		const parsed = cursor ? JSON.parse(cursor) as Cursor : undefined;
-		const binding = clientId ? this.#readBinding() : undefined;
-		const page = await this.#harness.commit(
-			tx => tx.scanConversations({ order: "descending" }, bounded, parsed),
-			this.#context,
-		);
-		const sessions: SessionSummary[] = [];
-		for (const record of page.items) {
-			if (record.owner) continue;
-			const id = String(record.id);
-			if (clientId && binding) {
-				const ownerId = binding.conversations?.[id]?.clientId;
-				if (ownerId !== clientId) continue;
+		const snapshot = await this.#harness.commit(async tx => {
+			const page = await tx.scanConversations({ order: "descending" }, bounded, parsed);
+			const bindings = new Map<ConversationId, ConversationBindingState>();
+			for (const record of page.items) {
+				if (record.owner) continue;
+				bindings.set(record.id, snapshotBinding(await tx.doc(ConversationBindingDoc, record.id)));
 			}
+			return { page, bindings };
+		}, this.#context);
+
+		const sessions: SessionSummary[] = [];
+		for (const record of snapshot.page.items) {
+			if (record.owner) continue;
+			const binding = snapshot.bindings.get(record.id);
+			if (filter && (!binding || !matchesSessionFilter(binding, filter))) continue;
 			const conv = await this.#harness.conversation(record.id, this.#context);
 			if (!conv) continue;
 			const agent = await conv.agent(this.#context).catch(() => undefined);
@@ -344,12 +497,16 @@ export class AttachmentManager {
 			const lastPage = await conv.entries({ order: "descending" }, 1, undefined, this.#context).catch(() => undefined);
 			const title = extractSessionTitle(firstPage?.items);
 			const updatedAt = extractEntryTimestamp(lastPage?.items?.[0]);
+			const slot = this.#slots.get(record.id);
+			const isActive = Boolean(
+				slot && ([...slot.writers].some(a => !a.closed) || [...slot.readers].some(a => !a.closed)),
+			);
 			sessions.push({
-				id,
+				id: String(record.id),
 				...(agent?.cwd ? { cwd: agent.cwd } : {}),
 				...(title ? { title } : {}),
 				...(updatedAt !== undefined ? { updatedAt } : {}),
-				active: Boolean(this.#active && !this.#active.closed && this.#active.conversation?.id === record.id),
+				active: isActive,
 			});
 		}
 		return {
@@ -358,17 +515,16 @@ export class AttachmentManager {
 			command: "conversation.list",
 			requestId: randomUUID(),
 			sender: "server",
-			final: page.next === null || page.next === undefined,
+			final: snapshot.page.next === null || snapshot.page.next === undefined,
 			payload: {
 				sessions,
-				cursor: page.next ? JSON.stringify(page.next) : null,
+				cursor: snapshot.page.next ? JSON.stringify(snapshot.page.next) : null,
 			},
 		};
 	}
 
 	async history(attachmentId: string, epoch: number, cursor: string | null, owner = "local"): Promise<HistoryReply> {
 		const attachment = this.#require(attachmentId, epoch, owner);
-		if (!attachment.conversation) throw new Error("conversation is not ready");
 		const parsed = cursor ? JSON.parse(cursor) as Cursor : undefined;
 		const page = await attachment.conversation.entries({ order: "ascending" }, 100, parsed, this.#context);
 		return {
@@ -385,53 +541,90 @@ export class AttachmentManager {
 		};
 	}
 
-	disconnect(owner: string): void {
-		if (this.#owner !== owner) return;
-		const active = this.#active;
-		if (active) {
+	disconnect(connectionId: string): void {
+		const attachments = this.#byConnection.get(connectionId);
+		if (!attachments || attachments.size === 0) return;
+		this.#byConnection.delete(connectionId);
+		for (const attachment of [...attachments]) {
+			const convId = attachment.conversation.id;
 			log.info("client disconnected", {
-				attachmentId: active.id,
-				...(active.conversation ? { conversationId: String(active.conversation.id) } : {}),
-				owner,
+				attachmentId: attachment.id,
+				conversationId: String(convId),
+				clientId: attachment.clientId,
+				instanceId: attachment.instanceId,
+				connectionId,
+				...(attachment.remoteAddress ? { remoteAddress: attachment.remoteAddress } : {}),
+				...(attachment.remotePort !== undefined ? { remotePort: attachment.remotePort } : {}),
 			});
+			this.#unregister(attachment, "client disconnected");
+			// Stop the durable run for this conversation; never retry a lost execution lease.
+			const drain = attachment.abort().then(() => {}, () => {});
+			this.#conversationDrains.set(convId, drain);
 		}
-		active?.close("client disconnected");
-		this.#active = undefined;
-		this.#owner = undefined;
-		// Stop the durable run as well; never retry a lost execution lease.
-		this.#drain = active?.abort().then(() => {}, () => {}) ?? Promise.resolve();
 	}
 
 	close(): void {
-		this.#active?.close("server closed");
-		this.#active = undefined;
+		for (const attachment of [...this.#attachments.values()]) {
+			attachment.close("server closed");
+		}
+		this.#attachments.clear();
+		this.#byConnection.clear();
+		this.#slots.clear();
 		for (const env of this.#localEnvs.values()) void env.cleanup(this.#context).catch(() => {});
 		this.#localEnvs.clear();
 	}
 
-	#require(attachmentId: string, epoch: number, owner = "local"): Attachment {
-		const attachment = this.#active;
-		if (!attachment || attachment.closed) throw new Error("client execution attachment is not connected");
-		if (this.#owner !== owner) throw new Error("foreign connection");
-		if (attachment.id !== attachmentId || attachment.epoch !== epoch) {
-			throw new Error("stale or foreign attachment epoch");
+	#register(attachment: Attachment): void {
+		this.#attachments.set(attachment.id, attachment);
+		let byConn = this.#byConnection.get(attachment.connectionId);
+		if (!byConn) {
+			byConn = new Set();
+			this.#byConnection.set(attachment.connectionId, byConn);
 		}
-		return attachment;
+		byConn.add(attachment);
+
+		const convId = attachment.conversation.id;
+		let slot = this.#slots.get(convId);
+		if (!slot) {
+			slot = {
+				conversationId: convId,
+				policy: "exclusive",
+				writers: new Set(),
+				readers: new Set(),
+			};
+			this.#slots.set(convId, slot);
+		}
+		if (attachment.role === "reader") slot.readers.add(attachment);
+		else slot.writers.add(attachment);
 	}
 
-	#readBinding(): BindingFile {
-		let text: string;
-		try {
-			text = readFileSync(this.bindingPath, "utf8");
-		} catch (error) {
-			if (error instanceof Error && "code" in error && error.code === "ENOENT") return {};
-			throw error;
+	#unregister(attachment: Attachment, reason: string): void {
+		attachment.close(reason);
+		this.#attachments.delete(attachment.id);
+		const byConn = this.#byConnection.get(attachment.connectionId);
+		if (byConn) {
+			byConn.delete(attachment);
+			if (byConn.size === 0) this.#byConnection.delete(attachment.connectionId);
 		}
-		const parsed = JSON.parse(text) as BindingFile;
-		if (!parsed || typeof parsed.clientId !== "string" || !parsed.clientId
-			|| !Number.isSafeInteger(parsed.epoch) || parsed.epoch! < 1) {
-			throw new Error("Invalid persisted client binding; inspect it before changing ownership");
+		const convId = attachment.conversation.id;
+		const slot = this.#slots.get(convId);
+		if (slot) {
+			slot.writers.delete(attachment);
+			slot.readers.delete(attachment);
+			if (slot.writers.size === 0 && slot.readers.size === 0) {
+				this.#slots.delete(convId);
+			}
 		}
-		return parsed;
+	}
+
+	#require(attachmentId: string, epoch: number, owner = "local"): Attachment {
+		const attachment = this.#attachments.get(attachmentId);
+		if (!attachment || attachment.closed) {
+			if (this.#attachments.size > 0) throw new Error("stale or foreign attachment epoch");
+			throw new Error("client execution attachment is not connected");
+		}
+		if (attachment.connectionId !== owner) throw new Error("foreign connection");
+		if (attachment.epoch !== epoch) throw new Error("stale or foreign attachment epoch");
+		return attachment;
 	}
 }

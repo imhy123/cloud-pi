@@ -44,13 +44,30 @@ externally hosted static `client-web` SPAs can connect cross-origin by configuri
 URL query/hash parameters such as `#server=https://host:10240&token=...`).
 Browser (`web`) sessions use server-configured `<agentDir>/models.yml` and server-local
 tool execution, while TUI, headless, and Electron clients share `~/.cloud-pi/client`
-(`models.yml`) and run models and tools locally.
+(`models.yml`, `client.yml`, and optional per-type `client.<type>.yml` overrides)
+and run models and tools locally.
 
 The Chord endpoint is `/chord`. The token is sent in the WebSocket handshake
 `Authorization` header; it is separate from the loopback instance stop token.
-The client keeps its stable (non-secret) identity in
-`~/.cloud-pi/client/client-id`. One execution attachment owns the root
-conversation; a different identity is rejected rather than silently stealing it.
+Native clients keep their persistent `common.clientId` UUID in
+`~/.cloud-pi/client/client.yml` (shared across TUI and Electron under a cross-process
+config lock) and send a per-process `instanceId` (`${clientId}.${clientType}.${pid}`)
+in `hello`. The server tracks concurrent attachments per conversation in SQLite
+(`ConversationBindingDoc`)—each live conversation currently enforces an exclusive
+active writer while allowing multiple clients to open or resume independent
+conversations in parallel.
+
+### Identity, ACL, and distributed multi-node architecture (roadmap)
+
+- **Current phase**: Conversations record `ownerClientId` (plus reserved `ownerUserId`
+  and `acl` fields) inside the server's `pi-durable` SQLite database (`ConversationBindingDoc`),
+  while `instanceId` and the WebSocket peer `remoteAddress:remotePort` identify
+  individual live processes/connections for runtime routing, locking, and diagnostics.
+- **Target Auth / Control Plane**: When user authentication and ACLs are added,
+  an upper control-plane / directory database will map each authenticated user to
+  their conversations across multiple distributed `cloud-pi` server instances and
+  local SQLite stores, supporting cross-device handoff, per-user multi-`clientId`
+  lookup, and shared `single-writer-multi-reader` / `multi-writer` collaboration.
 
 Model selection is the first chat row of the first **configured** provider in
 `@cloud-pi/models` composition order (not necessarily the first YAML line).
@@ -107,16 +124,21 @@ Limits: distributed side effects are not exactly-once. pi-durable records tool
 intent before execution but cannot atomically commit an external write or shell
 command. A client that disappears mid-effect yields an interrupted/unknown
 outcome and unsafe work is not replayed automatically. Server restart keeps the
-durable database and conversation binding; it does not resume an interrupted
-provider stream or shell command on a different client. Full account/pairing,
-multi-client collaboration, model failover, `/models`, client/server model
-policy and source synchronization remain future work.
+durable database and SQLite conversation bindings; it does not resume an
+interrupted provider stream or shell command on a different client. Full
+user account/ACL control plane, multi-writer collaboration within one
+conversation, model failover, `/models`, client/server model policy and source
+synchronization remain future work.
 
-Connection ownership and recovery: each WebSocket owns a distinct runtime lease;
-closing it cancels its operations. Model identities are based on the persisted client
-ID, not the attachment epoch. The Harness resumes only after that client's provider
-is installed. An interrupted generation can make a new HTTP request after recovery;
-unsafe shell/file effects retain pi-durable's non-replay-safe policy.
+Connection ownership and isolation: multiple clients may connect concurrently to
+different conversations (`mode: "new"` or distinct resumed IDs). Each attachment
+owns an exclusive execution lease on its conversation; client-reported local
+models are registered under a per-conversation provider (`cloud-pi-client:conv:<id>`)
+invisible to other attachments and removed on disconnect. Model identities for
+crash recovery use the persistent `clientId` and conversation ID, not the attachment
+epoch. The Harness resumes only after that client's provider is installed. An
+interrupted generation can make a new HTTP request after recovery; unsafe
+shell/file effects retain pi-durable's non-replay-safe policy.
 
 Transport progress is acknowledged in order with bounded event/batch and queue bytes.
 Malformed sequence gaps fail the operation. TUI progress comes from committed `pi.live`

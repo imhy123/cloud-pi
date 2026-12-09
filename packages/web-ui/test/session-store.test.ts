@@ -89,6 +89,7 @@ describe("web session store", () => {
 		expect(store.getSnapshot().connection).toBe("attached");
 		expect(store.getSnapshot().activeModel?.id).toBe("one");
 		expect(fake.attachRequests[0]?.payload.clientType).toBe("web");
+		expect(fake.attachRequests[0]?.payload.instanceId).toMatch(/\.web\.[A-Za-z0-9-]+$/);
 		expect(fake.attachRequests[0]?.payload.activeModel.id).toBe("one");
 
 		await store.submit("hello");

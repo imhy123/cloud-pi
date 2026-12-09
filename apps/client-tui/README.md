@@ -26,9 +26,12 @@ changing those packages; rebuilding is not required for every launch.
 `~/.cloud-pi/client/models.yml` selects the first configured chat model in
 `@cloud-pi/models` composition order. Missing/invalid configuration, a missing
 token, or an unavailable server keeps the TUI, settings and drafts usable but
-disables remote prompts with a localized explanation. The client identity is
-stored in `~/.cloud-pi/client/client-id`; it is not an auth credential. One
-attachment owns the root conversation, and reconnecting uses a new epoch.
+disables remote prompts with a localized explanation. The shared persistent
+`clientId` lives under `common.clientId` in `~/.cloud-pi/client/client.yml`
+(shared with Electron via file-locked atomic updates), while each launch passes
+`${clientId}.tui.${pid}` as its runtime `instanceId`. Each attachment owns an
+exclusive lease on its active conversation, and reconnecting advances the
+per-conversation epoch.
 
 Terminal diagnostics rotate under `~/.cloud-pi/client/logs/cloud-pi-tui.<DATE>.<PID>.log`.
 
@@ -56,18 +59,20 @@ The command framework is adapted from oh-my-pi v18.18.7. See
 
 ## Client configuration
 
-Clients share `~/.cloud-pi/client/config.yml`. The YAML setting
-`client-tui.language` accepts `en` or `zh-CN`; `client-tui.theme.dark` and
-`client-tui.theme.light` select themes for each terminal appearance. If the
-language is unset, the client uses the
-system language and falls back to English. Settings preserve unknown fields and
-comments. A malformed file or a detected external change is not overwritten;
-fix the file or restart before saving. The panel shows any load or save error.
-The default mappings are `titanium` (dark) and `light` (light). Existing
-`appearance.language` is read as a legacy value and moved on the next save.
-The server configuration is separate. The panel also lists settings from omp
-as read-only mock entries; only language and dark/light themes are implemented.
-Mock setting labels and descriptions currently retain their upstream English text.
+Clients share `~/.cloud-pi/client/client.yml` (`common`, `tui`, and `electron`
+sections), and optional per-type `~/.cloud-pi/client/client.tui.yml` overrides
+matching YAML paths. `common.language` (or `tui.language` override) accepts
+`en` or `zh-CN`; `tui.theme.dark` and `tui.theme.light` select themes for each
+terminal appearance. If the language is unset, the client uses the system language
+and falls back to English. Settings updates acquire `.client.yml.lock` so
+concurrent launches/saves across client types preserve unknown fields, comments,
+and non-overlapping edits (writing back to `client.tui.yml` only for keys
+already overridden there). A malformed file is not overwritten; fix the file
+before saving. The default theme mappings are `titanium` (dark) and `light`
+(light). The server configuration is separate. The panel also lists settings from
+omp as read-only mock entries; only language and dark/light themes are
+implemented. Mock setting labels and descriptions currently retain their
+upstream English text.
 
 Settings declarations include static options or a dynamic provider name. Each
 option has a stored value and localized label/description. `label.messageKey`
@@ -88,6 +93,6 @@ pending RPCs; reconnect uses a new epoch with the same persistent client/model i
 Live display reads committed `pi.live`; history is paged and retained beyond the live
 window. An uncertain submit keeps its request ID and restores the editor text for
 manual retry. Different text is refused until that uncertain input is reconciled.
-Client IDs are exclusively published from a fully written staged file. Model execution
+`common.clientId` is published atomically under `.client.yml.lock`. Model execution
 supports keyless auth, disabled automatic auth, and per-request thinking/extraBody
 translation; unsupported explicit compat fields fail before attachment.

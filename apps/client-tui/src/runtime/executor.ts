@@ -24,6 +24,7 @@ import {
 	type SessionTarget,
 } from "@cloud-pi/protocol";
 import type { ConversationApi, RuntimeApi } from "../connection/chord.ts";
+import { formatClientInstanceId } from "../models/client-id.ts";
 import { SUPPORTED_EXECUTION_APIS, createClientProviders, type ClientProviders } from "../models/providers.ts";
 import { collectConfiguredModelEntries, collectSupportedProtocolModels, type ClientModelSelection } from "../models/service.ts";
 
@@ -73,6 +74,7 @@ export interface ClientExecutorOptions {
 	readonly selection: ClientModelSelection;
 	readonly workspacePath: string;
 	readonly clientId: string;
+	readonly instanceId?: string;
 	readonly clientType?: ClientType;
 	readonly displayCapabilities?: DisplayCapabilities;
 	readonly commands?: PeerCommandCapabilities;
@@ -117,6 +119,7 @@ export class ClientExecutor {
 			selection,
 		);
 		const clientType: ClientType = this.#options.clientType ?? "tui";
+		const instanceId = this.#options.instanceId ?? formatClientInstanceId(clientId, clientType);
 		const discovered = this.#options.reportedModels ?? collectSupportedProtocolModels(this.#options.registry);
 		const models = discovered.some(m => m.provider === selection.descriptor.provider && m.id === selection.descriptor.id)
 			? [...discovered]
@@ -129,6 +132,7 @@ export class ClientExecutor {
 			sender: "client",
 			payload: {
 				clientId,
+				instanceId,
 				clientType,
 				clientVersion: "0.0.1",
 				workspace: { path: this.#options.workspacePath },

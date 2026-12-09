@@ -18,8 +18,8 @@ npm run client:electron
 | 文件 | 说明 |
 | --- | --- |
 | `models.yml` / `models.db` | 本地模型 provider 配置与目录缓存（与 `client-tui` 共用）。 |
-| `client-id-electron` | Electron 专属持久化客户端身份（与 `client-id-tui` 隔离）。 |
-| `electron-settings.json` | 持久化的服务端地址、令牌、工作区、主题、语言、更新通道与窗口位置。 |
+| `client.yml` | 多端共享 YAML 配置（含 `common.clientId`、`common.language`、`common.serverUrl`、`common.proxy` 及 `tui`/`electron` 段）。 |
+| `client.electron.yml` | 可选 Electron 专属覆盖配置（同名路径优先级高于 `client.yml`）。 |
 | `logs/cloud-pi-electron.<DATE>.<PID>.log` | 主进程滚动运行日志。 |
 
 ## 启动环境变量
@@ -31,7 +31,7 @@ npm run client:electron
 | `CLOUD_PI_PARTNER_NAME` | *(未设置)* | 在 `cloud-pi` 主品牌基础上附加的合作方名称。 |
 | `CLOUD_PI_APP_ID` | `com.cloud-pi.app` | 自定义应用 ID / AppUserModelID。 |
 | `CLOUD_PI_UPDATE_FEED` | *(未设置)* | 自定义 `electron-updater` 更新源 URL。 |
-| `CLOUD_PI_UPSTREAM_PROXY` | *(未设置)* | 连接 `apps/server` 的 Chord WebSocket 代理地址，支持 `http://`、`https://`、`socks5://`、`socks5h://`（也可在 `electron-settings.json` 中配 `proxy` 覆盖）。 |
+| `CLOUD_PI_UPSTREAM_PROXY` | *(未设置)* | 连接 `apps/server` 的 Chord WebSocket 代理地址，支持 `http://`、`https://`、`socks5://`、`socks5h://`（可在 `client.yml` / `client.electron.yml` 中配置 `common.proxy` 或 `electron.proxy` 覆盖）。 |
 | `CLOUD_PI_LOG_LEVEL` | `debug` | 主进程文件日志级别（`error` \| `warn` \| `info` \| `debug`）。 |
 
 ## 调试与开发者工具

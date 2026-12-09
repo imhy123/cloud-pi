@@ -42,25 +42,44 @@ const sampleModel = {
 	maxTokens: 100,
 };
 
-const request = (clientId: string): AttachRequest => ({
-	version: PROTOCOL_VERSION,
-	kind: "command",
-	command: "hello",
-	requestId: `hello-${clientId}`,
-	sender: "client",
-	payload: {
-		clientId,
-		clientType: "headless",
-		clientVersion: "0.0.1",
-		workspace: { path: "/work" },
-		displayCapabilities: resolveDisplayCapabilities("headless"),
-		commands: DEFAULT_CLIENT_COMMANDS.headless,
-		modelApis: ["openai-completions"],
-		tools: [...DEFAULT_CLIENT_TOOLS],
-		models: [sampleModel],
-		activeModel: sampleModel,
+const request = (
+	clientId: string,
+	overrides?: {
+		clientType?: "tui" | "electron" | "headless";
+		instanceId?: string;
+		session?: { mode: "new" | "continue" | "resume"; conversationId?: string };
+		modelId?: string;
+		provider?: string;
 	},
-});
+): AttachRequest => {
+	const clientType = overrides?.clientType ?? "headless";
+	const descriptor = {
+		...sampleModel,
+		id: overrides?.modelId ?? sampleModel.id,
+		provider: overrides?.provider ?? sampleModel.provider,
+	};
+	return {
+		version: PROTOCOL_VERSION,
+		kind: "command",
+		command: "hello",
+		requestId: `hello-${clientId}`,
+		sender: "client",
+		payload: {
+			clientId,
+			instanceId: overrides?.instanceId ?? `${clientId}.${clientType}.1`,
+			clientType,
+			clientVersion: "0.0.1",
+			workspace: { path: "/work" },
+			displayCapabilities: resolveDisplayCapabilities(clientType),
+			commands: DEFAULT_CLIENT_COMMANDS[clientType],
+			modelApis: ["openai-completions"],
+			tools: [...DEFAULT_CLIENT_TOOLS],
+			models: [descriptor],
+			activeModel: descriptor,
+			...(overrides?.session ? { session: overrides.session } : {}),
+		},
+	};
+};
 
 test("one identity owns the lease and reattach advances the epoch", async t => {
 	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-attachment-"));
@@ -103,7 +122,7 @@ test("model exchange logging records the complete request and terminal response"
 	const attached = await manager.attach(request("client-a"));
 	const attachment = manager.active;
 	assert.ok(attachment);
-	const model = models.getModel("cloud-pi-client", `client:client-a:fixture/m`);
+	const model = models.getModel(attachment.modelRef.provider, `client:client-a:fixture/m`);
 	assert.ok(model);
 	attachment.requestModel(
 		model,
@@ -245,5 +264,167 @@ test("multi-session attach supports new, listSessions without stealing lease, co
 		}),
 		/session not found/,
 	);
+	assert.equal(readdirSync(directory).includes("chord-binding.json"), false);
 	manager.close();
+});
+
+test("SQLite ConversationBindingDoc persists owner and epoch across Harness reopen", async t => {
+	const { openNodeSqliteStorage } = await import("@earendil-works/pi-durable/storage/sqlite/node");
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-sqlite-binding-"));
+	const dbPath = join(directory, "server.sqlite");
+	t.after(() => rm(directory, { recursive: true, force: true }));
+
+	const registry = createRegistry();
+	registry.install(CodingTools);
+
+	const h1 = await Harness.open(await openNodeSqliteStorage(dbPath), { models: createModels(), registry }, BACKGROUND_CONTEXT);
+	const m1 = new AttachmentManager(h1, createModels(), directory, BACKGROUND_CONTEXT);
+	const a1 = await m1.attach(request("persist-client", { session: { mode: "new" } }));
+	assert.equal(a1.payload.epoch, 1);
+	const convId = a1.payload.conversationId;
+	m1.close();
+	await h1.close(BACKGROUND_CONTEXT);
+	assert.equal(readdirSync(directory).includes("chord-binding.json"), false);
+
+	const h2 = await Harness.open(await openNodeSqliteStorage(dbPath), { models: createModels(), registry }, BACKGROUND_CONTEXT);
+	const m2 = new AttachmentManager(h2, createModels(), directory, BACKGROUND_CONTEXT);
+	t.after(async () => {
+		m2.close();
+		await h2.close(BACKGROUND_CONTEXT);
+	});
+	await assert.rejects(
+		m2.attach(request("other-client", { session: { mode: "resume", conversationId: convId } })),
+		/bound to another client identity/,
+	);
+	const a2 = await m2.attach(request("persist-client", { session: { mode: "resume", conversationId: convId } }));
+	assert.equal(a2.payload.epoch, 2);
+});
+
+test("multi-client concurrent attachments isolate models, tools, exclusive slots, and disconnect", async t => {
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-concurrent-"));
+	const models = createModels();
+	const registry = createRegistry();
+	registry.install(CodingTools);
+	const harness = await Harness.open(new MemoryStorage(), { models, registry }, BACKGROUND_CONTEXT);
+	t.after(async () => {
+		await harness.close(BACKGROUND_CONTEXT);
+		await rm(directory, { recursive: true, force: true });
+	});
+	const manager = new AttachmentManager(harness, models, directory, BACKGROUND_CONTEXT, {
+		serverModels: [],
+	});
+	t.after(() => manager.close());
+
+	const replyA = await manager.attach(request("client-a", {
+		clientType: "tui",
+		instanceId: "client-a.tui.101",
+		provider: "prov-a",
+		modelId: "model-a",
+		session: { mode: "new" },
+	}), { connectionId: "conn-a", remoteAddress: "10.0.0.1", remotePort: 50001 });
+
+	const replyB = await manager.attach(request("client-b", {
+		clientType: "electron",
+		instanceId: "client-b.electron.202",
+		provider: "prov-b",
+		modelId: "model-b",
+		session: { mode: "new" },
+	}), { connectionId: "conn-b", remoteAddress: "10.0.0.2", remotePort: 50002 });
+
+	assert.notEqual(replyA.payload.conversationId, replyB.payload.conversationId);
+	assert.equal(manager.activeAttachments.length, 2);
+	assert.equal(replyB.payload.models.length, 0, "hello reply must not expose client-a local models");
+
+	const modelA = models.getModel(replyA.payload.provider, replyA.payload.modelId);
+	const modelB = models.getModel(replyB.payload.provider, replyB.payload.modelId);
+	assert.ok(modelA && modelB);
+	assert.notEqual(replyA.payload.provider, replyB.payload.provider);
+
+	// Client C cannot attach using Client A's virtual provider ID.
+	await assert.rejects(
+		manager.attach(request("client-c", {
+			provider: replyA.payload.provider,
+			modelId: replyA.payload.modelId,
+			session: { mode: "new" },
+		}), "conn-c"),
+		/reserved/,
+	);
+
+	// Exclusive slot contention on live conversation A.
+	await assert.rejects(
+		manager.attach(request("client-c", { session: { mode: "resume", conversationId: replyA.payload.conversationId } }), "conn-c"),
+		/another client/,
+	);
+	await assert.rejects(
+		manager.attach(request("client-a", {
+			instanceId: "client-a.electron.999",
+			session: { mode: "resume", conversationId: replyA.payload.conversationId },
+		}), "conn-a-2"),
+		/another connection/,
+	);
+
+	// Per-conversation env routing targets the matching client connection only.
+	const convA = Number(replyA.payload.conversationId) as import("@earendil-works/pi-durable").ConversationId;
+	const convB = Number(replyB.payload.conversationId) as import("@earendil-works/pi-durable").ConversationId;
+	const execA = manager.envFor(convA, directory).exec("echo A", {}, BACKGROUND_CONTEXT);
+	const execB = manager.envFor(convB, directory).exec("echo B", {}, BACKGROUND_CONTEXT);
+	const nextA = await manager.next(replyA.payload.attachmentId, replyA.payload.epoch, 500, 4, "conn-a");
+	const nextB = await manager.next(replyB.payload.attachmentId, replyB.payload.epoch, 500, 4, "conn-b");
+	assert.equal((nextA.commands[0]?.payload as { args?: { command?: string } }).args?.command, "echo A");
+	assert.equal((nextB.commands[0]?.payload as { args?: { command?: string } }).args?.command, "echo B");
+
+	// Disconnecting conn-a removes A's virtual provider but leaves B alive and functional.
+	manager.disconnect("conn-a");
+	await execA.catch(() => {});
+	assert.equal(models.getModel(replyA.payload.provider, replyA.payload.modelId), undefined);
+	assert.ok(models.getModel(replyB.payload.provider, replyB.payload.modelId));
+	assert.equal(manager.activeAttachments.length, 1);
+
+	manager.push(replyB.payload.attachmentId, replyB.payload.epoch, [{
+		version: PROTOCOL_VERSION,
+		kind: "reply",
+		command: "env.invoke",
+		requestId: nextB.commands[0]!.requestId,
+		sender: "client",
+		final: true,
+		payload: { phase: "result", result: { ok: true, value: { exitCode: 0 } } },
+	}], "conn-b");
+	const resB = await execB;
+	assert.equal(resB.ok, true);
+});
+
+test("shared clientId across TUI and Electron sees unified sessions and allows handoff", async t => {
+	const directory = await mkdtemp(join(tmpdir(), "cloud-pi-shared-id-"));
+	const models = createModels();
+	const registry = createRegistry();
+	registry.install(CodingTools);
+	const harness = await Harness.open(new MemoryStorage(), { models, registry }, BACKGROUND_CONTEXT);
+	t.after(async () => {
+		await harness.close(BACKGROUND_CONTEXT);
+		await rm(directory, { recursive: true, force: true });
+	});
+	const manager = new AttachmentManager(harness, models, directory, BACKGROUND_CONTEXT);
+	t.after(() => manager.close());
+
+	const tuiAttach = await manager.attach(request("shared-user-device", {
+		clientType: "tui",
+		instanceId: "shared-user-device.tui.101",
+		session: { mode: "new" },
+	}), "conn-tui");
+	const convId = tuiAttach.payload.conversationId;
+	manager.detach(tuiAttach.payload.attachmentId, tuiAttach.payload.epoch, "done", "conn-tui");
+
+	const listedByShared = await manager.listSessions(50, null, { clientId: "shared-user-device" });
+	assert.deepEqual(listedByShared.payload.sessions.map(s => s.id), [convId]);
+
+	const listedByMulti = await manager.listSessions(50, null, { clientIds: ["other-id", "shared-user-device"] });
+	assert.deepEqual(listedByMulti.payload.sessions.map(s => s.id), [convId]);
+
+	const electronResume = await manager.attach(request("shared-user-device", {
+		clientType: "electron",
+		instanceId: "shared-user-device.electron.202",
+		session: { mode: "resume", conversationId: convId },
+	}), "conn-electron");
+	assert.equal(electronResume.payload.conversationId, convId);
+	assert.equal(electronResume.payload.epoch, 2);
 });

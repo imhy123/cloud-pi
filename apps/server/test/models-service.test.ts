@@ -82,9 +82,10 @@ test("server models.yml registers providers lazily without colliding with cloud-
 	assert.deepEqual(installed.skippedModels, []);
 	assert.equal(existsSync(marker), false);
 
-	// Client attachment proxy uses CLIENT_PROVIDER_ID ("cloud-pi-client") and remains distinct.
+	// Client attachment proxy uses per-conversation provider ID ("cloud-pi-client:conv:<id>") and remains distinct.
 	const clientRef = installClientProvider(
 		models,
+		1,
 		"client-1",
 		{
 			provider: "fixture",
@@ -103,9 +104,9 @@ test("server models.yml registers providers lazily without colliding with cloud-
 			},
 		},
 	);
-	assert.equal(clientRef.provider, "cloud-pi-client");
+	assert.equal(clientRef.provider, "cloud-pi-client:conv:1");
 	assert.ok(models.getModel("fixture", "server-chat"));
-	assert.ok(models.getModel("cloud-pi-client", clientRef.modelId));
+	assert.ok(models.getModel("cloud-pi-client:conv:1", clientRef.modelId));
 });
 
 test("installServerProviders skips models with unsupported APIs without failing valid ones", async t => {

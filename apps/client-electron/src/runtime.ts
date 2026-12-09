@@ -1,7 +1,7 @@
 // cloud-pi-client-electron: new file. Electron main-process Chord client runtime supporting shared ~/.cloud-pi/client/models.yml, local LLM streaming, and local tool execution.
 // See PATCHES.md.
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import WebSocket from "ws";
 import { createHost, webSocketLink } from "@earendil-works/chord";
@@ -58,7 +58,15 @@ import {
 	type SubmitReply,
 	type SubmitRequest,
 } from "@cloud-pi/protocol";
-import { createLogger, createWebSocketProxyAgent, getClientDir, writeFileAtomicallySync } from "@cloud-pi/utils/node";
+import {
+	baseClientConfigPath,
+	createLogger,
+	createWebSocketProxyAgent,
+	formatClientInstanceId,
+	getClientDir,
+	loadOrCreateClientId,
+	typeClientConfigPath,
+} from "@cloud-pi/utils/node";
 
 const log = createLogger("client-electron.runtime");
 
@@ -66,7 +74,8 @@ export interface ElectronClientPaths {
 	readonly clientDir: string;
 	readonly modelsConfig: string;
 	readonly modelsCache: string;
-	readonly clientIdFile: string;
+	readonly clientConfig: string;
+	readonly electronConfig: string;
 }
 
 /** Shared ~/.cloud-pi/client paths aligned with client-tui. */
@@ -75,7 +84,8 @@ export function electronClientPaths(clientDir = getClientDir()): ElectronClientP
 		clientDir,
 		modelsConfig: join(clientDir, "models.yml"),
 		modelsCache: join(clientDir, "models.db"),
-		clientIdFile: join(clientDir, "client-id-electron"),
+		clientConfig: baseClientConfigPath(clientDir),
+		electronConfig: typeClientConfigPath("electron", clientDir),
 	};
 }
 
@@ -222,18 +232,6 @@ function collectLocalModels(registry: ModelsRegistry): { entries: AdapterModelEn
 	return { entries, protocol };
 }
 
-async function loadOrCreateClientId(file: string): Promise<string> {
-	try {
-		const raw = (await readFile(file, "utf8")).trim();
-		if (raw && /^[A-Za-z0-9._:-]{1,128}$/.test(raw)) return raw;
-	} catch {
-		// Create a new persistent client identity below.
-	}
-	const clientId = `electron-${randomUUID()}`;
-	writeFileAtomicallySync(file, `${clientId}\n`);
-	return clientId;
-}
-
 /**
  * Main-process Chord runtime for Electron.
  * Shares `~/.cloud-pi/client/models.yml` with `client-tui` and executes `model.invoke` + `env.invoke` locally.
@@ -368,7 +366,7 @@ export class ElectronRuntime {
 		this.#activeModel = chosen;
 
 		try {
-			const clientId = await loadOrCreateClientId(this.paths.clientIdFile);
+			const clientId = await loadOrCreateClientId(this.paths.clientDir);
 			this.#clientId = clientId;
 			const wsUrl = toChordWsUrl(options.serverUrl);
 			const agent = createWebSocketProxyAgent(wsUrl, {
@@ -450,6 +448,7 @@ export class ElectronRuntime {
 				sender: "client",
 				payload: {
 					clientId,
+					instanceId: formatClientInstanceId(clientId, "electron"),
 					clientType: "electron",
 					clientVersion: "0.0.1",
 					workspace: { path: workspacePath },

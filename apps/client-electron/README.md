@@ -18,8 +18,8 @@ npm run client:electron
 | File | Description |
 | --- | --- |
 | `models.yml` / `models.db` | Shared model provider configuration & catalog cache (shared with `client-tui`). |
-| `client-id-electron` | Persistent Electron client identity (separate from `client-id-tui`). |
-| `electron-settings.json` | Persisted connection URL, token, workspace, theme, locale, update channel, and window bounds. |
+| `client.yml` | Shared multi-client YAML configuration (`common.clientId`, `common.language`, `common.serverUrl`, `common.proxy`, plus `tui` & `electron` sections). |
+| `client.electron.yml` | Optional Electron-only YAML overrides (higher priority than `client.yml` for matching paths). |
 | `logs/cloud-pi-electron.<DATE>.<PID>.log` | Rotating main-process runtime logs (`console: false`). |
 
 ## Startup Environment Variables
@@ -31,7 +31,7 @@ npm run client:electron
 | `CLOUD_PI_PARTNER_NAME` | *(unset)* | Additive partner co-branding name alongside `cloud-pi`. |
 | `CLOUD_PI_APP_ID` | `com.cloud-pi.app` | Application bundle / AppUserModelID override. |
 | `CLOUD_PI_UPDATE_FEED` | *(unset)* | Generic `electron-updater` feed URL override. |
-| `CLOUD_PI_UPSTREAM_PROXY` | *(unset)* | HTTP, HTTPS, or SOCKS5 proxy URL for the Chord WebSocket connection to `apps/server` (e.g. `http://127.0.0.1:7890`, `socks5h://127.0.0.1:1080`). Overridden by `proxy` in `electron-settings.json`. |
+| `CLOUD_PI_UPSTREAM_PROXY` | *(unset)* | HTTP, HTTPS, or SOCKS5 proxy URL for the Chord WebSocket connection to `apps/server` (e.g. `http://127.0.0.1:7890`, `socks5h://127.0.0.1:1080`). Overridden by `common.proxy` / `electron.proxy` in `client.yml` or `client.electron.yml`. |
 | `CLOUD_PI_LOG_LEVEL` | `debug` | Main-process file log verbosity (`error` \| `warn` \| `info` \| `debug`). |
 
 ## Debugging & DevTools

@@ -171,5 +171,37 @@ The web UI and Electron shell use the DeepSeek Harness (`dsh`) baseline
 `@deepseek-ai/*` or Cordis; the web/Electron clients consume
 `@cloud-pi/protocol` directly. Browser (`web`) attachments use server
 `models.yml` and a server-local execution environment, while TUI, headless, and
-Electron clients share `~/.cloud-pi/client` (`models.yml`) and negotiate
-client-side model and tool execution via `hello.commands.accepts`.
+Electron clients share `~/.cloud-pi/client` (`models.yml`, `client.yml`, and
+optional per-type `client.<type>.yml` overrides initialized under an exclusive
+file lock) and negotiate client-side model and tool execution via
+`hello.commands.accepts`.
+
+## Multi-client identity, concurrency, and long-term auth/control plane
+
+- **Layered client configuration**: `~/.cloud-pi/client/client.yml` holds shared
+  `common` settings (including the persistent `common.clientId` UUID) alongside
+  `tui` and `electron` sections; optional `client.<type>.yml` files override
+  matching YAML paths. All writes run under `.client.yml.lock` + atomic rename.
+- **Two-tier identity**:
+  - `clientId` (`common.clientId`): persistent owner identity shared across
+    client types on the same machine so TUI and Electron can list and hand off
+    their sessions.
+  - `instanceId` (`${clientId}.${clientType}.${pid}`): per-process participant
+    identifier passed in `hello`. TCP `remoteAddress:remotePort` is attached to
+    the Chord connection principal purely for logging/debugging and never used as
+    a durable identity key.
+- **Per-conversation server isolation**: Server `AttachmentManager` tracks
+  concurrent connections via per-conversation `ConversationSlot`s (currently
+  enforcing `exclusive` single-writer ownership while reserving `writers`/`readers`
+  sets for future multi-writer or single-writer-multi-reader collaboration),
+  persists bindings (`ownerClientId`, `ownerUserId`, `acl`, `epoch`, `lastInstanceId`)
+  in SQLite via `ConversationBindingDoc` (no JSON binding file), installs
+  per-conversation virtual providers (`cloud-pi-client:conv:<id>`) that stay
+  invisible to other attachments, and routes `envFor(conversationId, cwd)` per
+  conversation.
+- **Long-term User Auth / ACL & distributed directory**: Future releases will
+  introduce an authentication and ACL layer above `clientId`. Authenticated users
+  will access all conversations associated with their `ownerUserId` or ACL
+  grants (plus transition-era multi-`clientId` lookup) across multiple distributed
+  `cloud-pi` server/SQLite nodes indexed by a centralized control-plane/directory
+  database.

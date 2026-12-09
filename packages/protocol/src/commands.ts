@@ -151,6 +151,9 @@ export const SessionTargetSchema = obj({
 });
 export type SessionTarget = Static<typeof SessionTargetSchema>;
 
+export const AttachmentRoleSchema = oneOf("writer", "reader");
+export type AttachmentRole = Static<typeof AttachmentRoleSchema>;
+
 export const SessionSummarySchema = obj({
 	id: Id,
 	cwd: opt(Text),
@@ -162,8 +165,10 @@ export type SessionSummary = Static<typeof SessionSummarySchema>;
 
 export const HelloCommandPayloadSchema = obj({
 	clientId: ClientId,
+	instanceId: ClientId,
 	clientType: ClientTypeSchema,
 	clientVersion: Name,
+	role: opt(AttachmentRoleSchema),
 	workspace: obj({ path: Text }),
 	displayCapabilities: DisplayCapabilitiesSchema,
 	commands: PeerCommandCapabilitiesSchema,

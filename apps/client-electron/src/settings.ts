@@ -1,9 +1,15 @@
 // cloud-pi-client-electron: adapted copy of deepseek-harness apps/desktop/src/settings.ts
-// (commit da0d9842537f; dsh-v0.2.3-alpha.4). Replaces the DSH atomic writer and schema with cloud-pi connection settings.
+// (commit da0d9842537f; dsh-v0.2.3-alpha.4). Stores Electron settings in ~/.cloud-pi/client/client.yml with client.electron.yml overrides.
 // See PATCHES.md.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { getClientDir, writeFileAtomicallySync } from "@cloud-pi/utils/node";
+import { dirname } from "node:path";
+import {
+	baseClientConfigPath,
+	getClientDir,
+	loadMergedClientConfig,
+	readYamlMapping,
+	typeClientConfigPath,
+	updateClientConfigPatch,
+} from "@cloud-pi/utils/node";
 
 export type DesktopTheme = "light" | "dark" | "system";
 export type UpdateChannel = "stable" | "beta" | "alpha";
@@ -39,7 +45,11 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
 };
 
 export function settingsPath(clientDir: string = getClientDir()): string {
-	return join(clientDir, "electron-settings.json");
+	return baseClientConfigPath(clientDir);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function boundedString(value: unknown, fallback: string, max = 4096): string {
@@ -77,14 +87,55 @@ export function sanitizeSettings(raw: unknown): DesktopSettings {
 
 export async function readSettings(file: string): Promise<DesktopSettings> {
 	try {
-		return sanitizeSettings(JSON.parse(await readFile(file, "utf8")));
+		const merged = await loadMergedClientConfig(dirname(file), "electron");
+		const common = isPlainObject(merged.common) ? merged.common : {};
+		const electron = isPlainObject(merged.electron) ? merged.electron : {};
+		return sanitizeSettings({
+			serverUrl: electron.serverUrl ?? common.serverUrl,
+			proxy: electron.proxy ?? common.proxy,
+			locale: electron.locale ?? electron.language ?? common.language,
+			token: electron.token,
+			workspace: electron.workspace,
+			updateChannel: electron.updateChannel,
+			theme: electron.theme,
+			windowBounds: electron.windowBounds,
+		});
 	} catch {
 		return DEFAULT_SETTINGS;
 	}
 }
 
-export function writeSettings(file: string, current: DesktopSettings, patch: Partial<DesktopSettings>): DesktopSettings {
+export async function writeSettings(
+	file: string,
+	current: DesktopSettings,
+	patch: Partial<DesktopSettings>,
+): Promise<DesktopSettings> {
 	const next = sanitizeSettings({ ...current, ...patch });
-	writeFileAtomicallySync(file, JSON.stringify(next, null, 2));
+	const dir = dirname(file);
+	const override = await readYamlMapping(typeClientConfigPath("electron", dir)).catch(() => undefined);
+	const overrideElectron = isPlainObject(override?.electron) ? override.electron : {};
+	const updates: Array<readonly [readonly string[], unknown]> = [];
+
+	if (patch.serverUrl !== undefined) {
+		updates.push([overrideElectron.serverUrl !== undefined ? ["electron", "serverUrl"] : ["common", "serverUrl"], next.serverUrl]);
+	}
+	if (patch.proxy !== undefined) {
+		updates.push([overrideElectron.proxy !== undefined ? ["electron", "proxy"] : ["common", "proxy"], next.proxy]);
+	}
+	if (patch.locale !== undefined) {
+		const targetPath = overrideElectron.locale !== undefined
+			? ["electron", "locale"]
+			: overrideElectron.language !== undefined
+				? ["electron", "language"]
+				: ["common", "language"];
+		updates.push([targetPath, next.locale]);
+	}
+	if (patch.token !== undefined) updates.push([["electron", "token"], next.token]);
+	if (patch.workspace !== undefined) updates.push([["electron", "workspace"], next.workspace]);
+	if (patch.updateChannel !== undefined) updates.push([["electron", "updateChannel"], next.updateChannel]);
+	if (patch.theme !== undefined) updates.push([["electron", "theme"], next.theme]);
+	if (patch.windowBounds !== undefined) updates.push([["electron", "windowBounds"], { ...next.windowBounds }]);
+
+	await updateClientConfigPatch(dir, "electron", updates);
 	return next;
 }

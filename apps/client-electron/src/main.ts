@@ -58,7 +58,7 @@ function trusted(event: Electron.IpcMainInvokeEvent, window: BrowserWindow | und
 }
 
 async function save(patch: Partial<DesktopSettings>): Promise<DesktopSettings> {
-	settings = writeSettings(settingsFile, settings, patch);
+	settings = await writeSettings(settingsFile, settings, patch);
 	if (patch.theme) nativeTheme.themeSource = patch.theme;
 	return settings;
 }

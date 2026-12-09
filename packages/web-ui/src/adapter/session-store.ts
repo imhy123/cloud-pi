@@ -101,6 +101,7 @@ function chooseModel(bootstrap: ServerBootstrap, wanted: ModelInfo | undefined, 
 }
 
 export class WebSessionStore implements SessionStore {
+	readonly #tabId = newRequestId().slice(0, 8);
 	#state: WebSessionState = INITIAL_STATE;
 	#listeners = new Set<() => void>();
 	#options: WebSessionOptions | undefined;
@@ -193,6 +194,7 @@ export class WebSessionStore implements SessionStore {
 		const bootstrap = this.#bootstrap;
 		const model = this.#state.activeModel;
 		if (!connection || !bootstrap || !model) throw new Error("Not connected");
+		const clientId = webClientId();
 		const reply = await connection.runtime.attach({
 			version: PROTOCOL_VERSION,
 			kind: "command",
@@ -200,7 +202,8 @@ export class WebSessionStore implements SessionStore {
 			requestId: newRequestId(),
 			sender: "client",
 			payload: {
-				clientId: webClientId(),
+				clientId,
+				instanceId: `${clientId}.web.${this.#tabId}`,
 				clientType: "web",
 				clientVersion: "0.0.1",
 				workspace: { path: this.#state.workspace ?? bootstrap.workspace },

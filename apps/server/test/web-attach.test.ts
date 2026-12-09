@@ -59,6 +59,7 @@ test("web attachment uses the server model and executes tools on the server", as
 		sender: "client",
 		payload: {
 			clientId: "web-test",
+			instanceId: "web-test.web.1",
 			clientType: "web",
 			clientVersion: "0.0.1",
 			workspace: { path: directory },
@@ -78,7 +79,7 @@ test("web attachment uses the server model and executes tools on the server", as
 	});
 	const reply = await manager.attach(request);
 	assert.equal(reply.payload.conversationId.length > 0, true);
-	const env = manager.envFor(directory);
+	const env = manager.envFor(manager.active!.conversation.id, directory);
 	let output = "";
 	const result = await env.exec("printf web-local", { onOutput: text => { output += text; } }, BACKGROUND_CONTEXT);
 	assert.equal(result.ok, true);
@@ -149,6 +150,7 @@ test("web attachment answers through a server-side provider", async t => {
 		sender: "client",
 		payload: {
 			clientId: "web-answer",
+			instanceId: "web-answer.web.1",
 			clientType: "web",
 			clientVersion: "0.0.1",
 			workspace: { path: directory },
@@ -210,6 +212,7 @@ test("electron attachment declaring model.invoke and env.invoke routes models an
 		sender: "client",
 		payload: {
 			clientId: "electron-test",
+			instanceId: "electron-test.electron.1",
 			clientType: "electron",
 			clientVersion: "0.0.1",
 			workspace: { path: directory },
@@ -222,12 +225,12 @@ test("electron attachment declaring model.invoke and env.invoke routes models an
 			session: { mode: "new" },
 		},
 	});
-	// Client provider was installed on the server (not rejected as missing server model).
-	assert.equal(reply.payload.provider, "cloud-pi-client");
+	// Client provider was installed per-conversation on the server (not rejected as missing server model).
+	assert.equal(reply.payload.provider, `cloud-pi-client:conv:${reply.payload.conversationId}`);
 	assert.equal(reply.payload.modelId, "client:electron-test:local-provider/local-electron-model");
 
 	// Tool execution dispatches env.invoke to the Electron client rather than running on the server.
-	const env = manager.envFor(directory);
+	const env = manager.envFor(manager.active!.conversation.id, directory);
 	const execPromise = env.exec("echo hi", {}, BACKGROUND_CONTEXT);
 	const next = await manager.next(reply.payload.attachmentId, reply.payload.epoch, 1_000, 1);
 	assert.equal(next.commands.length, 1);
@@ -269,6 +272,7 @@ test("distinct clientIds own independent sessions and listSessions filters by cl
 		sender: "client",
 		payload: {
 			clientId,
+			instanceId: `${clientId}.${clientType}.1`,
 			clientType,
 			clientVersion: "0.0.1",
 			workspace: { path: directory },

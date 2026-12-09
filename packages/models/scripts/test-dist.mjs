@@ -15,9 +15,18 @@ function copyPackage(source, name) {
 	writeFileSync(path.join(target, "package.json"), JSON.stringify({ name, version: pkg.version, type: "module", exports: pkg.exports }));
 }
 
+const copiedDependencies = new Set();
+
 function copyDependency(name) {
+	if (copiedDependencies.has(name)) return;
+	copiedDependencies.add(name);
+	const source = path.join(repoRoot, "node_modules", name);
 	const target = path.join(modules, name);
-	cpSync(path.join(repoRoot, "node_modules", name), target, { recursive: true, dereference: true });
+	cpSync(source, target, { recursive: true, dereference: true });
+	const pkg = JSON.parse(readFileSync(path.join(source, "package.json"), "utf8"));
+	for (const dep of Object.keys(pkg.dependencies ?? {})) {
+		copyDependency(dep);
+	}
 }
 
 function walk(dir) {
@@ -33,6 +42,9 @@ try {
 	copyPackage(path.join(repoRoot, "packages/vendor/omp/pi-utils"), "@oh-my-pi/pi-utils");
 	copyDependency("yaml");
 	copyDependency("jsonc-parser");
+	copyDependency("http-proxy-agent");
+	copyDependency("https-proxy-agent");
+	copyDependency("socks-proxy-agent");
 	writeFileSync(path.join(temp, "package.json"), JSON.stringify({ type: "module", private: true }));
 
 	for (const file of walk(path.join(modules, "@cloud-pi/models", "dist"))) {

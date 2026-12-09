@@ -1,12 +1,12 @@
 // cloud-pi-protocol: new file. Chord Conversation RPC contract composed from command and reply messages.
 // See PATCHES.md.
-import { bool, int, method, nul, obj, opt, remote, str, union, type Contract, type Static } from "@earendil-works/chord";
+import { arr, bool, int, method, nul, obj, opt, remote, str, union, type Contract, type Static } from "@earendil-works/chord";
 import {
 	ConversationHistoryReplyMessageSchema,
 	ConversationListReplyMessageSchema,
 	ConversationNextReplyMessageSchema,
 } from "../commands.ts";
-import { CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
+import { ClientId, CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
 
 export const SubmitRequestSchema = obj({
 	attachmentId: Id,
@@ -50,7 +50,9 @@ export const HistoryReplySchema = ConversationHistoryReplyMessageSchema;
 export const ListSessionsRequestSchema = obj({
 	limit: opt(int({ min: 1, max: 100 })),
 	cursor: union([str({ max: 4096 }), nul()]),
-	clientId: opt(Id),
+	clientId: opt(ClientId),
+	clientIds: opt(arr(ClientId, { max: 64 })),
+	userId: opt(Id),
 });
 
 export const ListSessionsReplySchema = ConversationListReplyMessageSchema;

@@ -35,11 +35,18 @@ npm run client:electron
 独立静态部署的 `client-web` SPA 可通过 `--cors-origin` / `CLOUD_PI_CORS_ORIGINS` 配置跨域接入，
 并支持通过 URL 参数（如 `#server=https://host:10240&token=...`）跳过首次配置页直连。
 浏览器（`web`）会话使用服务端 `<agentDir>/models.yml` 与服务端本地工具执行；
-TUI、headless 与 Electron 客户端共享 `~/.cloud-pi/client`（含 `models.yml`），在本地执行模型与工具。
+TUI、headless 与 Electron 客户端共享 `~/.cloud-pi/client`（含 `models.yml`、`client.yml` 及可选按类型覆盖的 `client.<type>.yml`），在本地执行模型与工具。
 
 Chord 端点为 `/chord`。token 通过 WebSocket 握手 `Authorization` 头发送，与本地实例
-停止 token 分离。客户端将稳定（非秘密）身份保存在 `~/.cloud-pi/client/client-id`。
-一个执行附件拥有根会话；不同身份会被拒绝，不会被静默抢占。
+停止 token 分离。原生客户端将持久化的 `common.clientId` UUID 保存在
+`~/.cloud-pi/client/client.yml`（TUI 与 Electron 在跨进程配置锁下安全共享），并在
+`hello` 握手中携带每进程运行时标识 `instanceId`（`${clientId}.${clientType}.${pid}`）。
+服务端在 SQLite（`ConversationBindingDoc`）中按会话维护并发连接绑定——当前每个活跃会话强制单一独占写者，同时允许多个客户端并行打开或恢复各自独立的会话。
+
+### 身份、ACL 与分布式多节点演进架构（路线图）
+
+- **当前阶段**：会话归属与租约元数据持久化在服务端 `pi-durable` SQLite 的 `ConversationBindingDoc`（含 `ownerClientId` 以及预留的 `ownerUserId`、`acl` 字段）；`instanceId` 与 WebSocket 对端 `remoteAddress:remotePort` 仅用于运行时连接区分、路由、排错与日志审计，不作为持久归属键。
+- **目标鉴权 / 控制面**：后续引入用户认证与 ACL 后，将由上层集中式控制面 / 目录数据库把同一认证用户（及过渡期多个历史 `clientId`）关联到分布在不同机器上的多个 `cloud-pi` Server/SQLite 节点，实现跨设备/跨节点会话发现与 `single-writer-multi-reader` / `multi-writer` 协同。
 
 模型选择是 `@cloud-pi/models` 组合顺序中第一个**已配置** provider 的第一个 chat 行
 （不保证是 YAML 第一行）。image/embedding/tiny 等非 chat 行会跳过。启动只加载离线
@@ -86,17 +93,19 @@ pi-durable 1.5.2 的四个 CodingTools。
 
 限制：分布式副作用不是 exactly-once。pi-durable 在执行前记录工具意图，但无法原子
 提交外部写入或 shell 命令。客户端在副作用中途消失会得到 interrupted/unknown 结果，
-不安全操作不会自动重放。服务端重启保留 durable 数据库与会话绑定，但不会在不同客户端
-上恢复中断的 provider 流或 shell 命令。完整账号/配对、多客户端协作、模型 failover、
+不安全操作不会自动重放。服务端重启保留 durable 数据库与 SQLite 会话绑定，但不会在不同客户端
+上恢复中断的 provider 流或 shell 命令。完整用户账号/ACL 控制面、同会话多写者协同、模型 failover、
 `/models`、客户端/服务端模型策略与来源同步仍属未来工作。
 
 Chord 插件、pi-durable 扩展与 p2 应用兼容是不同层次：Chord 提供 link、contract 与
 facet；pi-durable 提供 durable Harness 与 CodingTools 等扩展；`@p2/app/v1/*` 未实现。
 
 
-连接所有权与恢复：每条 WebSocket 拥有独立执行租约，断开后取消其操作。
-模型身份基于持久化 clientId，而不是 attachment epoch；只有安装该客户端的 provider
-后才恢复 Harness。生成任务恢复时可能重新发起 HTTP 请求；有副作用的 shell/文件操作
+连接所有权与隔离：多个客户端可以并发连接至不同会话（`mode: "new"` 或各自独立的恢复 ID）。
+每个附件持有对应会话的独占执行租约；客户端上报的本地模型按会话注册在独立虚拟 provider
+（`cloud-pi-client:conv:<id>`）下，对其余附件完全不可见，并在断连时立即移除。
+崩溃恢复时的模型身份基于持久化 `clientId` 与会话 ID，而不是 attachment epoch；只有安装
+该客户端的 provider 后才恢复 Harness。生成任务恢复时可能重新发起 HTTP 请求；有副作用的 shell/文件操作
 继续遵守 pi-durable 的非安全重放策略。
 
 流式进度按顺序确认，事件/批次和队列均有字节上限；序号缺口使操作明确失败。

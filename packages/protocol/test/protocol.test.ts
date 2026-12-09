@@ -28,6 +28,7 @@ const sampleHello: HelloCommand = {
 	sender: "client",
 	payload: {
 		clientId: "client-1",
+		instanceId: "client-1.tui.100",
 		clientType: "tui",
 		clientVersion: "0.0.1",
 		workspace: { path: "/work" },
@@ -105,6 +106,7 @@ test("hello command schema closes objects and bounds ids, apis, and model lists"
 	assert.equal(schema.properties.command.const, "hello");
 	assert.equal(schema.properties.payload.additionalProperties, false);
 	assert.doesNotMatch("bad id!", new RegExp(schema.properties.payload.properties.clientId.pattern!));
+	assert.doesNotMatch("bad instance!", new RegExp(schema.properties.payload.properties.instanceId.pattern!));
 	assert.equal(schema.properties.payload.properties.modelApis.maxItems, 32);
 	assert.equal(schema.properties.payload.properties.models.maxItems, MAX_REPORTED_MODELS);
 });

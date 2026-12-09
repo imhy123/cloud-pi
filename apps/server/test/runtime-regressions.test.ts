@@ -45,6 +45,7 @@ const request: AttachRequest = {
 	sender: "client",
 	payload: {
 		clientId: "client-a",
+		instanceId: "client-a.headless.1",
 		clientType: "headless",
 		clientVersion: "0.0.1",
 		workspace: { path: "/tmp" },
@@ -82,7 +83,7 @@ test("aborting a remote shell propagates cancellation and terminates its client 
 	try {
 		const abort = new AbortController();
 		let pid = 0;
-		const result = await manager.envFor(directory).exec([process.execPath, "-e", "process.stdout.write(String(process.pid));setInterval(()=>{},1000)"], {
+		const result = await manager.envFor(Number(executor.attachment!.payload.conversationId) as any, directory).exec([process.execPath, "-e", "process.stdout.write(String(process.pid));setInterval(()=>{},1000)"], {
 			onOutput(text) {
 				pid = Number(text);
 				abort.abort();
@@ -263,7 +264,7 @@ test("Electron executes reader handles and streams exec output through Chord", {
 			session: { mode: "new" },
 		}), { ok: true });
 
-		const env = chord.manager.envFor(directory);
+		const env = chord.manager.envFor(chord.manager.active!.conversation.id, directory);
 
 		// 1. exec with shell string and argv array forwarding stdout & stderr progress chunks
 		const shellChunks: Array<{ stream: string; chunk: string }> = [];
@@ -368,6 +369,8 @@ test("closing an actual Chord socket expires its attachment", async t => {
 	try {
 		await connection.runtime.attach(request, context);
 		const old = chord.manager.active!;
+		assert.equal(old.remoteAddress, "127.0.0.1");
+		assert.equal(typeof old.remotePort, "number");
 		await connection.close();
 		const deadline = Date.now() + 2000;
 		while (chord.manager.active) {

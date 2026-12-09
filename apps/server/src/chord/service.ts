@@ -13,6 +13,11 @@ export interface ChordPrincipal {
 	readonly [field: string]: string;
 }
 
+export interface AcceptedPeerInfo {
+	readonly remoteAddress?: string;
+	readonly remotePort?: number;
+}
+
 export async function createChordService(options: {
 	harness: Harness;
 	models: MutableModels;
@@ -37,18 +42,29 @@ export async function createChordService(options: {
 		},
 	});
 	const facet = defineFacet<ChordPrincipal>(host => {
-		host.serve(Runtime as never, ((_params: unknown, principal: ChordPrincipal) => ({
-			attach: (args: Parameters<AttachmentManager["attach"]>[0]) => manager.attach(args, principal.connectionId),
-			next: (args: { attachmentId: string; epoch: number; maxWaitMs: number; maxOperations: number }) =>
-				manager.next(args.attachmentId, args.epoch, args.maxWaitMs, args.maxOperations, principal.connectionId),
-			push: (args: { attachmentId: string; epoch: number; replies: Parameters<AttachmentManager["push"]>[2] }) =>
-				manager.push(args.attachmentId, args.epoch, args.replies, principal.connectionId),
-			detach: (args: { attachmentId: string; epoch: number; reason: string }) =>
-				manager.detach(args.attachmentId, args.epoch, args.reason, principal.connectionId),
-		})) as never);
+		host.serve(Runtime as never, ((_params: unknown, principal: ChordPrincipal) => {
+			const peer = {
+				connectionId: principal.connectionId,
+				...(principal.remoteAddress ? { remoteAddress: principal.remoteAddress } : {}),
+				...(principal.remotePort ? { remotePort: Number(principal.remotePort) } : {}),
+			};
+			return {
+				attach: (args: Parameters<AttachmentManager["attach"]>[0]) => manager.attach(args, peer),
+				next: (args: { attachmentId: string; epoch: number; maxWaitMs: number; maxOperations: number }) =>
+					manager.next(args.attachmentId, args.epoch, args.maxWaitMs, args.maxOperations, principal.connectionId),
+				push: (args: { attachmentId: string; epoch: number; replies: Parameters<AttachmentManager["push"]>[2] }) =>
+					manager.push(args.attachmentId, args.epoch, args.replies, principal.connectionId),
+				detach: (args: { attachmentId: string; epoch: number; reason: string }) =>
+					manager.detach(args.attachmentId, args.epoch, args.reason, principal.connectionId),
+			};
+		}) as never);
 		host.serve(Conversation as never, ((_params: unknown, principal: ChordPrincipal) => ({
-			listSessions: (args: { limit?: number; cursor: string | null; clientId?: string }) =>
-				manager.listSessions(args.limit, args.cursor, args.clientId),
+			listSessions: (args: { limit?: number; cursor: string | null; clientId?: string; clientIds?: readonly string[]; userId?: string }) =>
+				manager.listSessions(args.limit, args.cursor, {
+					...(args.clientId ? { clientId: args.clientId } : {}),
+					...(args.clientIds ? { clientIds: args.clientIds } : {}),
+					...(args.userId ? { userId: args.userId } : {}),
+				}),
 			history: (args: { attachmentId: string; epoch: number; cursor: string | null }) =>
 				manager.history(args.attachmentId, args.epoch, args.cursor, principal.connectionId),
 			submit: (args: { attachmentId: string; epoch: number; requestId: string; text: string }) =>
@@ -64,13 +80,28 @@ export async function createChordService(options: {
 	return {
 		host,
 		manager,
-		accept(socket: Parameters<typeof webSocketLink>[0]): void {
+		accept(socket: Parameters<typeof webSocketLink>[0], peer?: AcceptedPeerInfo): void {
 			const connectionId = randomUUID();
 			const link = webSocketLink(socket);
-			log.debug("client connection accepted", { connectionId });
-			host.accept(link, { principal: { kind: "client", connectionId } }, context);
+			log.debug("client connection accepted", {
+				connectionId,
+				...(peer?.remoteAddress ? { remoteAddress: peer.remoteAddress } : {}),
+				...(peer?.remotePort !== undefined ? { remotePort: peer.remotePort } : {}),
+			});
+			host.accept(link, {
+				principal: {
+					kind: "client",
+					connectionId,
+					...(peer?.remoteAddress ? { remoteAddress: peer.remoteAddress } : {}),
+					...(peer?.remotePort !== undefined ? { remotePort: String(peer.remotePort) } : {}),
+				},
+			}, context);
 			socket.addEventListener("close", () => {
-				log.debug("client connection closed", { connectionId });
+				log.debug("client connection closed", {
+					connectionId,
+					...(peer?.remoteAddress ? { remoteAddress: peer.remoteAddress } : {}),
+					...(peer?.remotePort !== undefined ? { remotePort: peer.remotePort } : {}),
+				});
 				manager.disconnect(connectionId);
 			});
 		},

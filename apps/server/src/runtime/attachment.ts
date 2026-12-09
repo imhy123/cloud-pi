@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "@earendil-works/chord/context";
 import type { Api, AssistantMessage, AssistantMessageEvent, AssistantMessageEventStream, Context as ModelContext, Model } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { ROOT_CONVERSATION_ID, type Conversation, type ConversationId, type ConversationView, type Harness, type ModelRef } from "@earendil-works/pi-durable";
+import type { Conversation, ConversationView, Harness, ModelRef } from "@earendil-works/pi-durable";
 import {
 	DEFAULT_CONVERSATION_ID,
 	DEFAULT_SERVER_COMMANDS,
 	PROTOCOL_VERSION,
 	type AttachReply,
+	type AttachmentRole,
 	type ClientToolDescriptor,
 	type ClientType,
 	type DisplayCapabilities,
@@ -18,7 +19,6 @@ import {
 	type RuntimeCommand,
 	type RuntimeReply,
 	type ServerSettings,
-	type SessionTarget,
 } from "@cloud-pi/protocol";
 import { ExecutionError } from "@earendil-works/pi-durable/env";
 import { extractUsageSummary } from "@cloud-pi/pi-ai-adapter";
@@ -29,7 +29,15 @@ import {
 	logModelWireRequest,
 	logModelWireResponse,
 } from "@cloud-pi/utils/node";
-import { installClientProvider, serializeModelOptions, type ModelExchange } from "../agent/client-provider.ts";
+import {
+	clientModelId,
+	clientProviderId,
+	installClientProvider,
+	isClientProviderId,
+	serializeModelOptions,
+	uninstallClientProvider,
+	type ModelExchange,
+} from "../agent/client-provider.ts";
 
 const MODEL_RESULT_TIMEOUT_MS = 30 * 60_000;
 const ENV_RESULT_TIMEOUT_MS = 30 * 60_000;
@@ -37,14 +45,6 @@ const MAX_OPERATION_BYTES = 4 * 1024 * 1024;
 const MAX_QUEUE_BYTES = 8 * 1024 * 1024;
 function wireBytes(value: unknown): number {
 	return Buffer.byteLength(JSON.stringify(value));
-}
-
-function parseConversationId(raw: string): ConversationId | undefined {
-	if (raw === DEFAULT_CONVERSATION_ID) return ROOT_CONVERSATION_ID;
-	if (!/^\d+$/.test(raw)) return undefined;
-	const parsed = Number(raw);
-	if (!Number.isSafeInteger(parsed) || parsed < 1) return undefined;
-	return parsed as ConversationId;
 }
 
 interface PendingModel {
@@ -92,6 +92,11 @@ export class Attachment implements ModelExchange {
 	readonly id = randomUUID();
 	readonly epoch: number;
 	readonly clientId: string;
+	readonly instanceId: string;
+	readonly role: AttachmentRole;
+	readonly connectionId: string;
+	readonly remoteAddress: string | undefined;
+	readonly remotePort: number | undefined;
 	readonly clientType: ClientType;
 	readonly displayCapabilities: DisplayCapabilities;
 	readonly clientCommands: PeerCommandCapabilities;
@@ -100,7 +105,7 @@ export class Attachment implements ModelExchange {
 	readonly descriptor: ModelInfo;
 	readonly workspacePath: string;
 	readonly modelRef: ModelRef;
-	conversation: Conversation | undefined;
+	conversation: Conversation;
 	closed = false;
 	#queue: RuntimeCommand[] = [];
 	#nextWaiters = new Set<() => void>();
@@ -114,16 +119,24 @@ export class Attachment implements ModelExchange {
 
 	readonly context: Context;
 	#harness: Harness;
+	#models: Parameters<typeof installClientProvider>[0];
+	#useClientModel: boolean;
+	#installedProviderId: string | undefined;
 	#serverVersion: string;
 	#serverModels: readonly ModelInfo[];
 	#serverSettings: ServerSettings;
-	#sessionTarget: SessionTarget | undefined;
 
 	constructor(
 		harness: Harness,
 		context: Context,
 		request: {
+			conversation: Conversation;
 			clientId: string;
+			instanceId: string;
+			role: AttachmentRole;
+			connectionId: string;
+			remoteAddress?: string;
+			remotePort?: number;
 			clientType: ClientType;
 			displayCapabilities: DisplayCapabilities;
 			clientCommands: PeerCommandCapabilities;
@@ -133,7 +146,6 @@ export class Attachment implements ModelExchange {
 			descriptor: ModelInfo;
 			epoch: number;
 			helloRequestId: string;
-			session?: SessionTarget;
 			serverVersion?: string;
 			serverModels?: readonly ModelInfo[];
 			serverSettings?: ServerSettings;
@@ -141,9 +153,16 @@ export class Attachment implements ModelExchange {
 		models: Parameters<typeof installClientProvider>[0],
 	) {
 		this.#harness = harness;
+		this.#models = models;
 		this.context = context;
+		this.conversation = request.conversation;
 		this.epoch = request.epoch;
 		this.clientId = request.clientId;
+		this.instanceId = request.instanceId;
+		this.role = request.role;
+		this.connectionId = request.connectionId;
+		this.remoteAddress = request.remoteAddress;
+		this.remotePort = request.remotePort;
 		this.clientType = request.clientType;
 		this.displayCapabilities = request.displayCapabilities;
 		this.clientCommands = request.clientCommands;
@@ -152,7 +171,6 @@ export class Attachment implements ModelExchange {
 		this.workspacePath = request.workspacePath;
 		this.descriptor = request.descriptor;
 		this.#helloRequestId = request.helloRequestId;
-		this.#sessionTarget = request.session;
 		this.#serverVersion = request.serverVersion ?? "0.0.1";
 		this.#serverModels = request.serverModels ?? [];
 		this.#serverSettings = request.serverSettings ?? {};
@@ -160,57 +178,35 @@ export class Attachment implements ModelExchange {
 		const clientHasActiveModel = request.clientModels.some(
 			model => model.provider === request.descriptor.provider && model.id === request.descriptor.id,
 		);
-		const serverModel = models.getModel(request.descriptor.provider, request.descriptor.id);
+		const rawServerModel = isClientProviderId(request.descriptor.provider)
+			? undefined
+			: models.getModel(request.descriptor.provider, request.descriptor.id);
+		const serverModel = rawServerModel && (this.#serverModels.length === 0
+			|| this.#serverModels.some(m => m.provider === rawServerModel.provider && m.id === rawServerModel.id))
+			? rawServerModel
+			: undefined;
 		if (!acceptsLocalModels || (!clientHasActiveModel && serverModel)) {
 			if (!serverModel) throw new Error(`server model not found: ${request.descriptor.provider}/${request.descriptor.id}`);
 			this.modelRef = { provider: serverModel.provider, modelId: serverModel.id };
+			this.#useClientModel = false;
 		} else {
-			this.modelRef = installClientProvider(models, this.clientId, request.descriptor, this);
+			this.modelRef = {
+				provider: clientProviderId(request.conversation.id),
+				modelId: clientModelId(this.clientId, request.descriptor),
+			};
+			this.#useClientModel = true;
 		}
 	}
 
 	#helloRequestId: string;
 
-	async #resolveConversation(): Promise<Conversation> {
-		const target = this.#sessionTarget;
-		const agent = { model: this.modelRef, cwd: this.workspacePath };
-		if (!target) {
-			return this.#harness.root(this.context, { agent });
-		}
-		if (target.mode === "new") {
-			return this.#harness.createConversation({ ownership: { kind: "ownerless" }, agent }, this.context);
-		}
-		if (target.mode === "resume") {
-			const rawId = target.conversationId?.trim();
-			if (!rawId) throw new Error("resume requires a session ID");
-			const id = parseConversationId(rawId);
-			if (id === undefined) throw new Error(`invalid session ID: ${rawId}`);
-			const found = await this.#harness.conversation(id, this.context);
-			if (!found) throw new Error(`session not found: ${rawId}`);
-			return found;
-		}
-		// mode === "continue": prefer the most recent top-level session matching workspacePath, else global latest.
-		const page = await this.#harness.commit(
-			tx => tx.scanConversations({ order: "descending" }, 50, undefined),
-			this.context,
-		);
-		let fallback: Conversation | undefined;
-		for (const record of page.items) {
-			if (record.owner) continue;
-			const conv = await this.#harness.conversation(record.id, this.context);
-			if (!conv) continue;
-			fallback ??= conv;
-			const convAgent = await conv.agent(this.context).catch(() => undefined);
-			if (convAgent?.cwd === this.workspacePath) return conv;
-		}
-		if (fallback) return fallback;
-		return this.#harness.createConversation({ ownership: { kind: "ownerless" }, agent }, this.context);
-	}
-
 	async open(): Promise<AttachReply> {
-		const target = await this.#resolveConversation();
+		const target = this.conversation;
+		if (this.#useClientModel) {
+			installClientProvider(this.#models, target.id, this.clientId, this.descriptor, this);
+			this.#installedProviderId = this.modelRef.provider;
+		}
 		await target.configure({ model: this.modelRef, cwd: this.workspacePath }, this.context);
-		this.conversation = target;
 		this.#harness.resume();
 		await this.#startWatch(target);
 		return {
@@ -629,6 +625,10 @@ export class Attachment implements ModelExchange {
 		this.#nextWaiters.clear();
 		for (const wake of this.#stateWaiters) wake();
 		this.#stateWaiters.clear();
+		if (this.#installedProviderId) {
+			uninstallClientProvider(this.#models, this.#installedProviderId);
+			this.#installedProviderId = undefined;
+		}
 		void this.#watch?.stop();
 	}
 }

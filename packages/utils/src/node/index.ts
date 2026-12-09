@@ -1,5 +1,18 @@
 // cloud-pi: new file. Node-only utilities, isolated from the browser-safe root entry.
 export { writeFileAtomicallySync } from "./atomic-file.ts";
+export {
+	CLIENT_CONFIG_FILENAME,
+	CLIENT_ID_PATTERN,
+	baseClientConfigPath,
+	deepMergeConfig,
+	formatClientInstanceId,
+	loadMergedClientConfig,
+	loadOrCreateClientId,
+	readYamlMapping,
+	typeClientConfigPath,
+	updateClientConfigPatch,
+	withClientConfigLock,
+} from "./client-config.ts";
 export { APP_NAME, CONFIG_DIR_NAME, getConfigRootDir, getClientDir, getAgentDir, type DirectoryOptions } from "./dirs.ts";
 export { initializeEnvironment, type EnvironmentOptions } from "./env.ts";
 export {
