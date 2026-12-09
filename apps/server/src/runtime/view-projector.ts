@@ -9,6 +9,8 @@ interface RawEntry {
 
 interface RawLiveTool {
 	taskId?: unknown;
+	callId?: unknown;
+	status?: unknown;
 	name?: unknown;
 	output?: unknown;
 }
@@ -158,16 +160,18 @@ export function projectLiveMessages(rawLive: unknown): ConversationMessage[] {
 		for (const item of live.tools) {
 			if (!isRecord(item)) continue;
 			const tool = item as RawLiveTool;
+			if (tool.status === "done") continue;
 			const name = typeof tool.name === "string" && tool.name ? tool.name : "tool";
 			const output = typeof tool.output === "string" ? tool.output : "";
+			const callId = typeof tool.callId === "string" && tool.callId ? tool.callId : undefined;
 			const taskId = tool.taskId === undefined || tool.taskId === null ? "unknown" : String(tool.taskId);
 			messages.push({
 				id: `live:tool:${taskId}`,
 				role: "tool",
 				status: "streaming",
 				kind: "live",
-				blocks: output
-					? [{ type: "tool_result", toolName: name, text: output }]
+				blocks: callId !== undefined || output
+					? [{ type: "tool_result", ...(callId ? { callId } : {}), toolName: name, text: output }]
 					: [{ type: "status", text: `${name}…` }],
 			});
 		}

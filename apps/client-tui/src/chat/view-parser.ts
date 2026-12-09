@@ -14,6 +14,7 @@ export interface ChatEntry {
 	readonly text: string;
 	readonly role?: "user" | "assistant" | "tool" | "status";
 	readonly status?: ConversationMessageStatus;
+	readonly stopReason?: string;
 	readonly blocks?: readonly ContentBlock[];
 }
 
@@ -60,6 +61,7 @@ export function renderConversationMessage(
 		kind: message.kind ?? (message.status === "streaming" ? "live" : message.role),
 		role: message.role,
 		status: message.status,
+		...(message.stopReason ? { stopReason: message.stopReason } : {}),
 		blocks: visibleBlocks,
 		text: parts.join("\n"),
 	};

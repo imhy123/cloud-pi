@@ -232,6 +232,117 @@ test("Electron sends zero-based model batches through Chord", { timeout: 10_000 
 	}
 });
 
+test("Electron executes reader handles and streams exec output through Chord", { timeout: 10_000 }, async t => {
+	const { directory, harness, models } = await fixture(t);
+	const samplePath = join(directory, "sample.txt");
+	await writeFile(samplePath, "alpha\nbeta\ngamma\n");
+
+	const runtime = new ElectronRuntime(directory);
+	await writeFile(runtime.paths.modelsConfig, JSON.stringify({
+		providers: {
+			[model.provider]: {
+				api: model.api,
+				baseUrl: model.baseUrl,
+				apiKey: "test-key",
+				models: [{ id: model.id, name: model.name }],
+			},
+		},
+	}));
+
+	const chord = await createChordService({ harness, models, agentDir: directory, context });
+	const http = createDemoServer(async () => ({ ok: true }), chord, "test-token");
+	try {
+		http.server.listen(0, "127.0.0.1");
+		await once(http.server, "listening");
+		const address = http.server.address();
+		assert.ok(address && typeof address === "object");
+		assert.deepEqual(await runtime.connect({
+			serverUrl: `ws://127.0.0.1:${address.port}`,
+			token: "test-token",
+			workspace: directory,
+			session: { mode: "new" },
+		}), { ok: true });
+
+		const env = chord.manager.envFor(directory);
+
+		// 1. exec with shell string and argv array forwarding stdout & stderr progress chunks
+		const shellChunks: Array<{ stream: string; chunk: string }> = [];
+		const shellRes = await env.exec("echo hello-electron && echo err-electron >&2", {
+			onOutput(chunk, _ctx, info) {
+				shellChunks.push({ stream: info.stream, chunk });
+			},
+		}, context);
+		assert.equal(shellRes.ok, true);
+		if (shellRes.ok) assert.equal(shellRes.value.exitCode, 0);
+		assert.match(shellChunks.filter(c => c.stream === "stdout").map(c => c.chunk).join(""), /hello-electron/);
+		assert.match(shellChunks.filter(c => c.stream === "stderr").map(c => c.chunk).join(""), /err-electron/);
+
+		const argvChunks: string[] = [];
+		const argvRes = await env.exec([process.execPath, "-e", "process.stdout.write('argv-ok')"], {
+			onOutput(chunk) {
+				argvChunks.push(chunk);
+			},
+		}, context);
+		assert.equal(argvRes.ok, true);
+		if (argvRes.ok) assert.equal(argvRes.value.exitCode, 0);
+		assert.equal(argvChunks.join(""), "argv-ok");
+
+		// 2. BinaryReader flow used by read tool
+		const binRes = await env.openBinaryReader(samplePath, undefined, context);
+		assert.equal(binRes.ok, true);
+		if (binRes.ok) {
+			try {
+				const info = await binRes.value.info(context);
+				assert.equal(info.ok, true);
+				if (info.ok) assert.equal(info.value.size, 17);
+				const scan = await binRes.value.scanLines({ startLine: 1, endLine: 2 }, context);
+				assert.equal(scan.ok, true);
+				const bytes = await binRes.value.read(0, 5, context);
+				assert.equal(bytes.ok, true);
+				if (bytes.ok) assert.equal(Buffer.from(bytes.value).toString("utf8"), "alpha");
+			} finally {
+				await binRes.value.close(context);
+			}
+		}
+
+		// 3. TextLineReader flow
+		const lineRes = await env.openTextLineReader(samplePath, context);
+		assert.equal(lineRes.ok, true);
+		if (lineRes.ok) {
+			try {
+				const firstLine = await lineRes.value.readLine(context);
+				assert.equal(firstLine.ok, true);
+				if (firstLine.ok) assert.deepEqual(firstLine.value, { text: "alpha", terminated: true });
+			} finally {
+				await lineRes.value.close(context);
+			}
+		}
+
+		// 4. DirReader flow
+		const dirRes = await env.openDirReader(directory, context);
+		assert.equal(dirRes.ok, true);
+		if (dirRes.ok) {
+			try {
+				const listed = await dirRes.value.next(10, context);
+				assert.equal(listed.ok, true);
+				if (listed.ok) assert.ok(listed.value.entries.some(entry => entry.name === "sample.txt"));
+			} finally {
+				await dirRes.value.close(context);
+			}
+		}
+
+		// 5. listFiles explicitly unsupported (matches TUI)
+		assert.ok(env.listFiles);
+		const listFilesRes = await env.listFiles(directory, undefined, context);
+		assert.equal(listFilesRes.ok, false);
+		if (!listFilesRes.ok) assert.equal(listFilesRes.error.code, "not_supported");
+	} finally {
+		await runtime.dispose();
+		await http.close();
+		await chord.close();
+	}
+});
+
 test("leases reject other connections and model identity survives reattachment", async t => {
 	const { manager } = await fixture(t);
 	const first = await manager.attach(request, "connection-a");

@@ -17,6 +17,7 @@ export type ChatBlock =
 			readonly name: string;
 			readonly arguments: unknown;
 			readonly result?: ToolResultView;
+			readonly resultStatus?: ConversationMessage["status"];
 	  };
 
 export interface ChatNode {
@@ -53,11 +54,17 @@ export function projectChat(
 	live: readonly ConversationMessage[],
 ): ChatNode[] {
 	const messages = mergeConversation(committed, live);
-	const results = new Map<string, ToolResultView>();
+	const results = new Map<string, { readonly block: ToolResultView; readonly status: ConversationMessage["status"] }>();
 	const calls = new Set<string>();
 	for (const message of messages) {
 		for (const block of message.blocks) {
-			if (block.type === "tool_result" && block.callId) results.set(block.callId, block);
+			if (block.type === "tool_result" && block.callId) {
+				const existing = results.get(block.callId);
+				// Never let a streaming live result overwrite a committed result for the same callId.
+				if (!existing || existing.status !== "committed" || message.status === "committed") {
+					results.set(block.callId, { block, status: message.status });
+				}
+			}
 			if (block.type === "tool_call" && block.callId) calls.add(block.callId);
 		}
 	}
@@ -81,13 +88,13 @@ export function projectChat(
 		}
 		const blocks: ChatBlock[] = message.blocks.map(block => {
 			if (block.type !== "tool_call") return block;
-			const result = block.callId ? results.get(block.callId) : undefined;
+			const matched = block.callId ? results.get(block.callId) : undefined;
 			return {
 				type: "tool_call",
 				...(block.callId ? { callId: block.callId } : {}),
 				name: block.name,
 				arguments: block.arguments,
-				...(result ? { result } : {}),
+				...(matched ? { result: matched.block, resultStatus: matched.status } : {}),
 			};
 		});
 		nodes.push({

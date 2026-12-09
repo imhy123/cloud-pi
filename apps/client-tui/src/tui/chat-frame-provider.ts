@@ -9,11 +9,13 @@ import {
 	type TerminalFrameProvider,
 	type ViewportSize,
 } from "@cloud-pi/tui";
-import type { ChatEntry, ChatState } from "../chat/controller.ts";
+import type { ChatState } from "../chat/controller.ts";
 import {
-	createTranscriptBlock,
+	createProjectedTranscriptBlock,
+	projectTranscriptItems,
 	renderBlocksWithSeparators,
 	separatorRows,
+	type ProjectedTranscriptItem,
 	type RowsAbove,
 	type TranscriptBlock,
 } from "./transcript-blocks.ts";
@@ -74,20 +76,27 @@ export class ChatFrameProvider implements TerminalFrameProvider {
 
 	// Update committed history blocks and the independent live region from a ChatController snapshot.
 	applyChatState(state: Pick<ChatState, "entries" | "pending" | "error" | "errorCode">): void {
-		const liveEntries: ChatEntry[] = [];
-		for (const entry of state.entries) {
-			if (entry.kind === "live") {
-				liveEntries.push(entry);
+		const projected = projectTranscriptItems(state.entries, state.pending);
+		const liveItems: ProjectedTranscriptItem[] = [];
+		let retiring = true;
+
+		for (const item of projected) {
+			if (retiring && item.finalized) {
+				if (!this.#clearedIds.has(item.id) && !this.#committedById.has(item.id)) {
+					const block = createProjectedTranscriptBlock(item, this.#formatTool, { expanded: this.#expanded });
+					this.#committedBlocks.push(block);
+					this.#committedById.set(item.id, block);
+				}
 				continue;
 			}
-			if (this.#clearedIds.has(entry.id) || this.#committedById.has(entry.id)) continue;
-			const block = createTranscriptBlock(entry, this.#formatTool, { expanded: this.#expanded });
-			this.#committedBlocks.push(block);
-			this.#committedById.set(entry.id, block);
+			retiring = false;
+			if (!this.#clearedIds.has(item.id) && !this.#committedById.has(item.id)) {
+				liveItems.push(item);
+			}
 		}
 
 		// Rebuild only the small live region; committed history blocks stay untouched.
-		this.#liveBlocks = liveEntries.map(entry => createTranscriptBlock(entry, this.#formatTool, { expanded: this.#expanded }));
+		this.#liveBlocks = liveItems.map(item => createProjectedTranscriptBlock(item, this.#formatTool, { expanded: this.#expanded }));
 		this.#liveStatusLines = [];
 		if (state.pending) {
 			const pending = new Text(this.#formatPending(), 1, 0);
@@ -100,7 +109,7 @@ export class ChatFrameProvider implements TerminalFrameProvider {
 			this.#liveStatusLines.push({ component: err, compact: false });
 		}
 		// Any server-driven chat update supersedes transient pre-submit local notices.
-		if (liveEntries.length > 0 || state.pending || state.error) {
+		if (liveItems.length > 0 || state.pending || state.error) {
 			this.#localNotices = [];
 		}
 	}

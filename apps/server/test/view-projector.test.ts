@@ -54,7 +54,12 @@ test("projectLiveMessages and projectConversationView project streaming assistan
 		docs: {
 			"pi.live": {
 				generation: { message: { content: [{ type: "text", text: "streaming..." }] } },
-				tools: [{ taskId: 7, name: "bash", output: "ok" }, { taskId: 8 }],
+				tools: [
+					{ taskId: 7, callId: "call-7", status: "running", name: "bash", output: "ok" },
+					{ taskId: 8 },
+					{ taskId: 9, callId: "call-9", status: "running", name: "read", output: "" },
+					{ taskId: 10, callId: "call-10", status: "done", name: "bash", output: "stale" },
+				],
 			},
 		},
 	});
@@ -62,8 +67,9 @@ test("projectLiveMessages and projectConversationView project streaming assistan
 		entries: [{ id: "10", role: "user", status: "committed", kind: "pi.user", blocks: [{ type: "text", text: "prompt" }] }],
 		live: [
 			{ id: "live:generation", role: "assistant", status: "streaming", kind: "live", blocks: [{ type: "markdown", markdown: "streaming..." }] },
-			{ id: "live:tool:7", role: "tool", status: "streaming", kind: "live", blocks: [{ type: "tool_result", toolName: "bash", text: "ok" }] },
+			{ id: "live:tool:7", role: "tool", status: "streaming", kind: "live", blocks: [{ type: "tool_result", callId: "call-7", toolName: "bash", text: "ok" }] },
 			{ id: "live:tool:8", role: "tool", status: "streaming", kind: "live", blocks: [{ type: "status", text: "tool…" }] },
+			{ id: "live:tool:9", role: "tool", status: "streaming", kind: "live", blocks: [{ type: "tool_result", callId: "call-9", toolName: "read", text: "" }] },
 		],
 	});
 });

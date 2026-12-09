@@ -50,4 +50,29 @@ describe("chat projector", () => {
 		expect(merged).toHaveLength(1);
 		expect(merged[0]?.status).toBe("streaming");
 	});
+
+	it("attaches streaming live tool results and lets committed results win", () => {
+		const liveTool: ConversationMessage = {
+			id: "live:tool:7",
+			role: "tool",
+			status: "streaming",
+			blocks: [{ type: "tool_result", callId: "call-1", toolName: "bash", text: "partial" }],
+		};
+		const streamingNodes = projectChat([assistant], [liveTool]);
+		expect(streamingNodes).toHaveLength(1);
+		const streamingCall = streamingNodes[0]?.blocks[1];
+		expect(streamingCall?.type).toBe("tool_call");
+		if (streamingCall?.type === "tool_call") {
+			expect(streamingCall.result?.text).toBe("partial");
+			expect(streamingCall.resultStatus).toBe("streaming");
+		}
+
+		const committedNodes = projectChat([assistant, result], [liveTool]);
+		expect(committedNodes).toHaveLength(1);
+		const committedCall = committedNodes[0]?.blocks[1];
+		if (committedCall?.type === "tool_call") {
+			expect(committedCall.result?.text).toBe("a.txt");
+			expect(committedCall.resultStatus).toBe("committed");
+		}
+	});
 });

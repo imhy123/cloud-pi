@@ -6,7 +6,13 @@ import { join } from "node:path";
 import WebSocket from "ws";
 import { createHost, webSocketLink } from "@earendil-works/chord";
 import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/chord/context";
-import { ExecutionError, FileError } from "@earendil-works/pi-durable/env";
+import {
+	ExecutionError,
+	FileError,
+	type BinaryReader,
+	type DirReader,
+	type TextLineReader,
+} from "@earendil-works/pi-durable/env";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { ModelsRegistry } from "@cloud-pi/models";
 import {
@@ -145,6 +151,8 @@ function toChordWsUrl(serverUrl: string): string {
 	return parsed.toString();
 }
 
+type EnvHandleKind = "reader" | "lineReader" | "dirReader";
+
 function wireValue(value: unknown): unknown {
 	if (value instanceof Uint8Array) return { base64: Buffer.from(value).toString("base64") };
 	if (Array.isArray(value)) return value.map(wireValue);
@@ -243,6 +251,7 @@ export class ElectronRuntime {
 	#conversationApi: ConversationApi | undefined;
 	#socket: WebSocket | undefined;
 	#env: NodeExecutionEnv | undefined;
+	#handles = new Map<string, BinaryReader | TextLineReader | DirReader>();
 	#controllers = new Map<string, AbortController>();
 	#listeners = new Set<(state: ElectronSessionState) => void>();
 	#loopStop = false;
@@ -697,6 +706,9 @@ export class ElectronRuntime {
 					value = result.ok ? { ok: true, value: { base64: Buffer.from(result.value).toString("base64") } } : result;
 					break;
 				}
+				case "openBinaryReader": value = await this.#storeHandle(await env.openBinaryReader(String(args.path), args.options as { noFollow?: boolean } | undefined, ctx), "reader"); break;
+				case "openTextLineReader": value = await this.#storeHandle(await env.openTextLineReader(String(args.path), ctx), "lineReader"); break;
+				case "openDirReader": value = await this.#storeHandle(await env.openDirReader(String(args.path), ctx), "dirReader"); break;
 				case "writeFile": value = await env.writeFile(String(args.path), decodeContent(args.content), ctx); break;
 				case "appendFile": value = await env.appendFile(String(args.path), decodeContent(args.content), ctx); break;
 				case "truncateFile": value = await env.truncateFile(String(args.path), Number(args.size), ctx); break;
@@ -704,6 +716,7 @@ export class ElectronRuntime {
 				case "renameFile": value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), ctx); break;
 				case "fileInfo": value = await env.fileInfo(String(args.path), ctx); break;
 				case "listDir": value = await env.listDir(String(args.path), ctx); break;
+				case "listFiles": value = { ok: false, error: { name: "FileError", code: "not_supported", message: "listFiles is not supported by the client environment" } }; break;
 				case "canonicalPath": value = await env.canonicalPath(String(args.path), ctx); break;
 				case "exists": value = await env.exists(String(args.path), ctx); break;
 				case "createDir": value = await env.createDir(String(args.path), args.options as { recursive?: boolean } | undefined, ctx); break;
@@ -711,7 +724,35 @@ export class ElectronRuntime {
 				case "createTempDir": value = await env.createTempDir(args.prefix as string | undefined, ctx); break;
 				case "createTempFile": value = await env.createTempFile(args.options as { prefix?: string; suffix?: string } | undefined, ctx); break;
 				case "cleanup": await env.cleanup(ctx); value = { ok: true, value: undefined }; break;
-				case "exec": value = await env.exec(String(args.command ?? ""), (args.options ?? {}) as Record<string, unknown>, ctx); break;
+				case "exec": {
+					// exec returns only the exit code; output must be forwarded as progress replies
+					// before the final result so the server's bash tool can collect it.
+					let progress: Promise<void> = Promise.resolve();
+					value = await env.exec(args.command as string | readonly string[], {
+						...(args.options ?? {}) as Record<string, unknown>,
+						onOutput: (chunk: string, _context: unknown, info: { stream: "stdout" | "stderr"; skipped?: unknown }) => {
+							progress = progress.then(() => pushReply({
+								version: PROTOCOL_VERSION,
+								kind: "reply",
+								command: "env.invoke",
+								requestId: op.requestId,
+								sender: "client",
+								final: false,
+								payload: { phase: "progress", stream: info.stream, chunk, skipped: info.skipped ?? null },
+							})).catch(error => controller.abort(error));
+						},
+					} as never, ctx);
+					await progress;
+					break;
+				}
+				case "reader.info": value = await this.#handle<BinaryReader>(args.handle, "reader").info(ctx); break;
+				case "reader.read": value = await this.#handle<BinaryReader>(args.handle, "reader").read(Number(args.offset), Number(args.length), ctx); break;
+				case "reader.scanLines": value = await this.#handle<BinaryReader>(args.handle, "reader").scanLines(args.options as { startLine: number; endLine?: number }, ctx); break;
+				case "reader.close": value = await this.#closeHandle(args.handle, "reader"); break;
+				case "lineReader.readLine": value = await this.#handle<TextLineReader>(args.handle, "lineReader").readLine(ctx); break;
+				case "lineReader.close": value = await this.#closeHandle(args.handle, "lineReader"); break;
+				case "dirReader.next": value = await this.#handle<DirReader>(args.handle, "dirReader").next(Number(args.maxEntries), ctx); break;
+				case "dirReader.close": value = await this.#closeHandle(args.handle, "dirReader"); break;
 				default: value = { ok: false, error: { name: "FileError", code: "not_supported", message: `unsupported environment method: ${op.payload.method}` } };
 			}
 		} catch (error) {
@@ -726,6 +767,33 @@ export class ElectronRuntime {
 			final: true,
 			payload: { phase: "result", result: wireValue(value) },
 		});
+	}
+
+	async #storeHandle(
+		result: { ok: true; value: BinaryReader | TextLineReader | DirReader } | { ok: false; error: FileError },
+		kind: EnvHandleKind,
+	): Promise<unknown> {
+		if (!result.ok) return result;
+		if (this.#loopStop) {
+			await result.value.close(BACKGROUND_CONTEXT).catch(() => {});
+			return { ok: false, error: new FileError("aborted", "client runtime disconnected") };
+		}
+		const handle = randomUUID();
+		this.#handles.set(`${kind}:${handle}`, result.value);
+		return { ok: true, value: { handle } };
+	}
+
+	#handle<T extends BinaryReader | TextLineReader | DirReader>(handle: unknown, kind: EnvHandleKind): T {
+		const stored = this.#handles.get(`${kind}:${String(handle)}`);
+		if (!stored) throw new FileError("invalid", `unknown ${kind} handle`);
+		return stored as T;
+	}
+
+	async #closeHandle(handle: unknown, kind: EnvHandleKind): Promise<{ ok: true; value: undefined }> {
+		const key = `${kind}:${String(handle)}`;
+		await this.#handles.get(key)?.close(BACKGROUND_CONTEXT).catch(() => {});
+		this.#handles.delete(key);
+		return { ok: true, value: undefined };
 	}
 
 	async submit(text: string): Promise<boolean> {
@@ -810,6 +878,9 @@ export class ElectronRuntime {
 		await host?.close(BACKGROUND_CONTEXT).catch(() => {});
 		this.#socket?.terminate();
 		this.#socket = undefined;
+		const handles = [...this.#handles.values()];
+		this.#handles.clear();
+		for (const handle of handles) await handle.close(BACKGROUND_CONTEXT).catch(() => {});
 		await this.#env?.cleanup(BACKGROUND_CONTEXT).catch(() => {});
 		this.#env = undefined;
 		this.#emit();

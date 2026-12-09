@@ -136,3 +136,161 @@ test("clearCommitted hides committed entries via replay without suppressing live
 	const vp = stripRows(afterClear.viewport).join("\n");
 	assert.match(vp, /still streaming/);
 });
+
+test("ChatFrameProvider merges parallel tool calls with live/committed results and retires in order without replay", async () => {
+	await initTheme(false);
+	const welcome = new Text("WELCOME", 0, 0);
+	const footer = new Container();
+	footer.addChild(new Text("FOOTER", 0, 0));
+	const provider = new ChatFrameProvider({
+		welcome,
+		footer,
+		formatTool: text => `[tool] ${text}`,
+		formatPending: () => "Thinking...",
+		formatError: error => `Error: ${error}`,
+	});
+
+	const assistantEntry = {
+		id: "2",
+		kind: "pi.assistant",
+		role: "assistant" as const,
+		status: "committed" as const,
+		text: "Checking files",
+		blocks: [
+			{ type: "thinking" as const, thinking: "inspecting two files" },
+			{ type: "markdown" as const, markdown: "Running checks." },
+			{ type: "tool_call" as const, callId: "call-a", name: "bash", arguments: { command: "echo alpha" } },
+			{ type: "tool_call" as const, callId: "call-b", name: "read", arguments: { path: "README.md" } },
+		],
+	};
+
+	// 1. Assistant entry commits while pending=true: prose retires via append, both tool calls stay live as single cards.
+	provider.applyChatState({
+		entries: [
+			{ id: "1", kind: "pi.user", role: "user", status: "committed", text: "check" },
+			assistantEntry,
+		],
+		pending: true,
+	});
+	const step1 = provider.renderFrame({ columns: 100, rows: 30 });
+	assert.equal(step1.history?.kind, "append");
+	const hist1 = stripRows(step1.history!.rows).join("\n");
+	assert.match(hist1, /Running checks\./);
+	assert.doesNotMatch(hist1, /echo alpha/);
+	const vp1 = stripRows(step1.viewport).join("\n");
+	assert.match(vp1, /Bash/);
+	assert.match(vp1, /\$ echo alpha/);
+	assert.match(vp1, /Read: README\.md/);
+	provider.acknowledgeHistory(step1.history!.id);
+
+	// 2. Live streaming output arrives for call-a: updates card A in-place, no history batch or duplicate card.
+	provider.applyChatState({
+		entries: [
+			{ id: "1", kind: "pi.user", role: "user", status: "committed", text: "check" },
+			assistantEntry,
+			{
+				id: "live:tool:7",
+				kind: "live",
+				role: "tool",
+				status: "streaming",
+				text: "alpha-stream",
+				blocks: [{ type: "tool_result", callId: "call-a", toolName: "bash", text: "alpha-stream\n" }],
+			},
+		],
+		pending: true,
+	});
+	const step2 = provider.renderFrame({ columns: 100, rows: 30 });
+	assert.equal(step2.history, undefined);
+	const vp2 = stripRows(step2.viewport).join("\n");
+	assert.match(vp2, /Bash.*running…/);
+	assert.match(vp2, /alpha-stream/);
+	assert.equal(vp2.match(/Bash/g)?.length, 1);
+
+	// 3. Tool B commits BEFORE Tool A finishes: B settles in viewport without retiring out of order.
+	const resultB = {
+		id: "3",
+		kind: "pi.tool-result",
+		role: "tool" as const,
+		status: "committed" as const,
+		text: "readme body",
+		blocks: [{ type: "tool_result" as const, callId: "call-b", toolName: "read", text: "readme body", isError: false }],
+	};
+	provider.applyChatState({
+		entries: [
+			{ id: "1", kind: "pi.user", role: "user", status: "committed", text: "check" },
+			assistantEntry,
+			resultB,
+			{
+				id: "live:tool:7",
+				kind: "live",
+				role: "tool",
+				status: "streaming",
+				text: "alpha-stream",
+				blocks: [{ type: "tool_result", callId: "call-a", toolName: "bash", text: "alpha-stream\n" }],
+			},
+		],
+		pending: true,
+	});
+	const step3 = provider.renderFrame({ columns: 100, rows: 30 });
+	assert.equal(step3.history, undefined);
+	const vp3 = stripRows(step3.viewport).join("\n");
+	assert.match(vp3, /Read: README\.md.*1 line/);
+	assert.match(vp3, /readme body/);
+
+	// 4. Tool A commits (+ orphan tool_result with unknown callId): A then B retire in original order via append (never replay).
+	const resultA = {
+		id: "4",
+		kind: "pi.tool-result",
+		role: "tool" as const,
+		status: "committed" as const,
+		text: "alpha-done",
+		blocks: [{ type: "tool_result" as const, callId: "call-a", toolName: "bash", text: "alpha-done\n", isError: false }],
+	};
+	const orphanResult = {
+		id: "5",
+		kind: "pi.tool-result",
+		role: "tool" as const,
+		status: "committed" as const,
+		text: "orphan-out",
+		blocks: [{ type: "tool_result" as const, callId: "call-orphan", toolName: "edit", text: "orphan-out", isError: false }],
+	};
+	provider.applyChatState({
+		entries: [
+			{ id: "1", kind: "pi.user", role: "user", status: "committed", text: "check" },
+			assistantEntry,
+			resultB,
+			resultA,
+			orphanResult,
+		],
+		pending: false,
+	});
+	const step4 = provider.renderFrame({ columns: 100, rows: 30 });
+	assert.equal(step4.history?.kind, "append");
+	const hist4 = stripRows(step4.history!.rows).join("\n");
+	const posA = hist4.indexOf("$ echo alpha");
+	const posB = hist4.indexOf("README.md");
+	const posOrphan = hist4.indexOf("orphan-out");
+	assert.ok(posA >= 0 && posB > posA && posOrphan > posB, "expected A, B, and orphan to retire in original order");
+	assert.equal(hist4.match(/alpha-done/g)?.length, 1);
+	provider.acknowledgeHistory(step4.history!.id);
+
+	// 5. Committed assistant call without result when session is idle/aborted retires cleanly as aborted.
+	provider.applyChatState({
+		entries: [
+			{
+				id: "6",
+				kind: "pi.assistant",
+				role: "assistant",
+				status: "committed",
+				stopReason: "aborted",
+				text: "cancelled",
+				blocks: [{ type: "tool_call", callId: "call-c", name: "bash", arguments: { command: "sleep 10" } }],
+			},
+		],
+		pending: false,
+	});
+	const step5 = provider.renderFrame({ columns: 100, rows: 30 });
+	assert.equal(step5.history?.kind, "append");
+	const hist5 = stripRows(step5.history!.rows).join("\n");
+	assert.match(hist5, /Bash.*aborted/);
+});

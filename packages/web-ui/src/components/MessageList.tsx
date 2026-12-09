@@ -16,7 +16,8 @@ function textOf(blocks: readonly ChatBlock[]): string {
 }
 
 function ToolBlock({ block, running }: { readonly block: Extract<ChatBlock, { type: "tool_call" }>; readonly running: boolean }) {
-	return <ToolCard name={block.name} argumentsValue={block.arguments} result={block.result} running={running && !block.result} />;
+	const isRunning = block.resultStatus === "streaming" || (running && !block.result);
+	return <ToolCard name={block.name} argumentsValue={block.arguments} result={block.result} running={isRunning} />;
 }
 
 function AssistantBlock({ block, running, labels }: { readonly block: ChatBlock; readonly running: boolean; readonly labels: { code: { copyLabel: string; copiedLabel: string }; footnotes: string } }) {
