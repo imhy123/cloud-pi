@@ -55,7 +55,7 @@
   cursor: pointer;
 }
 
-.helpButton[aria-expanded='true'] {
+.helpButton[aria-expanded="true"] {
   background: var(--dsw-alias-bg-layer-4);
   color: var(--dsw-alias-label-secondary);
 }
@@ -136,7 +136,7 @@
   cursor: default;
 }
 
-.input[aria-invalid='true'] {
+.input[aria-invalid="true"] {
   border-color: var(--dsw-alias-state-error-primary);
 }
 

@@ -1,30 +1,43 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/SegmentedTabs.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import { useCallback } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
-import clsx from 'clsx'
-import { Pill } from './Pill.tsx'
-import css from './SegmentedTabs.module.css'
+import { useCallback } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import clsx from "clsx";
+import { Pill } from "./Pill.tsx";
+import css from "./SegmentedTabs.module.css";
 
 /** A tab links its localized label to a caller-owned panel. */
 export interface SegmentedTab<Value extends string = string> {
-  value: Value
-  label: ReactNode
-  id: string
-  panelId: string
+  value: Value;
+  label: ReactNode;
+  id: string;
+  panelId: string;
 }
 
 /** One tab button; its own component keeps the click and key handlers stable. */
-function SegmentedTabButton<Value extends string>({ item, index, value, onSelect, onKeyDown }: {
-  readonly item: SegmentedTab<Value>
-  readonly index: number
-  readonly value: Value
-  readonly onSelect: (value: Value) => void
-  readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void
+function SegmentedTabButton<Value extends string>({
+  item,
+  index,
+  value,
+  onSelect,
+  onKeyDown,
+}: {
+  readonly item: SegmentedTab<Value>;
+  readonly index: number;
+  readonly value: Value;
+  readonly onSelect: (value: Value) => void;
+  readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
 }) {
-  const select = useCallback((): void => { onSelect(item.value) }, [item.value, onSelect])
-  const keydown = useCallback((event: KeyboardEvent<HTMLButtonElement>): void => { onKeyDown(event, index) }, [index, onKeyDown])
+  const select = useCallback((): void => {
+    onSelect(item.value);
+  }, [item.value, onSelect]);
+  const keydown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>): void => {
+      onKeyDown(event, index);
+    },
+    [index, onKeyDown],
+  );
   return (
     <Pill
       id={item.id}
@@ -38,7 +51,7 @@ function SegmentedTabButton<Value extends string>({ item, index, value, onSelect
     >
       {item.label}
     </Pill>
-  )
+  );
 }
 
 /**
@@ -52,34 +65,53 @@ function SegmentedTabButton<Value extends string>({ item, index, value, onSelect
  * @param props.size - `sm` draws 30px tabs with a 2px inset (34px tall); the default `md` draws 34px tabs with a 4px inset (42px tall).
  * @returns the tab list, without its panels.
  */
-export function SegmentedTabs<Value extends string>({ items, value, onChange, label, className, size = 'md' }: {
-  items: readonly [SegmentedTab<Value>, ...SegmentedTab<Value>[]]
-  value: Value
-  onChange: (value: Value) => void
-  label: string
-  className?: string | undefined
-  size?: 'sm' | 'md' | undefined
+export function SegmentedTabs<Value extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  className,
+  size = "md",
+}: {
+  items: readonly [SegmentedTab<Value>, ...SegmentedTab<Value>[]];
+  value: Value;
+  onChange: (value: Value) => void;
+  label: string;
+  className?: string | undefined;
+  size?: "sm" | "md" | undefined;
 }): ReactNode {
-  const selectedIndex = items.findIndex(item => item.value === value)
+  const selectedIndex = items.findIndex(item => item.value === value);
 
-  const onKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
-    let next: number
-    switch (event.key) {
-      case 'ArrowLeft': next = (index + items.length - 1) % items.length; break
-      case 'ArrowRight': next = (index + 1) % items.length; break
-      case 'Home': next = 0; break
-      case 'End': next = items.length - 1; break
-      default: return
-    }
-    event.preventDefault()
-    event.stopPropagation()
-    const tablist = event.currentTarget.parentElement
-    const nextItem = items[next]
-    /* v8 ignore next -- the event comes from a mounted direct child and next is bounded by non-empty items. */
-    if (tablist === null || nextItem === undefined) return
-    tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').item(next).focus()
-    onChange(nextItem.value)
-  }, [items, onChange])
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+      let next: number;
+      switch (event.key) {
+        case "ArrowLeft":
+          next = (index + items.length - 1) % items.length;
+          break;
+        case "ArrowRight":
+          next = (index + 1) % items.length;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = items.length - 1;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const tablist = event.currentTarget.parentElement;
+      const nextItem = items[next];
+      /* v8 ignore next -- the event comes from a mounted direct child and next is bounded by non-empty items. */
+      if (tablist === null || nextItem === undefined) return;
+      tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]').item(next).focus();
+      onChange(nextItem.value);
+    },
+    [items, onChange],
+  );
 
   return (
     <div
@@ -92,11 +124,21 @@ export function SegmentedTabs<Value extends string>({ items, value, onChange, la
       <span
         className={css.indicator}
         aria-hidden="true"
-        style={{ width: `calc((100% - 2 * var(--segmented-tabs-inset)) / ${items.length})`, transform: `translateX(${selectedIndex * 100}%)` }}
+        style={{
+          width: `calc((100% - 2 * var(--segmented-tabs-inset)) / ${items.length})`,
+          transform: `translateX(${selectedIndex * 100}%)`,
+        }}
       />
       {items.map((item, index) => (
-        <SegmentedTabButton key={item.value} item={item} index={index} value={value} onSelect={onChange} onKeyDown={onKeyDown} />
+        <SegmentedTabButton
+          key={item.value}
+          item={item}
+          index={index}
+          value={value}
+          onSelect={onChange}
+          onKeyDown={onKeyDown}
+        />
       ))}
     </div>
-  )
+  );
 }

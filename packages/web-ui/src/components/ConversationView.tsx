@@ -10,72 +10,76 @@ import { MessageList } from "./MessageList.tsx";
 import css from "./app.module.css";
 
 export function ConversationView({
-	state,
-	nodes,
-	models,
-	submit,
-	stop,
-	selectModel,
-	openSettings,
-	notice,
+  state,
+  nodes,
+  models,
+  submit,
+  stop,
+  selectModel,
+  openSettings,
+  notice,
 }: {
-	readonly state: WebSessionState;
-	readonly nodes: readonly ChatNode[];
-	readonly models: readonly ModelInfo[];
-	readonly submit: (text: string) => Promise<boolean>;
-	readonly stop: () => void;
-	readonly selectModel: (model: ModelInfo) => void;
-	readonly openSettings: () => void;
-	readonly notice?: string | undefined;
+  readonly state: WebSessionState;
+  readonly nodes: readonly ChatNode[];
+  readonly models: readonly ModelInfo[];
+  readonly submit: (text: string) => Promise<boolean>;
+  readonly stop: () => void;
+  readonly selectModel: (model: ModelInfo) => void;
+  readonly openSettings: () => void;
+  readonly notice?: string | undefined;
 }) {
-	const { t } = useI18n();
-	const status = state.connection === "error"
-		? t("conversation.error")
-		: state.connection === "disconnected"
-			? t("conversation.reconnecting")
-			: state.pending ? t("status.running") : t("status.idle");
-	const session = state.sessions.find(item => item.id === state.conversationId);
-	const active = state.activeModel;
-	const usage = [...state.messages].reverse().find(message => message.usage)?.usage;
-	const window = active?.contextWindow ?? 0;
-	const used = usage?.totalTokens ?? 0;
-	const percent = window > 0 ? Math.min(100, Math.round((used / window) * 100)) : 0;
-	return (
-		<main className={css.main}>
-			<header className={css.header}>
-				<div className={css.headerTitle}>{session?.title ?? state.workspace ?? "cloud-pi"}</div>
-				<div className={css.headerSpacer} />
-				{used > 0 ? <span className={css.status}>{percent}%</span> : null}
-				<span className={css.status}>
-					<span className={css.statusDot} data-state={state.pending ? "pending" : state.connection} />
-					{status}
-				</span>
-				<select
-					className={css.modelSelect}
-					aria-label={t("settings.model")}
-					value={active ? `${active.provider}/${active.id}` : ""}
-					onChange={event => {
-						const model = models.find(item => `${item.provider}/${item.id}` === event.target.value);
-						if (model) selectModel(model);
-					}}
-				>
-					{models.filter(model => model.kind === undefined || model.kind === "chat").map(model => (
-						<option key={`${model.provider}/${model.id}`} value={`${model.provider}/${model.id}`}>{model.name}</option>
-					))}
-				</select>
-				<button className={css.secondaryButton} type="button" onClick={openSettings}>{t("settings.title")}</button>
-			</header>
-			{state.error ? <div className={css.errorBanner}>{state.error}</div> : null}
-			{notice ? <div className={css.errorBanner}>{notice}</div> : null}
-			<div className={css.scroll}>
-				<MessageList nodes={nodes} pending={state.pending} />
-			</div>
-			<Composer
-				disabled={state.connection !== "attached"}
-				pending={state.pending}
-				onSubmit={submit}
-				onStop={stop}
-			/>
-		</main>
-	);
+  const { t } = useI18n();
+  const status =
+    state.connection === "error"
+      ? t("conversation.error")
+      : state.connection === "disconnected"
+        ? t("conversation.reconnecting")
+        : state.pending
+          ? t("status.running")
+          : t("status.idle");
+  const session = state.sessions.find(item => item.id === state.conversationId);
+  const active = state.activeModel;
+  const usage = [...state.messages].reverse().find(message => message.usage)?.usage;
+  const window = active?.contextWindow ?? 0;
+  const used = usage?.totalTokens ?? 0;
+  const percent = window > 0 ? Math.min(100, Math.round((used / window) * 100)) : 0;
+  return (
+    <main className={css.main}>
+      <header className={css.header}>
+        <div className={css.headerTitle}>{session?.title ?? state.workspace ?? "cloud-pi"}</div>
+        <div className={css.headerSpacer} />
+        {used > 0 ? <span className={css.status}>{percent}%</span> : null}
+        <span className={css.status}>
+          <span className={css.statusDot} data-state={state.pending ? "pending" : state.connection} />
+          {status}
+        </span>
+        <select
+          className={css.modelSelect}
+          aria-label={t("settings.model")}
+          value={active ? `${active.provider}/${active.id}` : ""}
+          onChange={event => {
+            const model = models.find(item => `${item.provider}/${item.id}` === event.target.value);
+            if (model) selectModel(model);
+          }}
+        >
+          {models
+            .filter(model => model.kind === undefined || model.kind === "chat")
+            .map(model => (
+              <option key={`${model.provider}/${model.id}`} value={`${model.provider}/${model.id}`}>
+                {model.name}
+              </option>
+            ))}
+        </select>
+        <button className={css.secondaryButton} type="button" onClick={openSettings}>
+          {t("settings.title")}
+        </button>
+      </header>
+      {state.error ? <div className={css.errorBanner}>{state.error}</div> : null}
+      {notice ? <div className={css.errorBanner}>{notice}</div> : null}
+      <div className={css.scroll}>
+        <MessageList nodes={nodes} pending={state.pending} />
+      </div>
+      <Composer disabled={state.connection !== "attached"} pending={state.pending} onSubmit={submit} onStop={stop} />
+    </main>
+  );
 }

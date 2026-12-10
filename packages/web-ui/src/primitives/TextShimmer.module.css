@@ -69,13 +69,23 @@
 }
 
 @keyframes dsh-row-shimmer-sweep {
-  0% { transform: translateX(-100%); }
-  66.6667%, 100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  66.6667%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes dsh-row-shimmer-highlight {
-  0% { transform: translateX(100%); }
-  66.6667%, 100% { transform: translateX(-100%); }
+  0% {
+    transform: translateX(100%);
+  }
+  66.6667%,
+  100% {
+    transform: translateX(-100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

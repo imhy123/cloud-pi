@@ -1,15 +1,15 @@
 {
-	"extends": "../../tsconfig.base.json",
-	"compilerOptions": {
-		"jsx": "react-jsx",
-		"lib": ["ES2024", "DOM", "DOM.Iterable"],
-		"types": ["vitest/globals"],
-		"paths": {
-			"@cloud-pi/common": ["../common/src/index.ts"],
-			"@cloud-pi/protocol": ["../protocol/src/index.ts"],
-			"@cloud-pi/web-ui/*": ["./src/*"]
-		}
-	},
-	"include": ["src", "test", "vitest.config.ts"],
-	"exclude": ["node_modules", "dist"]
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["vitest/globals"],
+    "paths": {
+      "@cloud-pi/common": ["../common/src/index.ts"],
+      "@cloud-pi/protocol": ["../protocol/src/index.ts"],
+      "@cloud-pi/web-ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "test", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }

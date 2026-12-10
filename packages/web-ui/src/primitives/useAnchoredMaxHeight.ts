@@ -7,15 +7,15 @@
  * grows upward and only the top edge can collide with the viewport — clamp
  * the design cap to the space between that edge and the viewport top.
  */
-import { useLayoutEffect, useState } from 'react'
-import type { RefObject } from 'react'
-import { overlayTopMargin } from './overlay-top-margin.ts'
+import { useLayoutEffect, useState } from "react";
+import type { RefObject } from "react";
+import { overlayTopMargin } from "./overlay-top-margin.ts";
 
 /**
  * Safe distance kept between the overlay and the viewport top edge (mirrors
  * the Menu portal margin); the frame's overlay inset widens it.
  */
-const MARGIN = 12
+const MARGIN = 12;
 
 /**
  * Clamp a bottom-anchored overlay's max-height to the viewport.
@@ -28,21 +28,26 @@ const MARGIN = 12
  *   raise it past their chrome's height.
  * @returns the max-height to apply inline, in px.
  */
-export function useAnchoredMaxHeight(ref: RefObject<HTMLElement | null>, cap: number, signal: unknown, margin: number = MARGIN): number {
-  const [maxHeight, setMaxHeight] = useState(cap)
+export function useAnchoredMaxHeight(
+  ref: RefObject<HTMLElement | null>,
+  cap: number,
+  signal: unknown,
+  margin: number = MARGIN,
+): number {
+  const [maxHeight, setMaxHeight] = useState(cap);
   useLayoutEffect(() => {
-    const el = ref.current
-    if (el === null) return
+    const el = ref.current;
+    if (el === null) return;
     const fit = () => {
-      setMaxHeight(Math.min(cap, Math.max(0, el.getBoundingClientRect().bottom - overlayTopMargin(margin))))
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    window.addEventListener('scroll', fit, true)
+      setMaxHeight(Math.min(cap, Math.max(0, el.getBoundingClientRect().bottom - overlayTopMargin(margin))));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, true);
     return () => {
-      window.removeEventListener('resize', fit)
-      window.removeEventListener('scroll', fit, true)
-    }
-  }, [ref, cap, signal, margin])
-  return maxHeight
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit, true);
+    };
+  }, [ref, cap, signal, margin]);
+  return maxHeight;
 }

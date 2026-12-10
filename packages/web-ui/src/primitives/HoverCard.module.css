@@ -107,7 +107,9 @@
 }
 
 @starting-style {
-  .preview { opacity: 0; }
+  .preview {
+    opacity: 0;
+  }
 }
 
 .preview[data-closing] {
@@ -116,10 +118,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preview { transition: none; }
+  .preview {
+    transition: none;
+  }
 }
 
-.inline { display: inline; }
+.inline {
+  display: inline;
+}
 .media {
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
@@ -146,7 +152,7 @@
 }
 
 /* The display:contents portal has no box to subtract from native drag regions. */
-:global(:where(html[data-platform='darwin'])) .card,
-:global(:where(html[data-platform='darwin'])) .bridge {
+:global(:where(html[data-platform="darwin"])) .card,
+:global(:where(html[data-platform="darwin"])) .bridge {
   -webkit-app-region: no-drag;
 }

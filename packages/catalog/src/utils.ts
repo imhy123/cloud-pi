@@ -6,7 +6,7 @@ import type { FetchImpl } from "./types";
 
 /** True for non-array object records. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -14,37 +14,37 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
  * when given, otherwise global fetch wrapped for `NODE_EXTRA_CA_CERTS`.
  */
 export function discoveryFetch(override?: FetchImpl): FetchImpl {
-	return override ?? wrapFetchForExtraCa(fetch);
+  return override ?? wrapFetchForExtraCa(fetch);
 }
 
 export function toNumber(value: unknown): number | undefined {
-	if (typeof value === "number" && Number.isFinite(value)) {
-		return value;
-	}
-	if (typeof value === "string" && value.trim()) {
-		const parsed = Number(value);
-		if (Number.isFinite(parsed)) {
-			return parsed;
-		}
-	}
-	return undefined;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return undefined;
 }
 
 export function toPositiveNumber(value: unknown, fallback: number): number;
 export function toPositiveNumber(value: unknown, fallback: number | null): number | null;
 export function toPositiveNumber(value: unknown, fallback: number | null): number | null {
-	const parsed = toNumber(value);
-	return parsed !== undefined && parsed > 0 ? parsed : fallback;
+  const parsed = toNumber(value);
+  return parsed !== undefined && parsed > 0 ? parsed : fallback;
 }
 
 /** Positive finite number, or `null` when the value is missing/non-positive. */
 export function toPositiveNumberOrNull(value: unknown): number | null {
-	const parsed = toNumber(value);
-	return parsed !== undefined && parsed > 0 ? parsed : null;
+  const parsed = toNumber(value);
+  return parsed !== undefined && parsed > 0 ? parsed : null;
 }
 
 export function toBoolean(value: unknown): boolean | undefined {
-	return typeof value === "boolean" ? value : undefined;
+  return typeof value === "boolean" ? value : undefined;
 }
 
 /**
@@ -55,18 +55,18 @@ export function toBoolean(value: unknown): boolean | undefined {
  * statement that the model offers no optional tier.
  */
 export function parseServiceTierIds(value: unknown): string[] | undefined {
-	if (!Array.isArray(value)) return undefined;
-	const ids: string[] = [];
-	for (const tier of value) {
-		const raw = tier !== null && typeof tier === "object" && "id" in tier ? tier.id : tier;
-		const id = typeof raw === "string" ? raw.trim() : "";
-		if (id && !ids.includes(id)) ids.push(id);
-	}
-	return ids;
+  if (!Array.isArray(value)) return undefined;
+  const ids: string[] = [];
+  for (const tier of value) {
+    const raw = tier !== null && typeof tier === "object" && "id" in tier ? tier.id : tier;
+    const id = typeof raw === "string" ? raw.trim() : "";
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }
 
 export function isAnthropicOAuthToken(key: string): boolean {
-	return key.includes("sk-ant-oat");
+  return key.includes("sk-ant-oat");
 }
 
 /**
@@ -89,6 +89,6 @@ const NOISE_TAGS = /\s*\((?:latest|Antigravity|\$+|>?\d+% off|retires [^)]*)\)/g
  * matches (or when stripping would leave an empty name).
  */
 export function cleanModelName(name: string): string {
-	const cleaned = name.replace(AUTHOR_PREFIX, "").replace(NOISE_TAGS, "").replace(/ {2,}/g, " ").trim();
-	return cleaned.length > 0 ? cleaned : name;
+  const cleaned = name.replace(AUTHOR_PREFIX, "").replace(NOISE_TAGS, "").replace(/ {2,}/g, " ").trim();
+  return cleaned.length > 0 ? cleaned : name;
 }

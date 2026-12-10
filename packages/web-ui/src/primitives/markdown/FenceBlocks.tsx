@@ -2,23 +2,23 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
 /** Fence presets: the code and math blocks a Markdown document renders for one fence. */
-import type { ReactNode } from 'react'
-import { CodeBlock } from './CodeBlock.tsx'
-import { renderTexToReact } from './katex.tsx'
-import type { MarkdownCodeLabels } from './render.tsx'
+import type { ReactNode } from "react";
+import { CodeBlock } from "./CodeBlock.tsx";
+import { renderTexToReact } from "./katex.tsx";
+import type { MarkdownCodeLabels } from "./render.tsx";
 
 /** Inputs of {@link FenceCodeBlock}. */
 export interface FenceCodeBlockProps {
   /** Grammar hint and banner text; omitted renders plain code. */
-  lang?: string | undefined
+  lang?: string | undefined;
   /** The fence body without its closing newline. */
-  code: string
+  code: string;
   /** The surrounding document is still streaming; the block keeps its instance as `code` grows. */
-  streaming: boolean
+  streaming: boolean;
   /** Localized code-block chrome. */
-  labels: MarkdownCodeLabels
+  labels: MarkdownCodeLabels;
   /** Unified-diff rows; omitted follows `lang` as {@link CodeBlock} does. */
-  diff?: boolean | undefined
+  diff?: boolean | undefined;
 }
 
 /**
@@ -40,7 +40,7 @@ export function FenceCodeBlock({ lang, code, streaming, labels, diff }: FenceCod
       copiedLabel={labels.copiedLabel}
       toolbarLabels={labels.toolbarLabels}
     />
-  )
+  );
 }
 
 /**
@@ -50,5 +50,5 @@ export function FenceCodeBlock({ lang, code, streaming, labels, diff }: FenceCod
  */
 export function FenceMathBlock({ code }: { code: string }): ReactNode {
   // rehype-katex parity: its text extraction saw the code block's trailing newline.
-  return <>{renderTexToReact(`${code}\n`, true)}</>
+  return <>{renderTexToReact(`${code}\n`, true)}</>;
 }

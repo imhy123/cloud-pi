@@ -1,17 +1,17 @@
 import {
-	CombinedAutocompleteProvider,
-	Container,
-	Editor,
-	getEditorTheme,
-	initTheme,
-	matchesKey,
-	onTerminalAppearanceChange,
-	onThemeChange,
-	ProcessTerminal,
-	startMacOSAppearanceReprobeFallback,
-	Text,
-	theme,
-	TUI,
+  CombinedAutocompleteProvider,
+  Container,
+  Editor,
+  getEditorTheme,
+  initTheme,
+  matchesKey,
+  onTerminalAppearanceChange,
+  onThemeChange,
+  ProcessTerminal,
+  startMacOSAppearanceReprobeFallback,
+  Text,
+  theme,
+  TUI,
 } from "@cloud-pi/tui";
 
 import type { SessionTarget } from "@cloud-pi/protocol";
@@ -30,199 +30,206 @@ import { VERSION } from "./version";
 import { ChatFrameProvider } from "./tui/chat-frame-provider";
 import { Welcome } from "./tui/components/welcome";
 
-export async function startClient(options: { language?: string; host?: string; session?: SessionTarget } = {}): Promise<void> {
-	const settings = new ClientSettings();
-	await settings.load();
-	const locale = createClientLocale(options.language ?? settings.language);
+export async function startClient(
+  options: { language?: string; host?: string; session?: SessionTarget } = {},
+): Promise<void> {
+  const settings = new ClientSettings();
+  await settings.load();
+  const locale = createClientLocale(options.language ?? settings.language);
 
-	// Local model configuration is read after environment initialization and
-	// before the TUI starts; invalid or missing models.yml never blocks startup.
-	const models = new ClientModelsService();
-	await models.load();
-	const clientId = await loadClientId();
-	const chat = models.selected
-		? new ChatController({
-			registry: models.registry,
-			selection: models.selected,
-			clientId,
-			workspacePath: process.cwd(),
-			...(options.session ? { session: options.session } : {}),
-		})
-		: undefined;
+  // Local model configuration is read after environment initialization and
+  // before the TUI starts; invalid or missing models.yml never blocks startup.
+  const models = new ClientModelsService();
+  await models.load();
+  const clientId = await loadClientId();
+  const chat = models.selected
+    ? new ChatController({
+        registry: models.registry,
+        selection: models.selected,
+        clientId,
+        workspacePath: process.cwd(),
+        ...(options.session ? { session: options.session } : {}),
+      })
+    : undefined;
 
-	// omp's default dark theme; its accent (electricBlue #00b4ff) is the color omp
-	// paints the editor border with, so the client selects it for a matching frame.
-	// The light mapping is what a white-background terminal gets after detection.
-	// `true` also arms the SIGWINCH/macOS appearance observers.
-	await initTheme(true, undefined, undefined, settings.darkTheme ?? "titanium", settings.lightTheme ?? "light");
+  // omp's default dark theme; its accent (electricBlue #00b4ff) is the color omp
+  // paints the editor border with, so the client selects it for a matching frame.
+  // The light mapping is what a white-background terminal gets after detection.
+  // `true` also arms the SIGWINCH/macOS appearance observers.
+  await initTheme(true, undefined, undefined, settings.darkTheme ?? "titanium", settings.lightTheme ?? "light");
 
-	// The second argument draws the caret with the terminal's hardware cursor, so
-	// no cursor glyph is printed into scrollback on exit.
-	const terminal = new ProcessTerminal();
-	const tui = new TUI(terminal, true);
-	// Text comes from the catalog; `locale` reads the system's languages and
-	// selects the language at startup.
-	const welcome = new Welcome({
-		version: `v${VERSION}`,
-		tipLabel: locale.t("welcome.tipLabel"),
-		tip: locale.t("welcome.tip"),
-	});
-	const editor = new Editor(getEditorTheme());
-	const connectionStatus = new Text("", 1, 0);
-	const modelStatus = new Text("", 1, 0);
-	const modelSummary = models.summary();
-	const selected = models.selected;
-	const modelLabel = selected
-		? (selected.name && selected.name !== selected.id ? selected.name : selected.id)
-		: undefined;
-	const selectionLine = selected && modelLabel
-		? locale.t("chat.model", selected.provider, modelLabel)
-		: locale.t("chat.noModel");
-	modelStatus.setText(modelSummary
-		? `${selectionLine} · ${locale.t.render(modelSummary)}`
-		: selectionLine);
+  // The second argument draws the caret with the terminal's hardware cursor, so
+  // no cursor glyph is printed into scrollback on exit.
+  const terminal = new ProcessTerminal();
+  const tui = new TUI(terminal, true);
+  // Text comes from the catalog; `locale` reads the system's languages and
+  // selects the language at startup.
+  const welcome = new Welcome({
+    version: `v${VERSION}`,
+    tipLabel: locale.t("welcome.tipLabel"),
+    tip: locale.t("welcome.tip"),
+  });
+  const editor = new Editor(getEditorTheme());
+  const connectionStatus = new Text("", 1, 0);
+  const modelStatus = new Text("", 1, 0);
+  const modelSummary = models.summary();
+  const selected = models.selected;
+  const modelLabel = selected
+    ? selected.name && selected.name !== selected.id
+      ? selected.name
+      : selected.id
+    : undefined;
+  const selectionLine =
+    selected && modelLabel ? locale.t("chat.model", selected.provider, modelLabel) : locale.t("chat.noModel");
+  modelStatus.setText(modelSummary ? `${selectionLine} · ${locale.t.render(modelSummary)}` : selectionLine);
 
-	// Footer stays anchored in the mutable viewport while committed history retires into native scrollback.
-	const footer = new Container();
-	footer.addChild(connectionStatus);
-	footer.addChild(modelStatus);
-	footer.addChild(editor);
+  // Footer stays anchored in the mutable viewport while committed history retires into native scrollback.
+  const footer = new Container();
+  footer.addChild(connectionStatus);
+  footer.addChild(modelStatus);
+  footer.addChild(editor);
 
-	const frameProvider = new ChatFrameProvider({
-		welcome,
-		footer,
-		formatTool: text => locale.t("chat.tool", text),
-		formatPending: () => locale.t("chat.pending"),
-		formatError: (error, errorCode) => (errorCode ? locale.t("chat.retrySamePrompt") : locale.t("chat.error", error)),
-	});
-	tui.setFrameProvider(frameProvider);
-	tui.setFocus(editor);
+  const frameProvider = new ChatFrameProvider({
+    welcome,
+    footer,
+    formatTool: text => locale.t("chat.tool", text),
+    formatPending: () => locale.t("chat.pending"),
+    formatError: (error, errorCode) => (errorCode ? locale.t("chat.retrySamePrompt") : locale.t("chat.error", error)),
+  });
+  tui.setFrameProvider(frameProvider);
+  tui.setFocus(editor);
 
-	/**
-	 * Mirror omp's editor border recolor (`updateEditorBorderColor`): omp derives
-	 * the frame color from the session accent or thinking level. The client has
-	 * neither, so it pins the frame to the theme accent — titanium `electricBlue`,
-	 * the color omp records for its own border.
-	 */
-	function updateEditorBorderColor(): void {
-		editor.borderColor = text => theme.fg("accent", text);
-	}
+  /**
+   * Mirror omp's editor border recolor (`updateEditorBorderColor`): omp derives
+   * the frame color from the session accent or thinking level. The client has
+   * neither, so it pins the frame to the theme accent — titanium `electricBlue`,
+   * the color omp records for its own border.
+   */
+  function updateEditorBorderColor(): void {
+    editor.borderColor = text => theme.fg("accent", text);
+  }
 
-	editor.setBorderStyle("claude");
-	updateEditorBorderColor();
+  editor.setBorderStyle("claude");
+  updateEditorBorderColor();
 
-	// Follow the terminal's light/dark appearance. The terminal replays an already
-	// detected report to late subscribers, so subscribing before `tui.start()` still
-	// sees the startup OSC 11 reply; Mode 2031 keeps it current afterwards.
-	terminal.onAppearanceChange(mode => onTerminalAppearanceChange(mode));
-	// macOS appearance polling, only engaged where the OSC 11 report is untrusted.
-	const stopAppearanceFallback = startMacOSAppearanceReprobeFallback(terminal);
-	onThemeChange(() => {
-		// Theme loading is async and frames are cached (the banner keys its lines on
-		// width), so refresh all retained blocks and replay committed history.
-		frameProvider.invalidateTheme();
-		tui.invalidate();
-		tui.requestRender(true, { clearScrollback: true });
-	});
+  // Follow the terminal's light/dark appearance. The terminal replays an already
+  // detected report to late subscribers, so subscribing before `tui.start()` still
+  // sees the startup OSC 11 reply; Mode 2031 keeps it current afterwards.
+  terminal.onAppearanceChange(mode => onTerminalAppearanceChange(mode));
+  // macOS appearance polling, only engaged where the OSC 11 report is untrusted.
+  const stopAppearanceFallback = startMacOSAppearanceReprobeFallback(terminal);
+  onThemeChange(() => {
+    // Theme loading is async and frames are cached (the banner keys its lines on
+    // width), so refresh all retained blocks and replay committed history.
+    frameProvider.invalidateTheme();
+    tui.invalidate();
+    tui.requestRender(true, { clearScrollback: true });
+  });
 
-	welcome.playIntro(() => tui.requestRender());
+  welcome.playIntro(() => tui.requestRender());
 
-	// Command descriptions are localized once at startup; language settings take
-	// effect for the command menu after restarting the client.
-	const commands = createBuiltinSlashCommandRegistry(buildClientSlashCommands(locale.t));
-	editor.setAutocompleteProvider(new CombinedAutocompleteProvider(commands.buildTuiBuiltinSlashCommands()));
+  // Command descriptions are localized once at startup; language settings take
+  // effect for the command menu after restarting the client.
+  const commands = createBuiltinSlashCommandRegistry(buildClientSlashCommands(locale.t));
+  editor.setAutocompleteProvider(new CombinedAutocompleteProvider(commands.buildTuiBuiltinSlashCommands()));
 
-	let quitting: Promise<void> | undefined;
-	function quit(): Promise<void> {
-		quitting ??= (async () => {
-			await chat?.dispose().catch(() => {});
-			models.dispose();
-			welcome.stopIntro();
-			stopAppearanceFallback();
-			tui.stop();
-			process.exit(0);
-		})();
-		return quitting;
-	}
+  let quitting: Promise<void> | undefined;
+  function quit(): Promise<void> {
+    quitting ??= (async () => {
+      await chat?.dispose().catch(() => {});
+      models.dispose();
+      welcome.stopIntro();
+      stopAppearanceFallback();
+      tui.stop();
+      process.exit(0);
+    })();
+    return quitting;
+  }
 
-	// Update committed history incrementally and refresh only the independent live region.
-	function renderChat(state: ChatState): void {
-		const connectionKey = state.connection === "connected" && state.error
-			? "connection.attachFailed"
-			: state.connection === "attached" ? "connection.attached" : `connection.${state.connection}`;
-		connectionStatus.setText(locale.t(connectionKey as Parameters<typeof locale.t>[0]));
-		frameProvider.applyChatState(state);
-		tui.requestRender();
-	}
-	chat?.subscribe(renderChat);
+  // Update committed history incrementally and refresh only the independent live region.
+  function renderChat(state: ChatState): void {
+    const connectionKey =
+      state.connection === "connected" && state.error
+        ? "connection.attachFailed"
+        : state.connection === "attached"
+          ? "connection.attached"
+          : `connection.${state.connection}`;
+    connectionStatus.setText(locale.t(connectionKey as Parameters<typeof locale.t>[0]));
+    frameProvider.applyChatState(state);
+    tui.requestRender();
+  }
+  chat?.subscribe(renderChat);
 
-	const commandRuntime: SlashCommandRuntime = {
-		clearTranscript() {
-			frameProvider.clearCommitted();
-			tui.resetDisplay();
-		},
-		showSettings() {
-			let overlay: ReturnType<TUI["showOverlay"]>;
-			const controller = new SettingsController(settings, locale.language);
-			const selector = new SettingsSelectorComponent(
-				controller,
-				() => terminal.rows,
-				() => tui.requestRender(),
-				() => {
-					selector.dispose();
-					overlay.hide();
-				},
-			);
-			overlay = tui.showOverlay(selector, { fullscreen: true, anchor: "top-left", width: "100%", maxHeight: "100%" });
-		},
-		abort() {
-			void chat?.abort();
-		},
-		quit: () => void quit(),
-	};
+  const commandRuntime: SlashCommandRuntime = {
+    clearTranscript() {
+      frameProvider.clearCommitted();
+      tui.resetDisplay();
+    },
+    showSettings() {
+      let overlay: ReturnType<TUI["showOverlay"]>;
+      const controller = new SettingsController(settings, locale.language);
+      const selector = new SettingsSelectorComponent(
+        controller,
+        () => terminal.rows,
+        () => tui.requestRender(),
+        () => {
+          selector.dispose();
+          overlay.hide();
+        },
+      );
+      overlay = tui.showOverlay(selector, { fullscreen: true, anchor: "top-left", width: "100%", maxHeight: "100%" });
+    },
+    abort() {
+      void chat?.abort();
+    },
+    quit: () => void quit(),
+  };
 
-	editor.onSubmit = text => {
-		const result = commands.executeBuiltinSlashCommand(text, commandRuntime);
-		if (result === true) return;
-		const prompt = typeof result === "string" ? result : text;
-		if (!chat) {
-			frameProvider.setLocalNotice(locale.t("chat.noModel"), "error");
-			tui.requestRender();
-			return;
-		}
-		if (chat.state.connection !== "attached") {
-			frameProvider.setLocalNotice(locale.t("chat.noAttachment"), "error");
-			tui.requestRender();
-			return;
-		}
-		frameProvider.setLocalNotice(locale.t("chat.pending"), "muted");
-		tui.requestRender();
-		void chat.submit(prompt).then(ok => {
-			if (!ok) {
-				if (!editor.getText()) editor.setText(prompt);
-				tui.requestRender();
-			}
-		});
-	};
+  editor.onSubmit = text => {
+    const result = commands.executeBuiltinSlashCommand(text, commandRuntime);
+    if (result === true) return;
+    const prompt = typeof result === "string" ? result : text;
+    if (!chat) {
+      frameProvider.setLocalNotice(locale.t("chat.noModel"), "error");
+      tui.requestRender();
+      return;
+    }
+    if (chat.state.connection !== "attached") {
+      frameProvider.setLocalNotice(locale.t("chat.noAttachment"), "error");
+      tui.requestRender();
+      return;
+    }
+    frameProvider.setLocalNotice(locale.t("chat.pending"), "muted");
+    tui.requestRender();
+    void chat.submit(prompt).then(ok => {
+      if (!ok) {
+        if (!editor.getText()) editor.setText(prompt);
+        tui.requestRender();
+      }
+    });
+  };
 
-	tui.addInputListener(data => {
-		if (matchesKey(data, "ctrl+c")) {
-			void quit();
-		}
-		if (matchesKey(data, "ctrl+o")) {
-			frameProvider.toggleExpanded();
-			tui.requestRender(true, { clearScrollback: true });
-			return { consume: true };
-		}
-		return undefined;
-	});
+  tui.addInputListener(data => {
+    if (matchesKey(data, "ctrl+c")) {
+      void quit();
+    }
+    if (matchesKey(data, "ctrl+o")) {
+      frameProvider.toggleExpanded();
+      tui.requestRender(true, { clearScrollback: true });
+      return { consume: true };
+    }
+    return undefined;
+  });
 
-	process.once("SIGINT", () => void quit());
-	process.once("SIGTERM", () => void quit());
-	tui.start();
-	chat?.start(options.host ?? DEFAULT_SERVER_HOST).catch(error => {
-		connectionStatus.setText(locale.t("connection.unavailable"));
-		frameProvider.setLocalNotice(locale.t("chat.error", error instanceof Error ? error.message : String(error)), "error");
-		tui.requestRender();
-	});
+  process.once("SIGINT", () => void quit());
+  process.once("SIGTERM", () => void quit());
+  tui.start();
+  chat?.start(options.host ?? DEFAULT_SERVER_HOST).catch(error => {
+    connectionStatus.setText(locale.t("connection.unavailable"));
+    frameProvider.setLocalNotice(
+      locale.t("chat.error", error instanceof Error ? error.message : String(error)),
+      "error",
+    );
+    tui.requestRender();
+  });
 }

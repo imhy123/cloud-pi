@@ -41,39 +41,39 @@ const _parseUrlInput: Eq<InferDefIn<"parse.url">, string> = true;
 const _partialRecord: Eq<InferDef<"Partial<Record<string, number>>">, Partial<Record<string, number>>> = true;
 
 type ObjectDef = {
-	a: "string";
-	"b?": "number";
-	"withDefault?": "number = 5";
-	"+": "reject";
-	nested: { enabled: "boolean"; list: readonly ["string", "[]"] };
+  a: "string";
+  "b?": "number";
+  "withDefault?": "number = 5";
+  "+": "reject";
+  nested: { enabled: "boolean"; list: readonly ["string", "[]"] };
 };
 type ObjectOut = {
-	a: string;
-	b?: number;
-	withDefault: number;
-	nested: { enabled: boolean; list: string[] };
+  a: string;
+  b?: number;
+  withDefault: number;
+  nested: { enabled: boolean; list: string[] };
 };
 type ObjectIn = {
-	a: string;
-	b?: number;
-	withDefault?: number;
-	nested: { enabled: boolean; list: string[] };
+  a: string;
+  b?: number;
+  withDefault?: number;
+  nested: { enabled: boolean; list: string[] };
 };
 const _objectDefinition: Eq<InferDef<ObjectDef>, ObjectOut> = true;
 const _mutableTupleArray: Eq<InferDef<["number", "[]"]>, number[]> = true;
 const _readonlyTupleArray: Eq<InferDef<readonly ["number", "[]"]>, number[]> = true;
 const _record: Eq<InferDef<{ "[string]": "boolean" }>, Record<string, boolean>> = true;
 const _recordWithProps: Eq<
-	InferDef<{ name: "string"; "[string]": "unknown" }>,
-	{ name: string } & Record<string, unknown>
+  InferDef<{ name: "string"; "[string]": "unknown" }>,
+  { name: string } & Record<string, unknown>
 > = true;
 
 type Embedded = { infer: { id: number } };
 type DefaultedEmbedded = { infer: string; readonly hasDefault: true };
 const _embedded: Eq<InferDef<Embedded>, { id: number }> = true;
 const _embeddedUnionMember: Eq<
-	InferDef<{ value: Embedded | { infer: null } }>,
-	{ value: { id: number } | null }
+  InferDef<{ value: Embedded | { infer: null } }>,
+  { value: { id: number } | null }
 > = true;
 const _embeddedDefault: Eq<InferDef<{ "name?": DefaultedEmbedded }>, { name: string }> = true;
 const _inputAlias: Eq<InferDefIn<ObjectDef>, ObjectIn> = true;

@@ -4,5 +4,5 @@ import { formatClientInstanceId, getClientDir, loadOrCreateClientId } from "@clo
 export { formatClientInstanceId };
 
 export async function loadClientId(home?: string): Promise<string> {
-	return await loadOrCreateClientId(getClientDir({ home }));
+  return await loadOrCreateClientId(getClientDir({ home }));
 }

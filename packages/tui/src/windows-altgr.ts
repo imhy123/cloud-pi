@@ -42,7 +42,7 @@ export type KeyboardLayoutHandle = bigint;
 const EMPTY_LAYER: ReadonlyMap<string, string> = new Map();
 
 function tableKey(baseCodepoint: number, shift: boolean): string {
-	return `${baseCodepoint}:${shift ? 1 : 0}`;
+  return `${baseCodepoint}:${shift ? 1 : 0}`;
 }
 
 /**
@@ -50,15 +50,15 @@ function tableKey(baseCodepoint: number, shift: boolean): string {
  * Without the Win32 bindings there is no layout to read, so the layer is empty.
  */
 export function readAltGrLayer(_hkl: KeyboardLayoutHandle): ReadonlyMap<string, string> {
-	return EMPTY_LAYER;
+  return EMPTY_LAYER;
 }
 
 /** Local keyboard state the translator reads; injectable so tests need no live desktop. */
 export interface AltGrHost {
-	/** AltGr layer of the layout that produced the keystroke, keyed like {@link readAltGrLayer}. */
-	activeLayer(): ReadonlyMap<string, string>;
-	/** Whether Right Alt (AltGr) is held, or was within the last {@link RIGHT_ALT_LATCH_MS}. */
-	isRightAltDown(): boolean;
+  /** AltGr layer of the layout that produced the keystroke, keyed like {@link readAltGrLayer}. */
+  activeLayer(): ReadonlyMap<string, string>;
+  /** Whether Right Alt (AltGr) is held, or was within the last {@link RIGHT_ALT_LATCH_MS}. */
+  isRightAltDown(): boolean;
 }
 
 /**
@@ -71,20 +71,20 @@ export const RIGHT_ALT_LATCH_MS = 30;
 
 /** Wrap a raw Right Alt probe so a press stays observed for {@link RIGHT_ALT_LATCH_MS}. */
 export function createRightAltLatch(isDownNow: () => boolean, now: () => number): () => boolean {
-	let lastSeenDown = Number.NEGATIVE_INFINITY;
-	return () => {
-		const at = now();
-		if (isDownNow()) {
-			lastSeenDown = at;
-			return true;
-		}
-		return at - lastSeenDown <= RIGHT_ALT_LATCH_MS;
-	};
+  let lastSeenDown = Number.NEGATIVE_INFINITY;
+  return () => {
+    const at = now();
+    if (isDownNow()) {
+      lastSeenDown = at;
+      return true;
+    }
+    return at - lastSeenDown <= RIGHT_ALT_LATCH_MS;
+  };
 }
 
 const win32Host: AltGrHost = {
-	activeLayer: () => EMPTY_LAYER,
-	isRightAltDown: () => false,
+  activeLayer: () => EMPTY_LAYER,
+  isRightAltDown: () => false,
 };
 
 /**
@@ -94,27 +94,27 @@ const win32Host: AltGrHost = {
  * Only call this on native Windows ConPTY hosts with the kitty protocol active.
  */
 export function translateWindowsAltGrSequence(data: string, host: AltGrHost = win32Host): string | undefined {
-	if (!data.endsWith("u")) return undefined;
-	const parsed = parseKittySequence(data);
-	if (!parsed || parsed.eventType === "release") return undefined;
-	const modifier = parsed.modifier & ~KITTY_LOCK_MASK;
-	// AltGr surfaces as Alt (fake LeftCtrl filtered) or Ctrl+Alt, optionally with Shift.
-	if ((modifier & KITTY_MOD_ALT) === 0) return undefined;
-	if ((modifier & ~(KITTY_MOD_ALT | KITTY_MOD_CTRL | KITTY_MOD_SHIFT)) !== 0) return undefined;
-	// Functional keys (kitty PUA range) and C0 controls never carry AltGr text.
-	if (parsed.codepoint < 0x20 || (parsed.codepoint >= 0xe000 && parsed.codepoint <= 0xf8ff)) return undefined;
+  if (!data.endsWith("u")) return undefined;
+  const parsed = parseKittySequence(data);
+  if (!parsed || parsed.eventType === "release") return undefined;
+  const modifier = parsed.modifier & ~KITTY_LOCK_MASK;
+  // AltGr surfaces as Alt (fake LeftCtrl filtered) or Ctrl+Alt, optionally with Shift.
+  if ((modifier & KITTY_MOD_ALT) === 0) return undefined;
+  if ((modifier & ~(KITTY_MOD_ALT | KITTY_MOD_CTRL | KITTY_MOD_SHIFT)) !== 0) return undefined;
+  // Functional keys (kitty PUA range) and C0 controls never carry AltGr text.
+  if (parsed.codepoint < 0x20 || (parsed.codepoint >= 0xe000 && parsed.codepoint <= 0xf8ff)) return undefined;
 
-	try {
-		// Layouts without an AltGr layer (US, UK, ...) stop here: Alt chords stay shortcuts.
-		const layer = host.activeLayer();
-		if (layer.size === 0) return undefined;
-		// Table keys are lowercased base characters; normalize hosts that report uppercase.
-		const base = String.fromCodePoint(parsed.codepoint).toLowerCase().codePointAt(0)!;
-		const text = layer.get(tableKey(base, (modifier & KITTY_MOD_SHIFT) !== 0));
-		if (text === undefined) return undefined;
-		// Left Alt+key shares the exact bytes; only a held Right Alt means AltGr.
-		return host.isRightAltDown() ? text : undefined;
-	} catch {
-		return undefined;
-	}
+  try {
+    // Layouts without an AltGr layer (US, UK, ...) stop here: Alt chords stay shortcuts.
+    const layer = host.activeLayer();
+    if (layer.size === 0) return undefined;
+    // Table keys are lowercased base characters; normalize hosts that report uppercase.
+    const base = String.fromCodePoint(parsed.codepoint).toLowerCase().codePointAt(0)!;
+    const text = layer.get(tableKey(base, (modifier & KITTY_MOD_SHIFT) !== 0));
+    if (text === undefined) return undefined;
+    // Left Alt+key shares the exact bytes; only a held Right Alt means AltGr.
+    return host.isRightAltDown() ? text : undefined;
+  } catch {
+    return undefined;
+  }
 }

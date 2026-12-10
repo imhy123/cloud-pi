@@ -1,32 +1,32 @@
 {
-	"name": "@cloud-pi/client-tui",
-	"version": "0.0.1",
-	"private": true,
-	"description": "cloud-pi terminal client",
-	"type": "module",
-	"engines": {
-		"node": ">=24.0.0"
-	},
-	"scripts": {
-		"start": "node --import ./register.mjs src/cli.ts",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "node --import ./register.mjs --test test/*.test.ts"
-	},
-	"dependencies": {
-		"@cloud-pi/catalog": "0.0.1",
-		"@cloud-pi/common": "0.0.1",
-		"@cloud-pi/models": "0.0.1",
-		"@cloud-pi/pi-ai-adapter": "0.0.1",
-		"@cloud-pi/protocol": "0.0.1",
-		"@cloud-pi/tui": "0.0.1",
-		"@cloud-pi/utils": "0.0.1",
-		"@earendil-works/chord": "1.7.0",
-		"@earendil-works/pi-ai": "1.7.0",
-		"@earendil-works/pi-durable": "1.7.0",
-		"ws": "^8.21.0",
-		"yaml": "^2.8.1"
-	},
-	"devDependencies": {
-		"@types/ws": "^8.18.2"
-	}
+  "name": "@cloud-pi/client-tui",
+  "version": "0.0.1",
+  "private": true,
+  "description": "cloud-pi terminal client",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --import ./register.mjs src/cli.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import ./register.mjs --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@cloud-pi/catalog": "0.0.1",
+    "@cloud-pi/common": "0.0.1",
+    "@cloud-pi/models": "0.0.1",
+    "@cloud-pi/pi-ai-adapter": "0.0.1",
+    "@cloud-pi/protocol": "0.0.1",
+    "@cloud-pi/tui": "0.0.1",
+    "@cloud-pi/utils": "0.0.1",
+    "@earendil-works/chord": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-durable": "1.7.0",
+    "ws": "^8.21.0",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
 }

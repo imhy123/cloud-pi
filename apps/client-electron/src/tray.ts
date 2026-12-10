@@ -5,33 +5,35 @@ import { Menu, Tray, nativeImage } from "electron";
 import type { DesktopLocale } from "./locale.ts";
 
 export class DesktopTray {
-	#tray: Tray | undefined;
+  #tray: Tray | undefined;
 
-	constructor(options: {
-		readonly iconPath?: string;
-		readonly locale: () => DesktopLocale;
-		readonly open: () => void;
-		readonly quit: () => void;
-	}) {
-		try {
-			const image = options.iconPath ? nativeImage.createFromPath(options.iconPath) : nativeImage.createEmpty();
-			const tray = new Tray(image);
-			tray.on("click", () => options.open());
-			const { messages } = options.locale();
-			tray.setToolTip(messages.aboutProduct);
-			tray.setContextMenu(Menu.buildFromTemplate([
-				{ label: messages.openApplication, click: () => options.open() },
-				{ type: "separator" },
-				{ label: messages.quitApplication, click: () => options.quit() },
-			]));
-			this.#tray = tray;
-		} catch {
-			// A headless Linux session may not expose a tray; the window remains the primary surface.
-		}
-	}
+  constructor(options: {
+    readonly iconPath?: string;
+    readonly locale: () => DesktopLocale;
+    readonly open: () => void;
+    readonly quit: () => void;
+  }) {
+    try {
+      const image = options.iconPath ? nativeImage.createFromPath(options.iconPath) : nativeImage.createEmpty();
+      const tray = new Tray(image);
+      tray.on("click", () => options.open());
+      const { messages } = options.locale();
+      tray.setToolTip(messages.aboutProduct);
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: messages.openApplication, click: () => options.open() },
+          { type: "separator" },
+          { label: messages.quitApplication, click: () => options.quit() },
+        ]),
+      );
+      this.#tray = tray;
+    } catch {
+      // A headless Linux session may not expose a tray; the window remains the primary surface.
+    }
+  }
 
-	dispose(): void {
-		this.#tray?.destroy();
-		this.#tray = undefined;
-	}
+  dispose(): void {
+    this.#tray?.destroy();
+    this.#tray = undefined;
+  }
 }

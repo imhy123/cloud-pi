@@ -4,9 +4,9 @@
 /** Choose between a side child card and a single-panel child page from layout-viewport space. */
 
 /** Gap between the parent card and a side child card, matching `.submenu` in Menu.module.css. */
-export const SUBMENU_GAP = 4
+export const SUBMENU_GAP = 4;
 /** Layout-viewport inset shared with every portalled Menu card. */
-export const SUBMENU_MARGIN = 12
+export const SUBMENU_MARGIN = 12;
 
 /**
  * Report whether neither side of the parent card can hold the child card.
@@ -17,7 +17,7 @@ export const SUBMENU_MARGIN = 12
  * @returns true when the child must replace the parent page.
  */
 export function submenuNeedsPage(parent: DOMRect, width: number, viewportWidth: number): boolean {
-  const right = parent.right + SUBMENU_GAP + width <= viewportWidth - SUBMENU_MARGIN
-  const left = parent.left - SUBMENU_GAP - width >= SUBMENU_MARGIN
-  return !right && !left
+  const right = parent.right + SUBMENU_GAP + width <= viewportWidth - SUBMENU_MARGIN;
+  const left = parent.left - SUBMENU_GAP - width >= SUBMENU_MARGIN;
+  return !right && !left;
 }

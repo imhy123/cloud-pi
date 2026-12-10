@@ -34,7 +34,7 @@
   transition: color 180ms ease;
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-selected="true"] {
   background: transparent;
   color: var(--dsw-alias-label-primary);
 }
@@ -46,17 +46,17 @@
   }
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-selected="true"] {
   font-weight: 500;
 }
 
-.tabs[data-size='sm'] {
+.tabs[data-size="sm"] {
   --segmented-tabs-inset: 2px;
 
   border-radius: calc(var(--dsw-radius-md) + var(--segmented-tabs-inset));
 }
 
-.tabs[data-size='sm'] .tab {
+.tabs[data-size="sm"] .tab {
   height: 30px;
 }
 

@@ -1,81 +1,31 @@
 {
-	"extends": "../../tsconfig.base.json",
-	"compilerOptions": {
-		"paths": {
-			"@oh-my-pi/pi-utils": [
-				"../../packages/vendor/omp/pi-utils/src/index.ts"
-			],
-			"@oh-my-pi/pi-utils/*": [
-				"../../packages/vendor/omp/pi-utils/src/*"
-			],
-			"@oh-my-pi/pi-natives": [
-				"../../packages/tui/src/compat/natives.ts"
-			],
-			"@oh-my-pi/pi-natives/path": [
-				"../../packages/vendor/omp/pi-utils/src/natives-path.ts"
-			],
-			"@oh-my-pi/pi-ai": [
-				"../../packages/tui/src/compat/pi-ai.ts"
-			],
-			"@oh-my-pi/pi-agent-core": [
-				"../../packages/tui/src/compat/pi-agent-core.ts"
-			],
-			"@cloud-pi/common": [
-				"../../packages/common/src/index.ts"
-			],
-			"@cloud-pi/tui": [
-				"../../packages/tui/src/index.ts"
-			],
-			"@cloud-pi/tui/theme": [
-				"../../packages/tui/src/theme/index.ts"
-			],
-			"@cloud-pi/tui/components": [
-				"../../packages/tui/entries/components.ts"
-			],
-			"@cloud-pi/tui/render": [
-				"../../packages/tui/src/render/index.ts"
-			],
-			"@cloud-pi/tui/image": [
-				"../../packages/tui/entries/image.ts"
-			],
-			"@cloud-pi/tui/notifications": [
-				"../../packages/tui/entries/notifications.ts"
-			],
-			"@cloud-pi/tui/multiplexers": [
-				"../../packages/tui/entries/multiplexers.ts"
-			],
-			"@cloud-pi/tui/keys": [
-				"../../packages/tui/src/keys.ts"
-			],
-			"@cloud-pi/models": [
-				"../../packages/models/src/index.ts"
-			],
-			"@cloud-pi/models/*": [
-				"../../packages/models/src/*"
-			],
-			"@cloud-pi/catalog": [
-				"../../packages/catalog/src/index.ts"
-			],
-			"@cloud-pi/catalog/*": [
-				"../../packages/catalog/src/*"
-			],
-			"@cloud-pi/protocol": [
-				"../../packages/protocol/src/index.ts"
-			],
-			"@cloud-pi/pi-ai-adapter": [
-				"../../packages/pi-ai-adapter/src/index.ts"
-			],
-			"@cloud-pi/utils/node": [
-				"../../packages/utils/src/node/index.ts"
-			]
-		}
-	},
-	"include": [
-		"src",
-		"test",
-		"../../packages/tui/src/compat/bun-globals.d.ts"
-	],
-	"exclude": [
-		"node_modules"
-	]
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@oh-my-pi/pi-utils": ["../../packages/vendor/omp/pi-utils/src/index.ts"],
+      "@oh-my-pi/pi-utils/*": ["../../packages/vendor/omp/pi-utils/src/*"],
+      "@oh-my-pi/pi-natives": ["../../packages/tui/src/compat/natives.ts"],
+      "@oh-my-pi/pi-natives/path": ["../../packages/vendor/omp/pi-utils/src/natives-path.ts"],
+      "@oh-my-pi/pi-ai": ["../../packages/tui/src/compat/pi-ai.ts"],
+      "@oh-my-pi/pi-agent-core": ["../../packages/tui/src/compat/pi-agent-core.ts"],
+      "@cloud-pi/common": ["../../packages/common/src/index.ts"],
+      "@cloud-pi/tui": ["../../packages/tui/src/index.ts"],
+      "@cloud-pi/tui/theme": ["../../packages/tui/src/theme/index.ts"],
+      "@cloud-pi/tui/components": ["../../packages/tui/entries/components.ts"],
+      "@cloud-pi/tui/render": ["../../packages/tui/src/render/index.ts"],
+      "@cloud-pi/tui/image": ["../../packages/tui/entries/image.ts"],
+      "@cloud-pi/tui/notifications": ["../../packages/tui/entries/notifications.ts"],
+      "@cloud-pi/tui/multiplexers": ["../../packages/tui/entries/multiplexers.ts"],
+      "@cloud-pi/tui/keys": ["../../packages/tui/src/keys.ts"],
+      "@cloud-pi/models": ["../../packages/models/src/index.ts"],
+      "@cloud-pi/models/*": ["../../packages/models/src/*"],
+      "@cloud-pi/catalog": ["../../packages/catalog/src/index.ts"],
+      "@cloud-pi/catalog/*": ["../../packages/catalog/src/*"],
+      "@cloud-pi/protocol": ["../../packages/protocol/src/index.ts"],
+      "@cloud-pi/pi-ai-adapter": ["../../packages/pi-ai-adapter/src/index.ts"],
+      "@cloud-pi/utils/node": ["../../packages/utils/src/node/index.ts"]
+    }
+  },
+  "include": ["src", "test", "../../packages/tui/src/compat/bun-globals.d.ts"],
+  "exclude": ["node_modules"]
 }

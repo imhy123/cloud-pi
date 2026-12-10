@@ -4,15 +4,15 @@ import { describe, expect, it } from "vitest";
 import { MarkdownText } from "../src/primitives/markdown/MarkdownText.tsx";
 
 describe("MarkdownText", () => {
-	it("renders GFM emphasis, tables, and code fences", () => {
-		const html = renderToStaticMarkup(
-			<MarkdownText
-				text={"**bold**\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```ts\nconst value = 1\n```"}
-				labels={{ code: { copyLabel: "Copy", copiedLabel: "Copied" }, footnotes: "Footnotes" }}
-			/>,
-		);
-		expect(html).toContain("<strong>bold</strong>");
-		expect(html).toContain("<table");
-		expect(html).toContain("const value");
-	});
+  it("renders GFM emphasis, tables, and code fences", () => {
+    const html = renderToStaticMarkup(
+      <MarkdownText
+        text={"**bold**\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```ts\nconst value = 1\n```"}
+        labels={{ code: { copyLabel: "Copy", copiedLabel: "Copied" }, footnotes: "Footnotes" }}
+      />,
+    );
+    expect(html).toContain("<strong>bold</strong>");
+    expect(html).toContain("<table");
+    expect(html).toContain("const value");
+  });
 });

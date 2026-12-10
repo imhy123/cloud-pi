@@ -5,11 +5,11 @@ import { describe, expect, test } from "vitest";
 import { PROVIDER_DESCRIPTORS } from "@cloud-pi/catalog/provider-models";
 
 describe("catalog provider descriptors", () => {
-	test("every descriptor has a default model and a factory that preserves provider identity", () => {
-		for (const descriptor of PROVIDER_DESCRIPTORS) {
-			expect(descriptor.defaultModel).toBeTruthy();
-			expect(typeof descriptor.createModelManagerOptions).toBe("function");
-			expect(descriptor.createModelManagerOptions({ apiKey: "k" }).providerId).toBe(descriptor.providerId);
-		}
-	});
+  test("every descriptor has a default model and a factory that preserves provider identity", () => {
+    for (const descriptor of PROVIDER_DESCRIPTORS) {
+      expect(descriptor.defaultModel).toBeTruthy();
+      expect(typeof descriptor.createModelManagerOptions).toBe("function");
+      expect(descriptor.createModelManagerOptions({ apiKey: "k" }).providerId).toBe(descriptor.providerId);
+    }
+  });
 });

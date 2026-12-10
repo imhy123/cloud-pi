@@ -1,23 +1,21 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/ReferenceIcon.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import type { ReactNode } from 'react'
-import { ICON_MEDIUM_STROKE, ICON_REGULAR_STROKE } from './icons/index.tsx'
-import type { IconProps } from './icons/props.ts'
-import {
-  BrowseOutlineArtwork, ChatLinesOutlineArtwork, FolderCloseArtwork,
-} from './icons/shared-artwork.tsx'
+import type { ReactNode } from "react";
+import { ICON_MEDIUM_STROKE, ICON_REGULAR_STROKE } from "./icons/index.tsx";
+import type { IconProps } from "./icons/props.ts";
+import { BrowseOutlineArtwork, ChatLinesOutlineArtwork, FolderCloseArtwork } from "./icons/shared-artwork.tsx";
 
 /** Reference domains with distinct composer and transcript glyphs. */
-export type ReferenceIconKind = 'session' | 'file' | 'folder'
+export type ReferenceIconKind = "session" | "file" | "folder";
 
 /** Props shared by inline reference glyphs. */
 export interface ReferenceIconProps extends IconProps {
-  kind: ReferenceIconKind
+  kind: ReferenceIconKind;
 }
 
 interface WeightedReferenceIconProps extends ReferenceIconProps {
-  strokeWidth: number
+  strokeWidth: number;
 }
 
 /**
@@ -27,9 +25,12 @@ interface WeightedReferenceIconProps extends ReferenceIconProps {
  */
 function ReferenceIconArtwork({ kind, size = 16, className, strokeWidth }: WeightedReferenceIconProps): ReactNode {
   switch (kind) {
-    case 'session': return <ChatLinesOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />
-    case 'file': return <BrowseOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />
-    case 'folder': return <FolderCloseArtwork size={size} className={className} strokeWidth={strokeWidth} />
+    case "session":
+      return <ChatLinesOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />;
+    case "file":
+      return <BrowseOutlineArtwork size={size} className={className} strokeWidth={strokeWidth} />;
+    case "folder":
+      return <FolderCloseArtwork size={size} className={className} strokeWidth={strokeWidth} />;
   }
 }
 
@@ -39,7 +40,7 @@ function ReferenceIconArtwork({ kind, size = 16, className, strokeWidth }: Weigh
  * @returns The regular decorative reference glyph.
  */
 export function ReferenceIconRegular(props: ReferenceIconProps): ReactNode {
-  return <ReferenceIconArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+  return <ReferenceIconArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />;
 }
 
 /**
@@ -48,5 +49,5 @@ export function ReferenceIconRegular(props: ReferenceIconProps): ReactNode {
  * @returns The medium decorative reference glyph.
  */
 export function ReferenceIconMedium(props: ReferenceIconProps): ReactNode {
-  return <ReferenceIconArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+  return <ReferenceIconArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />;
 }

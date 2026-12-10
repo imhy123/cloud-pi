@@ -38,6 +38,7 @@ npm run client:electron
 ```
 
 `npm run build` also builds `@cloud-pi/client-web` and `@cloud-pi/client-electron`.
+Code formatting uses Biome (2-space indentation, 120-column width) via `npm run format` and `npm run format:check`, which read every `SOURCES.json` manifest to skip `verbatim` upstream files automatically (`npm run test:format`).
 Static web UI hosting at `/ui/` is opt-in via `--serve-web` (or `CLOUD_PI_SERVE_WEB=1`);
 externally hosted static `client-web` SPAs can connect cross-origin by configuring
 `--cors-origin` / `CLOUD_PI_CORS_ORIGINS` (and can skip the first-run setup screen via

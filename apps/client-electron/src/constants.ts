@@ -10,10 +10,10 @@ export const APP_ORIGIN = `${SCHEME}://${APP_HOST}`;
  * so compare `protocol` + `host` explicitly instead of `.origin`.
  */
 export function isAppUrl(rawUrl: string): boolean {
-	try {
-		const url = new URL(rawUrl);
-		return `${url.protocol}//${url.host}` === APP_ORIGIN;
-	} catch {
-		return false;
-	}
+  try {
+    const url = new URL(rawUrl);
+    return `${url.protocol}//${url.host}` === APP_ORIGIN;
+  } catch {
+    return false;
+  }
 }

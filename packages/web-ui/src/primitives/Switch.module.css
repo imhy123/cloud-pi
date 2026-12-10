@@ -18,7 +18,7 @@
   cursor: pointer;
 }
 
-.switch[aria-checked='true'] {
+.switch[aria-checked="true"] {
   background: var(--dsw-alias-brand-primary);
 }
 
@@ -42,10 +42,10 @@
   transition: transform 120ms ease;
 }
 
-.switch[aria-checked='false'] .thumb {
+.switch[aria-checked="false"] .thumb {
   background: var(--dsw-alias-switch-thumb);
 }
 
-.switch[aria-checked='true'] .thumb {
+.switch[aria-checked="true"] .thumb {
   transform: translateX(16px);
 }

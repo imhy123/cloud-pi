@@ -1,18 +1,18 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/InspectButton.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import clsx from 'clsx'
-import { IconInspectOutlineRegular } from './icons/index.tsx'
-import css from './InspectButton.module.css'
+import clsx from "clsx";
+import { IconInspectOutlineRegular } from "./icons/index.tsx";
+import css from "./InspectButton.module.css";
 
 /** Props of {@link InspectButton}. */
 export interface InspectButtonProps {
   /** Localized action label. */
-  label: string
+  label: string;
   /** Open the owning row's inspector record. */
-  onClick: () => void
+  onClick: () => void;
   /** Placement class from the owning row. */
-  className?: string | undefined
+  className?: string | undefined;
 }
 
 /**
@@ -28,5 +28,5 @@ export function InspectButton({ label, onClick, className }: InspectButtonProps)
       <IconInspectOutlineRegular />
       {label}
     </button>
-  )
+  );
 }

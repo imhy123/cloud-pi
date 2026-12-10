@@ -27,22 +27,22 @@ export type MessageKind = Static<typeof MessageKindSchema>;
 
 // Generic command envelope interface.
 export interface CommandEnvelope<TCommand extends string, TPayload> {
-	readonly version: typeof PROTOCOL_VERSION;
-	readonly kind: "command";
-	readonly command: TCommand;
-	readonly requestId: string;
-	readonly sender?: PeerRole;
-	readonly payload: TPayload;
+  readonly version: typeof PROTOCOL_VERSION;
+  readonly kind: "command";
+  readonly command: TCommand;
+  readonly requestId: string;
+  readonly sender?: PeerRole;
+  readonly payload: TPayload;
 }
 
 // Generic reply envelope interface supporting both single and streaming responses.
 export interface ReplyEnvelope<TCommand extends string, TPayload> {
-	readonly version: typeof PROTOCOL_VERSION;
-	readonly kind: "reply";
-	readonly command: TCommand;
-	readonly requestId: string;
-	readonly sender?: PeerRole;
-	readonly seq?: number;
-	readonly final?: boolean;
-	readonly payload: TPayload;
+  readonly version: typeof PROTOCOL_VERSION;
+  readonly kind: "reply";
+  readonly command: TCommand;
+  readonly requestId: string;
+  readonly sender?: PeerRole;
+  readonly seq?: number;
+  readonly final?: boolean;
+  readonly payload: TPayload;
 }

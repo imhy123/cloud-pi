@@ -19,7 +19,7 @@ const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * so we reject anything outside `[A-Za-z_][A-Za-z0-9_]*`.
  */
 export function isValidEnvName(name: string): boolean {
-	return ENV_NAME_RE.test(name);
+  return ENV_NAME_RE.test(name);
 }
 
 /**
@@ -31,15 +31,15 @@ export function isValidEnvName(name: string): boolean {
  * in `procmgr.ts`, etc.) can still read them.
  */
 export function isSafeEnvName(name: string): boolean {
-	return name.length > 0 && !name.includes("=") && !name.includes("\0");
+  return name.length > 0 && !name.includes("=") && !name.includes("\0");
 }
 
 export function isSafeEnvValue(value: string): boolean {
-	return !value.includes("\0");
+  return !value.includes("\0");
 }
 
 export function isMacosMallocStackLoggingEnvName(name: string): boolean {
-	return name === "MallocStackLogging" || name === "MallocStackLoggingNoCompact";
+  return name === "MallocStackLogging" || name === "MallocStackLoggingNoCompact";
 }
 
 /**
@@ -51,24 +51,19 @@ export function isMacosMallocStackLoggingEnvName(name: string): boolean {
  * mounts and to route clipboard access through `powershell.exe`.
  */
 export function isWsl(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): boolean {
-	return platform === "linux" && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP);
+  return platform === "linux" && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP);
 }
 
 export function filterProcessEnv(env: Record<string, string | undefined>): Record<string, string> {
-	const result: Record<string, string> = {};
-	for (const key in env) {
-		const value = env[key];
-		if (
-			!isSafeEnvName(key) ||
-			isMacosMallocStackLoggingEnvName(key) ||
-			value === undefined ||
-			!isSafeEnvValue(value)
-		) {
-			continue;
-		}
-		result[key] = value;
-	}
-	return result;
+  const result: Record<string, string> = {};
+  for (const key in env) {
+    const value = env[key];
+    if (!isSafeEnvName(key) || isMacosMallocStackLoggingEnvName(key) || value === undefined || !isSafeEnvValue(value)) {
+      continue;
+    }
+    result[key] = value;
+  }
+  return result;
 }
 /**
  * Git variables that pin a repository location. They describe the checkout the
@@ -79,12 +74,12 @@ export function filterProcessEnv(env: Record<string, string | undefined>): Recor
  * `env_remove` list in `crates/pi-vcs/src/git/cli.rs`.
  */
 const GIT_REPO_LOCATION_ENV_NAMES = [
-	"GIT_DIR",
-	"GIT_COMMON_DIR",
-	"GIT_WORK_TREE",
-	"GIT_INDEX_FILE",
-	"GIT_OBJECT_DIRECTORY",
-	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_DIR",
+  "GIT_COMMON_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ] as const;
 
 /**
@@ -95,21 +90,21 @@ const GIT_REPO_LOCATION_ENV_NAMES = [
  * win32 and exactly elsewhere (POSIX env names are case-sensitive).
  */
 export function stripGitRepoLocationEnv(
-	env: Record<string, string>,
-	platform: NodeJS.Platform = process.platform,
+  env: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
 ): void {
-	if (platform !== "win32") {
-		for (const name of GIT_REPO_LOCATION_ENV_NAMES) {
-			delete env[name];
-		}
-		return;
-	}
-	const folded = new Set<string>(GIT_REPO_LOCATION_ENV_NAMES.map(name => name.toLowerCase()));
-	for (const key of Object.keys(env)) {
-		if (folded.has(key.toLowerCase())) {
-			delete env[key];
-		}
-	}
+  if (platform !== "win32") {
+    for (const name of GIT_REPO_LOCATION_ENV_NAMES) {
+      delete env[name];
+    }
+    return;
+  }
+  const folded = new Set<string>(GIT_REPO_LOCATION_ENV_NAMES.map(name => name.toLowerCase()));
+  for (const key of Object.keys(env)) {
+    if (folded.has(key.toLowerCase())) {
+      delete env[key];
+    }
+  }
 }
 
 // Bun autoloads the project's dotenv files into `process.env` before user code
@@ -117,23 +112,23 @@ export function stripGitRepoLocationEnv(
 // `process.env` is only pre-dotenv when autoloading was explicitly disabled. Linux
 // keeps the original exec environment in procfs, which is authoritative.
 function readLaunchEnv(): ReadonlyMap<string, string> | undefined {
-	if (process.platform === "linux") {
-		try {
-			const values = new Map<string, string>();
-			for (const entry of fs.readFileSync("/proc/self/environ", "utf8").split("\0")) {
-				const separator = entry.indexOf("=");
-				if (separator > 0) values.set(entry.slice(0, separator), entry.slice(separator + 1));
-			}
-			return values;
-		} catch {}
-	}
-	if (!process.execArgv.includes("--no-env-file")) return undefined;
-	const values = new Map<string, string>();
-	for (const key in process.env) {
-		const value = process.env[key];
-		if (value !== undefined) values.set(key, value);
-	}
-	return values;
+  if (process.platform === "linux") {
+    try {
+      const values = new Map<string, string>();
+      for (const entry of fs.readFileSync("/proc/self/environ", "utf8").split("\0")) {
+        const separator = entry.indexOf("=");
+        if (separator > 0) values.set(entry.slice(0, separator), entry.slice(separator + 1));
+      }
+      return values;
+    } catch {}
+  }
+  if (!process.execArgv.includes("--no-env-file")) return undefined;
+  const values = new Map<string, string>();
+  for (const key in process.env) {
+    const value = process.env[key];
+    if (value !== undefined) values.set(key, value);
+  }
+  return values;
 }
 
 let launchEnvValues: ReadonlyMap<string, string> | undefined;
@@ -141,126 +136,126 @@ let environmentInitialized = false;
 const projectEnvNamesLoadedByOmp = new Set<string>();
 
 function expandDotenvValues(values: Record<string, string>, env: Record<string, string>): Record<string, string> {
-	const expanded: Record<string, string> = {};
-	for (const key in values) {
-		expanded[key] = values[key].replace(
-			/(\\)?\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
-			(match, escaped: string | undefined, braced: string | undefined, bare: string | undefined) => {
-				if (escaped) return match.slice(1);
-				const name = braced ?? bare;
-				if (!name) return match;
-				return env[name] ?? expanded[name] ?? "";
-			},
-		);
-	}
-	return expanded;
+  const expanded: Record<string, string> = {};
+  for (const key in values) {
+    expanded[key] = values[key].replace(
+      /(\\)?\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+      (match, escaped: string | undefined, braced: string | undefined, bare: string | undefined) => {
+        if (escaped) return match.slice(1);
+        const name = braced ?? bare;
+        if (!name) return match;
+        return env[name] ?? expanded[name] ?? "";
+      },
+    );
+  }
+  return expanded;
 }
 
 function filterChildShellEnvInternal(
-	env: Record<string, string | undefined>,
-	cwd: string,
-	onDotenvValue?: (value: string) => void,
+  env: Record<string, string | undefined>,
+  cwd: string,
+  onDotenvValue?: (value: string) => void,
 ): Record<string, string> {
-	const runtimeLaunchEnvValues = env === process.env ? launchEnvValues : undefined;
-	const result = filterProcessEnv(env);
-	const projectEnv = parseEnvFile(path.join(cwd, ".env"));
-	const launchNodeEnv = runtimeLaunchEnvValues ? runtimeLaunchEnvValues.get("NODE_ENV") : env.NODE_ENV;
-	const nodeEnvName = `.env.${launchNodeEnv || "development"}`;
-	const modeEnv = parseEnvFile(path.join(cwd, nodeEnvName));
-	const localEnv = parseEnvFile(path.join(cwd, ".env.local"));
-	const modeLocalEnv = parseEnvFile(path.join(cwd, `${nodeEnvName}.local`));
-	const launchEnv = { ...projectEnv, ...modeEnv, ...localEnv, ...modeLocalEnv };
-	const expandedLaunchEnv = {
-		...expandDotenvValues(projectEnv, result),
-		...expandDotenvValues(modeEnv, result),
-		...expandDotenvValues(localEnv, result),
-		...expandDotenvValues(modeLocalEnv, result),
-	};
-	let fallbackLaunchEnv: Record<string, string> | undefined;
-	let expandedFallbackLaunchEnv: Record<string, string> | undefined;
-	if (!runtimeLaunchEnvValues && nodeEnvName !== ".env.development") {
-		const fallbackModeEnv = parseEnvFile(path.join(cwd, ".env.development"));
-		const fallbackModeLocalEnv = parseEnvFile(path.join(cwd, ".env.development.local"));
-		const candidate = { ...projectEnv, ...fallbackModeEnv, ...localEnv, ...fallbackModeLocalEnv };
-		const expandedCandidate = {
-			...expandDotenvValues(projectEnv, result),
-			...expandDotenvValues(fallbackModeEnv, result),
-			...expandDotenvValues(localEnv, result),
-			...expandDotenvValues(fallbackModeLocalEnv, result),
-		};
-		if (candidate.NODE_ENV === env.NODE_ENV || expandedCandidate.NODE_ENV === env.NODE_ENV) {
-			// Without a launch snapshot, NODE_ENV may itself have come from dotenv.
-			// Bun chose the default mode before loading it, so retain both candidates.
-			fallbackLaunchEnv = candidate;
-			expandedFallbackLaunchEnv = expandedCandidate;
-		}
-	}
-	const allLaunchEnv = fallbackLaunchEnv ? { ...launchEnv, ...fallbackLaunchEnv } : launchEnv;
-	if (onDotenvValue) {
-		// Every value the project's dotenv files define is dotenv-sourced, whether
-		// or not this process loaded it (a `--cwd` launch never did).
-		for (const key in allLaunchEnv) onDotenvValue(allLaunchEnv[key]!);
-		for (const key in expandedLaunchEnv) onDotenvValue(expandedLaunchEnv[key]!);
-	}
-	for (const key in allLaunchEnv) {
-		const launchValue = runtimeLaunchEnvValues?.get(key);
-		if (launchValue !== undefined) {
-			// Launcher-owned name: it keeps the launcher's own value. Bun overwrites
-			// an empty launcher value with the dotenv one, so restore the launcher
-			// value whenever what survived is exactly what the dotenv file defines.
-			if (
-				result[key] !== launchValue &&
-				(result[key] === launchEnv[key] ||
-					result[key] === expandedLaunchEnv[key] ||
-					result[key] === fallbackLaunchEnv?.[key] ||
-					result[key] === expandedFallbackLaunchEnv?.[key])
-			) {
-				result[key] = launchValue;
-			}
-			continue;
-		}
-		if (runtimeLaunchEnvValues || projectEnvNamesLoadedByOmp.has(key)) {
-			// Strong provenance: the launch environment is known and this name is
-			// absent from it, or OMP itself injected the value — either way it came
-			// from a project dotenv file, not the parent shell.
-			const value = result[key];
-			if (value !== undefined) onDotenvValue?.(value);
-			delete result[key];
-		} else if (
-			result[key] === launchEnv[key] ||
-			result[key] === expandedLaunchEnv[key] ||
-			result[key] === fallbackLaunchEnv?.[key] ||
-			result[key] === expandedFallbackLaunchEnv?.[key]
-		) {
-			// No launch-env snapshot (dotenv autoloaded without procfs): best-effort
-			// value match against the Bun-parsed dotenv.
-			const value = result[key];
-			if (value !== undefined) onDotenvValue?.(value);
-			delete result[key];
-		}
-	}
-	// Last, after dotenv merging: no source (inherited, launcher, or dotenv) may
-	// pin the child shell to the agent's own repository.
-	stripGitRepoLocationEnv(result);
-	return result;
+  const runtimeLaunchEnvValues = env === process.env ? launchEnvValues : undefined;
+  const result = filterProcessEnv(env);
+  const projectEnv = parseEnvFile(path.join(cwd, ".env"));
+  const launchNodeEnv = runtimeLaunchEnvValues ? runtimeLaunchEnvValues.get("NODE_ENV") : env.NODE_ENV;
+  const nodeEnvName = `.env.${launchNodeEnv || "development"}`;
+  const modeEnv = parseEnvFile(path.join(cwd, nodeEnvName));
+  const localEnv = parseEnvFile(path.join(cwd, ".env.local"));
+  const modeLocalEnv = parseEnvFile(path.join(cwd, `${nodeEnvName}.local`));
+  const launchEnv = { ...projectEnv, ...modeEnv, ...localEnv, ...modeLocalEnv };
+  const expandedLaunchEnv = {
+    ...expandDotenvValues(projectEnv, result),
+    ...expandDotenvValues(modeEnv, result),
+    ...expandDotenvValues(localEnv, result),
+    ...expandDotenvValues(modeLocalEnv, result),
+  };
+  let fallbackLaunchEnv: Record<string, string> | undefined;
+  let expandedFallbackLaunchEnv: Record<string, string> | undefined;
+  if (!runtimeLaunchEnvValues && nodeEnvName !== ".env.development") {
+    const fallbackModeEnv = parseEnvFile(path.join(cwd, ".env.development"));
+    const fallbackModeLocalEnv = parseEnvFile(path.join(cwd, ".env.development.local"));
+    const candidate = { ...projectEnv, ...fallbackModeEnv, ...localEnv, ...fallbackModeLocalEnv };
+    const expandedCandidate = {
+      ...expandDotenvValues(projectEnv, result),
+      ...expandDotenvValues(fallbackModeEnv, result),
+      ...expandDotenvValues(localEnv, result),
+      ...expandDotenvValues(fallbackModeLocalEnv, result),
+    };
+    if (candidate.NODE_ENV === env.NODE_ENV || expandedCandidate.NODE_ENV === env.NODE_ENV) {
+      // Without a launch snapshot, NODE_ENV may itself have come from dotenv.
+      // Bun chose the default mode before loading it, so retain both candidates.
+      fallbackLaunchEnv = candidate;
+      expandedFallbackLaunchEnv = expandedCandidate;
+    }
+  }
+  const allLaunchEnv = fallbackLaunchEnv ? { ...launchEnv, ...fallbackLaunchEnv } : launchEnv;
+  if (onDotenvValue) {
+    // Every value the project's dotenv files define is dotenv-sourced, whether
+    // or not this process loaded it (a `--cwd` launch never did).
+    for (const key in allLaunchEnv) onDotenvValue(allLaunchEnv[key]!);
+    for (const key in expandedLaunchEnv) onDotenvValue(expandedLaunchEnv[key]!);
+  }
+  for (const key in allLaunchEnv) {
+    const launchValue = runtimeLaunchEnvValues?.get(key);
+    if (launchValue !== undefined) {
+      // Launcher-owned name: it keeps the launcher's own value. Bun overwrites
+      // an empty launcher value with the dotenv one, so restore the launcher
+      // value whenever what survived is exactly what the dotenv file defines.
+      if (
+        result[key] !== launchValue &&
+        (result[key] === launchEnv[key] ||
+          result[key] === expandedLaunchEnv[key] ||
+          result[key] === fallbackLaunchEnv?.[key] ||
+          result[key] === expandedFallbackLaunchEnv?.[key])
+      ) {
+        result[key] = launchValue;
+      }
+      continue;
+    }
+    if (runtimeLaunchEnvValues || projectEnvNamesLoadedByOmp.has(key)) {
+      // Strong provenance: the launch environment is known and this name is
+      // absent from it, or OMP itself injected the value — either way it came
+      // from a project dotenv file, not the parent shell.
+      const value = result[key];
+      if (value !== undefined) onDotenvValue?.(value);
+      delete result[key];
+    } else if (
+      result[key] === launchEnv[key] ||
+      result[key] === expandedLaunchEnv[key] ||
+      result[key] === fallbackLaunchEnv?.[key] ||
+      result[key] === expandedFallbackLaunchEnv?.[key]
+    ) {
+      // No launch-env snapshot (dotenv autoloaded without procfs): best-effort
+      // value match against the Bun-parsed dotenv.
+      const value = result[key];
+      if (value !== undefined) onDotenvValue?.(value);
+      delete result[key];
+    }
+  }
+  // Last, after dotenv merging: no source (inherited, launcher, or dotenv) may
+  // pin the child shell to the agent's own repository.
+  stripGitRepoLocationEnv(result);
+  return result;
 }
 
 /** Filters process env for child shells without launch-cwd dotenv values. */
 export function filterChildShellEnv(
-	env: Record<string, string | undefined>,
-	cwd: string = getProjectDir(),
+  env: Record<string, string | undefined>,
+  cwd: string = getProjectDir(),
 ): Record<string, string> {
-	return filterChildShellEnvInternal(env, cwd);
+  return filterChildShellEnvInternal(env, cwd);
 }
 
 /** Return every value defined by `cwd`'s dotenv files, plus environment values that came from them. */
 export function getDotenvEnvValues(
-	cwd: string = getProjectDir(),
-	env: Record<string, string | undefined> = process.env,
+  cwd: string = getProjectDir(),
+  env: Record<string, string | undefined> = process.env,
 ): string[] {
-	const values = new Set<string>();
-	filterChildShellEnvInternal(env, cwd, value => values.add(value));
-	return [...values];
+  const values = new Set<string>();
+  filterChildShellEnvInternal(env, cwd, value => values.add(value));
+  return [...values];
 }
 
 /**
@@ -269,25 +264,25 @@ export function getDotenvEnvValues(
  * `OMP_` variables to their `PI_` aliases.
  */
 export function parseEnvFile(filePath: string): Record<string, string> {
-	const result: Record<string, string> = {};
-	try {
-		const parsed = parseEnv(fs.readFileSync(filePath, "utf-8"));
-		for (const key in parsed) {
-			const value = parsed[key];
-			if (value !== undefined && isValidEnvName(key) && isSafeEnvValue(value)) result[key] = value;
-		}
-	} catch {
-		// File doesn't exist or can't be read - return empty result
-	}
+  const result: Record<string, string> = {};
+  try {
+    const parsed = parseEnv(fs.readFileSync(filePath, "utf-8"));
+    for (const key in parsed) {
+      const value = parsed[key];
+      if (value !== undefined && isValidEnvName(key) && isSafeEnvValue(value)) result[key] = value;
+    }
+  } catch {
+    // File doesn't exist or can't be read - return empty result
+  }
 
-	// OMP_ overrides PI_
-	for (const k in result) {
-		if (k.startsWith("OMP_")) {
-			result[`PI_${k.slice(4)}`] = result[k];
-		}
-	}
+  // OMP_ overrides PI_
+  for (const k in result) {
+    if (k.startsWith("OMP_")) {
+      result[`PI_${k.slice(4)}`] = result[k];
+    }
+  }
 
-	return result;
+  return result;
 }
 
 /**
@@ -309,7 +304,7 @@ const ompOtelEnvFileValues = new Map<string, string>();
  * case-sensitive).
  */
 function foldOtelEnvName(name: string, platform: NodeJS.Platform): string {
-	return platform === "win32" ? name.toUpperCase() : name;
+  return platform === "win32" ? name.toUpperCase() : name;
 }
 
 /**
@@ -324,14 +319,14 @@ function foldOtelEnvName(name: string, platform: NodeJS.Platform): string {
  * @param platform - Name-folding semantics; injectable for tests.
  */
 export function claimOmpOtelEnvFileEntry(
-	name: string,
-	value: string,
-	platform: NodeJS.Platform = process.platform,
+  name: string,
+  value: string,
+  platform: NodeJS.Platform = process.platform,
 ): boolean {
-	const key = foldOtelEnvName(name, platform);
-	if (!key.startsWith("OTEL_")) return false;
-	if (!process.env[name] && !ompOtelEnvFileValues.get(key)) ompOtelEnvFileValues.set(key, value);
-	return true;
+  const key = foldOtelEnvName(name, platform);
+  if (!key.startsWith("OTEL_")) return false;
+  if (!process.env[name] && !ompOtelEnvFileValues.get(key)) ompOtelEnvFileValues.set(key, value);
+  return true;
 }
 
 /**
@@ -340,9 +335,9 @@ export function claimOmpOtelEnvFileEntry(
  * `process.env` for any `OTEL_*` setting OMP reads itself.
  */
 export function $otelEnv(name: string): string | undefined {
-	const live = process.env[name];
-	if (live) return live;
-	return ompOtelEnvFileValues.get(foldOtelEnvName(name, process.platform)) ?? live;
+  const live = process.env[name];
+  if (live) return live;
+  return ompOtelEnvFileValues.get(foldOtelEnvName(name, process.platform)) ?? live;
 }
 
 /**
@@ -355,29 +350,29 @@ export function $otelEnv(name: string): string | undefined {
  * process spawns, run while the values are set.
  */
 export function withOmpOtelEnv<T>(fn: () => T): T {
-	const previous = new Map<string, string | undefined>();
-	for (const [name, value] of ompOtelEnvFileValues) {
-		if (process.env[name]) continue;
-		previous.set(name, process.env[name]);
-		process.env[name] = value;
-	}
-	try {
-		return fn();
-	} finally {
-		for (const [name, prior] of previous) {
-			if (prior === undefined) delete process.env[name];
-			else process.env[name] = prior;
-		}
-	}
+  const previous = new Map<string, string | undefined>();
+  for (const [name, value] of ompOtelEnvFileValues) {
+    if (process.env[name]) continue;
+    previous.set(name, process.env[name]);
+    process.env[name] = value;
+  }
+  try {
+    return fn();
+  } finally {
+    for (const [name, prior] of previous) {
+      if (prior === undefined) delete process.env[name];
+      else process.env[name] = prior;
+    }
+  }
 }
 
 export interface EnvironmentOptions {
-	/** Overrides the agent dotenv directory; defaults to upstream getAgentDir(). */
-	agentDir?: string;
-	cwd?: string;
-	home?: string;
-	/** Overrides the shared dotenv directory; agent defaults still follow getAgentDir(). */
-	configDir?: string;
+  /** Overrides the agent dotenv directory; defaults to upstream getAgentDir(). */
+  agentDir?: string;
+  cwd?: string;
+  home?: string;
+  /** Overrides the shared dotenv directory; agent defaults still follow getAgentDir(). */
+  configDir?: string;
 }
 
 /**
@@ -386,42 +381,42 @@ export interface EnvironmentOptions {
  * repeated calls are ignored. Explicit paths support hosts with separate roots.
  */
 export function initializeEnvironment(options: EnvironmentOptions = {}): void {
-	if (environmentInitialized) {
-		return;
-	}
-	launchEnvValues = readLaunchEnv();
-	const homeEnv = parseEnvFile(path.join(options.home ?? os.homedir(), ".env"));
-	const configDir = options.configDir ?? getConfigRootDir();
-	const piEnv = parseEnvFile(path.join(configDir, ".env"));
-	const agentEnv = parseEnvFile(path.join(options.agentDir ?? getAgentDir(), ".env"));
-	const projectEnv = parseEnvFile(path.join(options.cwd ?? getProjectDir(), ".env"));
+  if (environmentInitialized) {
+    return;
+  }
+  launchEnvValues = readLaunchEnv();
+  const homeEnv = parseEnvFile(path.join(options.home ?? os.homedir(), ".env"));
+  const configDir = options.configDir ?? getConfigRootDir();
+  const piEnv = parseEnvFile(path.join(configDir, ".env"));
+  const agentEnv = parseEnvFile(path.join(options.agentDir ?? getAgentDir(), ".env"));
+  const projectEnv = parseEnvFile(path.join(options.cwd ?? getProjectDir(), ".env"));
 
-	for (const key of Object.keys(process.env)) {
-		const value = process.env[key];
-		if (!isSafeEnvName(key) || isMacosMallocStackLoggingEnvName(key) || value === undefined || !isSafeEnvValue(value)) {
-			delete process.env[key];
-		}
-	}
+  for (const key of Object.keys(process.env)) {
+    const value = process.env[key];
+    if (!isSafeEnvName(key) || isMacosMallocStackLoggingEnvName(key) || value === undefined || !isSafeEnvValue(value)) {
+      delete process.env[key];
+    }
+  }
 
-	for (const file of [projectEnv, agentEnv, piEnv, homeEnv]) {
-		for (const key in file) {
-			if (isMacosMallocStackLoggingEnvName(key)) {
-				continue;
-			}
-			if (file !== projectEnv && claimOmpOtelEnvFileEntry(key, file[key])) {
-				continue;
-			}
-			if (!process.env[key]) {
-				process.env[key] = file[key];
-				if (file === projectEnv) {
-					projectEnvNamesLoadedByOmp.add(key);
-				}
-			}
-		}
-	}
+  for (const file of [projectEnv, agentEnv, piEnv, homeEnv]) {
+    for (const key in file) {
+      if (isMacosMallocStackLoggingEnvName(key)) {
+        continue;
+      }
+      if (file !== projectEnv && claimOmpOtelEnvFileEntry(key, file[key])) {
+        continue;
+      }
+      if (!process.env[key]) {
+        process.env[key] = file[key];
+        if (file === projectEnv) {
+          projectEnvNamesLoadedByOmp.add(key);
+        }
+      }
+    }
+  }
 
-	refreshDirsFromEnv();
-	environmentInitialized = true;
+  refreshDirsFromEnv();
+  environmentInitialized = true;
 }
 
 /**
@@ -438,13 +433,13 @@ export const $env: Record<string, string> = process.env as Record<string, string
  * @returns The first environment variable value, or undefined if no value is found.
  */
 export function $pickenv(...keys: string[]): string | undefined {
-	for (const key of keys) {
-		const value = process.env[key]?.trim();
-		if (value) {
-			return value;
-		}
-	}
-	return undefined;
+  for (const key of keys) {
+    const value = process.env[key]?.trim();
+    if (value) {
+      return value;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -466,14 +461,14 @@ export function $pickenv(...keys: string[]): string | undefined {
  * @param env - Environment source; defaults to `process.env`.
  */
 export function $envExact(name: string, env: Record<string, string | undefined> = process.env): string | undefined {
-	const value = env[name];
-	if (value === undefined) return undefined;
-	// Enumeration preserves real key casing on Windows, unlike the getter; the
-	// value is trusted only when an exact-case entry actually exists.
-	for (const key in env) {
-		if (key === name) return value;
-	}
-	return undefined;
+  const value = env[name];
+  if (value === undefined) return undefined;
+  // Enumeration preserves real key casing on Windows, unlike the getter; the
+  // value is trusted only when an exact-case entry actually exists.
+  for (const key in env) {
+    if (key === name) return value;
+  }
+  return undefined;
 }
 
 /**
@@ -481,11 +476,11 @@ export function $envExact(name: string, env: Record<string, string | undefined> 
  * Empty, invalid, NaN, zero, or negative values return `defaultValue`.
  */
 export function $envpos(name: string, defaultValue: number): number {
-	const raw = $env[name];
-	if (!raw) return defaultValue;
-	const parsed = Number.parseInt(raw, 10);
-	if (Number.isNaN(parsed) || parsed <= 0) return defaultValue;
-	return parsed;
+  const raw = $env[name];
+  if (!raw) return defaultValue;
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed) || parsed <= 0) return defaultValue;
+  return parsed;
 }
 
 let terminalHeadless = isBunTestRuntime();
@@ -502,7 +497,7 @@ let terminalHeadless = isBunTestRuntime();
  * `setTerminalHeadless(false)` and restore it afterwards.
  */
 export function isTerminalHeadless(): boolean {
-	return terminalHeadless;
+  return terminalHeadless;
 }
 
 /**
@@ -510,9 +505,9 @@ export function isTerminalHeadless(): boolean {
  * so callers can restore exact prior state (`const prev = setTerminalHeadless(false); … setTerminalHeadless(prev);`).
  */
 export function setTerminalHeadless(headless: boolean): boolean {
-	const previous = terminalHeadless;
-	terminalHeadless = headless;
-	return previous;
+  const previous = terminalHeadless;
+  terminalHeadless = headless;
+  return previous;
 }
 
 let interactiveHost = false;
@@ -526,7 +521,7 @@ let interactiveHost = false;
  * flips it on with {@link setInteractiveHost}.
  */
 export function isInteractiveHost(): boolean {
-	return interactiveHost;
+  return interactiveHost;
 }
 
 /**
@@ -534,9 +529,9 @@ export function isInteractiveHost(): boolean {
  * restore exact prior state. See {@link isInteractiveHost}.
  */
 export function setInteractiveHost(interactive: boolean): boolean {
-	const previous = interactiveHost;
-	interactiveHost = interactive;
-	return previous;
+  const previous = interactiveHost;
+  interactiveHost = interactive;
+  return previous;
 }
 
 /**
@@ -553,7 +548,7 @@ export function setInteractiveHost(interactive: boolean): boolean {
  * contention instead of blocking.
  */
 export function getDbBusyTimeoutMs(): number {
-	return isInteractiveHost() ? 5000 : 1000;
+  return isInteractiveHost() ? 5000 : 1000;
 }
 
 /**
@@ -565,28 +560,28 @@ export function getDbBusyTimeoutMs(): number {
  * first for cheap fast-path detection.
  */
 export function isCompiledBinary(): boolean {
-	if (process.env.PI_COMPILED || process.env.PI_COMPILED) return true;
-	const url = import.meta.url;
-	return url.includes("$bunfs") || url.includes("~BUN") || url.includes("%7EBUN");
+  if (process.env.PI_COMPILED || process.env.PI_COMPILED) return true;
+  const url = import.meta.url;
+  return url.includes("$bunfs") || url.includes("~BUN") || url.includes("%7EBUN");
 }
 
 const TRUTHY: Record<string, boolean> = {
-	"1": true,
-	Y: true,
-	y: true,
-	TRUE: true,
-	true: true,
-	YES: true,
-	yes: true,
-	ON: true,
-	on: true,
+  "1": true,
+  Y: true,
+  y: true,
+  TRUE: true,
+  true: true,
+  YES: true,
+  yes: true,
+  ON: true,
+  on: true,
 };
 /** Parse a boolean-ish env value ("1", "yes", "on", …); `def` when unset/empty. */
 export function parseFlag(value: string | undefined, def = false): boolean {
-	if (!value) return def;
-	return TRUTHY[value] === true;
+  if (!value) return def;
+  return TRUTHY[value] === true;
 }
 
 export function $flag(name: string, def: boolean = false): boolean {
-	return parseFlag($env[name], def);
+  return parseFlag($env[name], def);
 }

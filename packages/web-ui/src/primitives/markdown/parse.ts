@@ -11,17 +11,17 @@
  * math block once settled, by design).
  */
 
-import type { Root } from 'mdast'
-import { recoverLocalImages } from './local-image-syntax.ts'
-import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
-import { gfm } from 'micromark-extension-gfm'
-import { cjkFriendlyStrong } from './cjkFriendlyStrong.ts'
-import { math, mathFromMarkdown } from './math.ts'
-import { windowsPathDestinations } from './windows-path-destinations.ts'
+import type { Root } from "mdast";
+import { recoverLocalImages } from "./local-image-syntax.ts";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
+import { cjkFriendlyStrong } from "./cjkFriendlyStrong.ts";
+import { math, mathFromMarkdown } from "./math.ts";
+import { windowsPathDestinations } from "./windows-path-destinations.ts";
 
 /** GFM strikethrough requires `~~`; a single `~` stays literal, as in ranges such as `10~20`. */
-const gfmOptions = { singleTilde: false }
+const gfmOptions = { singleTilde: false };
 
 /**
  * Parse GFM markdown (the streaming arm's grammar: no math, so incomplete
@@ -30,10 +30,13 @@ const gfmOptions = { singleTilde: false }
  * @returns The mdast root.
  */
 export function parseGfm(text: string): Root {
-  return recoverLocalImages(fromMarkdown(text, {
-    extensions: [gfm(gfmOptions), cjkFriendlyStrong()],
-    mdastExtensions: [gfmFromMarkdown(), windowsPathDestinations()],
-  }), text)
+  return recoverLocalImages(
+    fromMarkdown(text, {
+      extensions: [gfm(gfmOptions), cjkFriendlyStrong()],
+      mdastExtensions: [gfmFromMarkdown(), windowsPathDestinations()],
+    }),
+    text,
+  );
 }
 
 /**
@@ -42,8 +45,11 @@ export function parseGfm(text: string): Root {
  * @returns The mdast root.
  */
 export function parseGfmWithMath(text: string): Root {
-  return recoverLocalImages(fromMarkdown(text, {
-    extensions: [gfm(gfmOptions), cjkFriendlyStrong(), math(text)],
-    mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), windowsPathDestinations()],
-  }), text)
+  return recoverLocalImages(
+    fromMarkdown(text, {
+      extensions: [gfm(gfmOptions), cjkFriendlyStrong(), math(text)],
+      mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), windowsPathDestinations()],
+    }),
+    text,
+  );
 }

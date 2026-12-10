@@ -1,35 +1,42 @@
 {
-	"name": "@cloud-pi/protocol",
-	"version": "0.0.1",
-	"private": true,
-	"description": "Versioned Chord contracts and JSON wire schemas for cloud-pi client/server execution",
-	"type": "module",
-	"license": "MIT",
-	"sideEffects": false,
-	"engines": {
-		"node": ">=24.0.0"
-	},
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
-	"files": ["dist", "src", "README.md", "README_cn.md", "SOURCES.json", "LICENSE"],
-	"exports": {
-		".": {
-			"source": "./src/index.ts",
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
-		}
-	},
-	"scripts": {
-		"build": "tsup",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "node --test test/*.test.ts",
-		"test:dist": "node scripts/test-dist.mjs",
-		"audit:upstream": "node scripts/provenance.mjs"
-	},
-	"dependencies": {
-		"@earendil-works/chord": "1.7.0"
-	},
-	"devDependencies": {
-		"tsup": "^9.0.0"
-	}
+  "name": "@cloud-pi/protocol",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Versioned Chord contracts and JSON wire schemas for cloud-pi client/server execution",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "README_cn.md",
+    "SOURCES.json",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.test.ts",
+    "test:dist": "node scripts/test-dist.mjs",
+    "audit:upstream": "node scripts/provenance.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.7.0"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0"
+  }
 }

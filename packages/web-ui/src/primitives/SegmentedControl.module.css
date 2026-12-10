@@ -55,7 +55,7 @@
   transition: color 120ms ease;
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-selected="true"] {
   color: var(--dsw-alias-label-primary);
 }
 

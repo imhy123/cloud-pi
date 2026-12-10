@@ -1,73 +1,86 @@
 // cloud-pi-protocol: new file. Chord Conversation RPC contract composed from command and reply messages.
 // See PATCHES.md.
-import { arr, bool, int, method, nul, obj, opt, remote, str, union, type Contract, type Static } from "@earendil-works/chord";
 import {
-	ConversationHistoryReplyMessageSchema,
-	ConversationListReplyMessageSchema,
-	ConversationNextReplyMessageSchema,
+  arr,
+  bool,
+  int,
+  method,
+  nul,
+  obj,
+  opt,
+  remote,
+  str,
+  union,
+  type Contract,
+  type Static,
+} from "@earendil-works/chord";
+import {
+  ConversationHistoryReplyMessageSchema,
+  ConversationListReplyMessageSchema,
+  ConversationNextReplyMessageSchema,
 } from "../commands.ts";
 import { ClientId, CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
 
 export const SubmitRequestSchema = obj({
-	attachmentId: Id,
-	epoch: int({ min: 1 }),
-	requestId: Id,
-	text: Text,
+  attachmentId: Id,
+  epoch: int({ min: 1 }),
+  requestId: Id,
+  text: Text,
 });
 
 export const SubmitReplySchema = obj({
-	submissionId: Id,
-	accepted: bool(),
-	revision: int({ min: 0 }),
+  submissionId: Id,
+  accepted: bool(),
+  revision: int({ min: 0 }),
 });
 
 export const AbortRequestSchema = obj({
-	attachmentId: Id,
-	epoch: int({ min: 1 }),
+  attachmentId: Id,
+  epoch: int({ min: 1 }),
 });
 
 export const AbortReplySchema = obj({
-	aborted: bool(),
+  aborted: bool(),
 });
 
 export const ConversationNextRequestSchema = obj({
-	attachmentId: Id,
-	epoch: int({ min: 1 }),
-	afterRevision: int({ min: 0 }),
-	maxWaitMs: int({ min: 0, max: 60_000 }),
+  attachmentId: Id,
+  epoch: int({ min: 1 }),
+  afterRevision: int({ min: 0 }),
+  maxWaitMs: int({ min: 0, max: 60_000 }),
 });
 
 export const ConversationNextReplySchema = ConversationNextReplyMessageSchema;
 
 export const HistoryRequestSchema = obj({
-	attachmentId: Id,
-	epoch: int({ min: 1 }),
-	cursor: union([str({ max: 4096 }), nul()]),
+  attachmentId: Id,
+  epoch: int({ min: 1 }),
+  cursor: union([str({ max: 4096 }), nul()]),
 });
 
 export const HistoryReplySchema = ConversationHistoryReplyMessageSchema;
 
 export const ListSessionsRequestSchema = obj({
-	limit: opt(int({ min: 1, max: 100 })),
-	cursor: union([str({ max: 4096 }), nul()]),
-	clientId: opt(ClientId),
-	clientIds: opt(arr(ClientId, { max: 64 })),
-	userId: opt(Id),
+  limit: opt(int({ min: 1, max: 100 })),
+  cursor: union([str({ max: 4096 }), nul()]),
+  clientId: opt(ClientId),
+  clientIds: opt(arr(ClientId, { max: 64 })),
+  userId: opt(Id),
 });
 
 export const ListSessionsReplySchema = ConversationListReplyMessageSchema;
 
 export const Conversation: Contract<any> = remote("cloud-pi.conversation", {
-	version: PROTOCOL_VERSION,
-	params: {},
-	hostAddress: () => CloudPiServer(),
-	methods: {
-		listSessions: method(ListSessionsRequestSchema, ListSessionsReplySchema),
-		history: method(HistoryRequestSchema, HistoryReplySchema),
-		submit: method(SubmitRequestSchema, SubmitReplySchema),
-		abort: method(AbortRequestSchema, AbortReplySchema),
-		next: method(ConversationNextRequestSchema, ConversationNextReplySchema),
-	},
+  version: PROTOCOL_VERSION,
+  params: {},
+  hostAddress: () => CloudPiServer(),
+  methods: {
+    listSessions: method(ListSessionsRequestSchema, ListSessionsReplySchema),
+    history: method(HistoryRequestSchema, HistoryReplySchema),
+    submit: method(SubmitRequestSchema, SubmitReplySchema),
+    abort: method(AbortRequestSchema, AbortReplySchema),
+    next: method(ConversationNextRequestSchema, ConversationNextReplySchema),
+  },
 });
 
 export type SubmitRequest = Static<typeof SubmitRequestSchema>;

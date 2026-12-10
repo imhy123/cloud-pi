@@ -31,6 +31,7 @@ npm run client:electron
 ```
 
 `npm run build` 也会构建 `@cloud-pi/client-web` 与 `@cloud-pi/client-electron`。
+代码格式化采用 Biome（2 空格缩进、120 列宽），通过 `npm run format` 与 `npm run format:check` 执行，并自动读取各包的 `SOURCES.json` 跳过上游 `verbatim` 文件（`npm run test:format` 验证排除规则）。
 服务端内置 `/ui/` 静态 Web 托管通过 `--serve-web`（或 `CLOUD_PI_SERVE_WEB=1`）按需开启；
 独立静态部署的 `client-web` SPA 可通过 `--cors-origin` / `CLOUD_PI_CORS_ORIGINS` 配置跨域接入，
 并支持通过 URL 参数（如 `#server=https://host:10240&token=...`）跳过首次配置页直连。

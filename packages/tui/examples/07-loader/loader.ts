@@ -1,4 +1,14 @@
-import { CancellableLoader, Container, initTheme, Loader, matchesKey, ProcessTerminal, Text, TUI, theme } from "@cloud-pi/tui";
+import {
+  CancellableLoader,
+  Container,
+  initTheme,
+  Loader,
+  matchesKey,
+  ProcessTerminal,
+  Text,
+  TUI,
+  theme,
+} from "@cloud-pi/tui";
 
 await initTheme();
 
@@ -23,90 +33,90 @@ let warmTimer: NodeJS.Timeout | undefined;
 let indexed = 0;
 
 const stopIndexTimer = (): void => {
-	if (indexTimer) {
-		clearInterval(indexTimer);
-		indexTimer = undefined;
-	}
+  if (indexTimer) {
+    clearInterval(indexTimer);
+    indexTimer = undefined;
+  }
 };
 
 const stopWarmTimer = (): void => {
-	if (warmTimer) {
-		clearTimeout(warmTimer);
-		warmTimer = undefined;
-	}
+  if (warmTimer) {
+    clearTimeout(warmTimer);
+    warmTimer = undefined;
+  }
 };
 
 const resetSlot = (): void => {
-	stopWarmTimer();
-	slot.disposeChildren();
+  stopWarmTimer();
+  slot.disposeChildren();
 };
 
 const warmCache = (): void => {
-	const warm = new Loader(tui, accent, muted, "Warming cache…");
-	slot.addChild(warm);
-	tui.requestRender();
-	warmTimer = setTimeout(() => {
-		warmTimer = undefined;
-		slot.removeChild(warm);
-		warm.dispose();
-		transcript.addChild(new Text(theme.fg("success", "Cache warm. Press r to run again."), 1, 0));
-		status.setText("Idle.");
-		tui.requestRender();
-	}, 900);
+  const warm = new Loader(tui, accent, muted, "Warming cache…");
+  slot.addChild(warm);
+  tui.requestRender();
+  warmTimer = setTimeout(() => {
+    warmTimer = undefined;
+    slot.removeChild(warm);
+    warm.dispose();
+    transcript.addChild(new Text(theme.fg("success", "Cache warm. Press r to run again."), 1, 0));
+    status.setText("Idle.");
+    tui.requestRender();
+  }, 900);
 };
 
 const restart = (): void => {
-	stopIndexTimer();
-	resetSlot();
-	transcript.disposeChildren();
-	indexed = 0;
+  stopIndexTimer();
+  resetSlot();
+  transcript.disposeChildren();
+  indexed = 0;
 
-	const job = new CancellableLoader(tui, accent, muted, `Indexing files… 0/${TOTAL_FILES} (Esc cancels)`);
+  const job = new CancellableLoader(tui, accent, muted, `Indexing files… 0/${TOTAL_FILES} (Esc cancels)`);
 
-	job.onAbort = () => {
-		stopIndexTimer();
-		if (slot.children.includes(job)) slot.removeChild(job);
-		job.dispose();
-		transcript.addChild(new Text(theme.fg("warning", `Cancelled after ${indexed}/${TOTAL_FILES} files.`), 1, 0));
-		status.setText("Cancelled. Press r to restart.");
-		tui.setFocus(null);
-		tui.requestRender();
-	};
+  job.onAbort = () => {
+    stopIndexTimer();
+    if (slot.children.includes(job)) slot.removeChild(job);
+    job.dispose();
+    transcript.addChild(new Text(theme.fg("warning", `Cancelled after ${indexed}/${TOTAL_FILES} files.`), 1, 0));
+    status.setText("Cancelled. Press r to restart.");
+    tui.setFocus(null);
+    tui.requestRender();
+  };
 
-	slot.addChild(job);
-	tui.setFocus(job);
-	status.setText("Indexing. Esc cancels; the loader owns the keyboard while it runs.");
-	tui.requestRender();
+  slot.addChild(job);
+  tui.setFocus(job);
+  status.setText("Indexing. Esc cancels; the loader owns the keyboard while it runs.");
+  tui.requestRender();
 
-	indexTimer = setInterval(() => {
-		indexed += 1;
-		job.setMessage(`Indexing files… ${indexed}/${TOTAL_FILES} (Esc cancels)`);
-		if (indexed < TOTAL_FILES) return;
+  indexTimer = setInterval(() => {
+    indexed += 1;
+    job.setMessage(`Indexing files… ${indexed}/${TOTAL_FILES} (Esc cancels)`);
+    if (indexed < TOTAL_FILES) return;
 
-		stopIndexTimer();
-		slot.removeChild(job);
-		job.dispose();
-		transcript.addChild(new Text(theme.fg("success", `Indexed ${TOTAL_FILES} files.`), 1, 0));
-		status.setText("Indexing complete. Warming the cache…");
-		tui.setFocus(null);
-		tui.requestRender();
-		warmCache();
-	}, INDEX_TICK_MS);
+    stopIndexTimer();
+    slot.removeChild(job);
+    job.dispose();
+    transcript.addChild(new Text(theme.fg("success", `Indexed ${TOTAL_FILES} files.`), 1, 0));
+    status.setText("Indexing complete. Warming the cache…");
+    tui.setFocus(null);
+    tui.requestRender();
+    warmCache();
+  }, INDEX_TICK_MS);
 };
 
 tui.addInputListener(data => {
-	if (matchesKey(data, "ctrl+c")) {
-		stopIndexTimer();
-		stopWarmTimer();
-		slot.disposeChildren();
-		tui.stop();
-		process.exit(0);
-	}
-	if (data === "r") {
-		restart();
-		return { consume: true };
-	}
-	return undefined;
+  if (matchesKey(data, "ctrl+c")) {
+    stopIndexTimer();
+    stopWarmTimer();
+    slot.disposeChildren();
+    tui.stop();
+    process.exit(0);
+  }
+  if (data === "r") {
+    restart();
+    return { consume: true };
+  }
+  return undefined;
 });
 
 tui.addChild(header);

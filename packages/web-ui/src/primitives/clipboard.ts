@@ -12,12 +12,12 @@
  */
 async function writeWithClipboardApi(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text)
+    await navigator.clipboard.writeText(text);
   } catch (_error) {
     // A denied permission can block the async API while execCommand still works; the caller tries it below.
-    return false
+    return false;
   }
-  return true
+  return true;
 }
 
 /**
@@ -33,32 +33,30 @@ export async function writeClipboard(text: string): Promise<boolean> {
   // lib.dom types clipboard non-optional, but insecure contexts omit it —
   // that runtime gap is exactly what this guard detects.
   /* oxlint-disable-next-line typescript/no-unnecessary-condition */
-  if (typeof navigator.clipboard?.writeText === 'function') {
-    if (await writeWithClipboardApi(text)) return true
+  if (typeof navigator.clipboard?.writeText === "function") {
+    if (await writeWithClipboardApi(text)) return true;
   }
   // execCommand('copy') is the only clipboard fallback where the async API
   // is missing or refused; deprecated but deliberately retained.
   /* oxlint-disable typescript/no-deprecated */
-  const exec = typeof document.execCommand === 'function'
-    ? document.execCommand.bind(document)
-    : undefined
-  if (exec === undefined) return false
+  const exec = typeof document.execCommand === "function" ? document.execCommand.bind(document) : undefined;
+  if (exec === undefined) return false;
   // Selecting the textarea moves focus; return it so a keyboard user stays on the copy control.
-  const focused = document.activeElement
-  const el = document.createElement('textarea')
-  el.value = text
-  el.setAttribute('readonly', '')
-  el.style.position = 'fixed'
-  el.style.left = '-9999px'
+  const focused = document.activeElement;
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.setAttribute("readonly", "");
+  el.style.position = "fixed";
+  el.style.left = "-9999px";
   try {
-    document.body.appendChild(el)
-    el.select()
-    return exec('copy')
+    document.body.appendChild(el);
+    el.select();
+    return exec("copy");
   } catch {
-    return false
+    return false;
   } finally {
-    el.remove()
-    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
+    el.remove();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
   }
   /* oxlint-enable typescript/no-deprecated */
 }

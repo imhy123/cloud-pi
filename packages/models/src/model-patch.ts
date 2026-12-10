@@ -16,21 +16,21 @@ import { SPECIAL_MODEL_MANAGER_PROVIDER_IDS } from "./model-provider-discovery";
 import type { ModelOverride } from "./models-config-schema";
 /** Provider override config (baseUrl, headers, apiKey, compat, transport). */
 export interface ProviderOverride {
-	baseUrl?: string;
-	/** APIs covered by the provider `baseUrl`: effective APIs of custom models
-	 * inheriting that URL, plus a provider-level `api` for override-only
-	 * configs. `undefined` preserves the historical provider-wide override. */
-	baseUrlApis?: readonly Api[];
-	headers?: Record<string, string>;
-	apiKey?: string;
-	authHeader?: boolean;
-	compat?: ModelSpec<Api>["compat"];
-	remoteCompaction?: RemoteCompactionConfig<Api>;
-	transport?: Model<Api>["transport"];
-	guardrailIdentifier?: Model<Api>["guardrailIdentifier"];
-	guardrailVersion?: Model<Api>["guardrailVersion"];
-	guardrailTrace?: Model<Api>["guardrailTrace"];
-	requestMetadata?: Model<Api>["requestMetadata"];
+  baseUrl?: string;
+  /** APIs covered by the provider `baseUrl`: effective APIs of custom models
+   * inheriting that URL, plus a provider-level `api` for override-only
+   * configs. `undefined` preserves the historical provider-wide override. */
+  baseUrlApis?: readonly Api[];
+  headers?: Record<string, string>;
+  apiKey?: string;
+  authHeader?: boolean;
+  compat?: ModelSpec<Api>["compat"];
+  remoteCompaction?: RemoteCompactionConfig<Api>;
+  transport?: Model<Api>["transport"];
+  guardrailIdentifier?: Model<Api>["guardrailIdentifier"];
+  guardrailVersion?: Model<Api>["guardrailVersion"];
+  guardrailTrace?: Model<Api>["guardrailTrace"];
+  requestMetadata?: Model<Api>["requestMetadata"];
 }
 
 /**
@@ -46,17 +46,17 @@ export interface ProviderOverride {
  * Decisions models move to its `/api/alpha` sibling on the same host.
  */
 export function resolveProviderBaseUrl<TApi extends Api>(
-	modelApi: TApi,
-	modelBaseUrl: string | undefined,
-	override: Pick<ProviderOverride, "baseUrl" | "baseUrlApis" | "transport"> | undefined,
+  modelApi: TApi,
+  modelBaseUrl: string | undefined,
+  override: Pick<ProviderOverride, "baseUrl" | "baseUrlApis" | "transport"> | undefined,
 ): string | undefined {
-	if (override?.baseUrl === undefined) return modelBaseUrl;
-	if (override.transport === "pi-native") return override.baseUrl;
-	if (override.baseUrlApis !== undefined && !override.baseUrlApis.includes(modelApi)) return modelBaseUrl;
-	if (override.baseUrlApis === undefined && modelApi === "openrouter-decisions") {
-		return openrouterDecisionsBaseUrl(override.baseUrl);
-	}
-	return override.baseUrl;
+  if (override?.baseUrl === undefined) return modelBaseUrl;
+  if (override.transport === "pi-native") return override.baseUrl;
+  if (override.baseUrlApis !== undefined && !override.baseUrlApis.includes(modelApi)) return modelBaseUrl;
+  if (override.baseUrlApis === undefined && modelApi === "openrouter-decisions") {
+    return openrouterDecisionsBaseUrl(override.baseUrl);
+  }
+  return override.baseUrl;
 }
 
 /**
@@ -90,95 +90,86 @@ export function resolveProviderBaseUrl<TApi extends Api>(
  * retry without exposing command-evaluating property access.
  */
 export function mergeDiscoveredModel<TApi extends Api>(
-	model: Model<TApi>,
-	existing: Model<Api> | undefined,
-	providerOverride?: Pick<
-		ProviderOverride,
-		"baseUrl" | "baseUrlApis" | "compat" | "headers" | "remoteCompaction" | "transport" | "authHeader" | "apiKey"
-	>,
+  model: Model<TApi>,
+  existing: Model<Api> | undefined,
+  providerOverride?: Pick<
+    ProviderOverride,
+    "baseUrl" | "baseUrlApis" | "compat" | "headers" | "remoteCompaction" | "transport" | "authHeader" | "apiKey"
+  >,
 ): Model<TApi> {
-	if (existing) {
-		const supportsTools = model.supportsTools ?? existing.supportsTools;
-		const merged = buildModel({
-			...toModelSpec(model),
-			baseUrl: resolveProviderBaseUrl(model.api, model.baseUrl ?? existing.baseUrl, providerOverride),
-			headers: undefined,
-			resolveHeaders: createConfigHeaderResolver(
-				[
-					existing.resolveHeaders ?? existing.headers,
-					model.resolveHeaders ?? model.headers,
-					providerOverride?.headers,
-				],
-				{
-					authHeader: providerOverride?.authHeader,
-					apiKeyConfig: providerOverride?.apiKey,
-				},
-			),
-			transport: providerOverride?.transport ?? existing.transport ?? model.transport,
-			remoteCompaction: mergeProviderRemoteCompactionConfig(
-				mergeRemoteCompactionConfig(existing.remoteCompaction, model.remoteCompaction),
-				providerOverride?.remoteCompaction,
-			),
-			...(supportsTools !== undefined ? { supportsTools } : {}),
-			compat: mergeCompat(model.compatConfig, providerOverride?.compat),
-		} as ModelSpec<TApi>);
-		return isDeepStrictEqual(merged, model) ? model : merged;
-	}
-	if (providerOverride) {
-		const merged = buildModel({
-			...toModelSpec(model),
-			baseUrl: resolveProviderBaseUrl(model.api, model.baseUrl, providerOverride),
-			headers: undefined,
-			resolveHeaders: createConfigHeaderResolver([model.resolveHeaders ?? model.headers, providerOverride.headers], {
-				authHeader: providerOverride.authHeader,
-				apiKeyConfig: providerOverride.apiKey,
-			}),
-			...(providerOverride.transport !== undefined ? { transport: providerOverride.transport } : {}),
-			remoteCompaction: mergeProviderRemoteCompactionConfig(
-				model.remoteCompaction,
-				providerOverride.remoteCompaction,
-			),
-			compat: mergeCompat(model.compatConfig, providerOverride.compat),
-		} as ModelSpec<TApi>);
-		return isDeepStrictEqual(merged, model) ? model : merged;
-	}
-	return model;
+  if (existing) {
+    const supportsTools = model.supportsTools ?? existing.supportsTools;
+    const merged = buildModel({
+      ...toModelSpec(model),
+      baseUrl: resolveProviderBaseUrl(model.api, model.baseUrl ?? existing.baseUrl, providerOverride),
+      headers: undefined,
+      resolveHeaders: createConfigHeaderResolver(
+        [existing.resolveHeaders ?? existing.headers, model.resolveHeaders ?? model.headers, providerOverride?.headers],
+        {
+          authHeader: providerOverride?.authHeader,
+          apiKeyConfig: providerOverride?.apiKey,
+        },
+      ),
+      transport: providerOverride?.transport ?? existing.transport ?? model.transport,
+      remoteCompaction: mergeProviderRemoteCompactionConfig(
+        mergeRemoteCompactionConfig(existing.remoteCompaction, model.remoteCompaction),
+        providerOverride?.remoteCompaction,
+      ),
+      ...(supportsTools !== undefined ? { supportsTools } : {}),
+      compat: mergeCompat(model.compatConfig, providerOverride?.compat),
+    } as ModelSpec<TApi>);
+    return isDeepStrictEqual(merged, model) ? model : merged;
+  }
+  if (providerOverride) {
+    const merged = buildModel({
+      ...toModelSpec(model),
+      baseUrl: resolveProviderBaseUrl(model.api, model.baseUrl, providerOverride),
+      headers: undefined,
+      resolveHeaders: createConfigHeaderResolver([model.resolveHeaders ?? model.headers, providerOverride.headers], {
+        authHeader: providerOverride.authHeader,
+        apiKeyConfig: providerOverride.apiKey,
+      }),
+      ...(providerOverride.transport !== undefined ? { transport: providerOverride.transport } : {}),
+      remoteCompaction: mergeProviderRemoteCompactionConfig(model.remoteCompaction, providerOverride.remoteCompaction),
+      compat: mergeCompat(model.compatConfig, providerOverride.compat),
+    } as ModelSpec<TApi>);
+    return isDeepStrictEqual(merged, model) ? model : merged;
+  }
+  return model;
 }
 
 /** Built-in providers whose KDL entry makes a successful runtime roster replace bundled chat models. */
 export const AUTHORITATIVE_RUNTIME_CATALOG_PROVIDERS = new Set<string>(
-	[...PROVIDER_DESCRIPTORS.map(descriptor => descriptor.providerId), ...SPECIAL_MODEL_MANAGER_PROVIDER_IDS].filter(
-		providerId => providerEntry(providerId)?.dynamicModelsAuthoritative === true,
-	),
+  [...PROVIDER_DESCRIPTORS.map(descriptor => descriptor.providerId), ...SPECIAL_MODEL_MANAGER_PROVIDER_IDS].filter(
+    providerId => providerEntry(providerId)?.dynamicModelsAuthoritative === true,
+  ),
 );
 
 function isAuthoritativeProjectCatalogModel(model: Model<Api>): boolean {
-	return (
-		model.provider === "google-vertex" &&
-		model.api === "openai-completions" &&
-		isVertexExpressOpenAIUrl(model.baseUrl)
-	);
+  return (
+    model.provider === "google-vertex" && model.api === "openai-completions" && isVertexExpressOpenAIUrl(model.baseUrl)
+  );
 }
 
 export function providersWithAuthoritativeProjectCatalog(models: readonly Model<Api>[]): Set<string> {
-	const providers = new Set<string>();
-	for (const model of models) {
-		if (isAuthoritativeProjectCatalogModel(model)) {
-			providers.add(model.provider);
-		}
-	}
-	return providers;
+  const providers = new Set<string>();
+  for (const model of models) {
+    if (isAuthoritativeProjectCatalogModel(model)) {
+      providers.add(model.provider);
+    }
+  }
+  return providers;
 }
 
 /** Removes a registry layer's provider models, optionally limited to one catalog kind. */
 export function dropProviderModels(
-	models: readonly Model<Api>[],
-	providers: ReadonlySet<string>,
-	options?: { kind?: ModelKind },
+  models: readonly Model<Api>[],
+  providers: ReadonlySet<string>,
+  options?: { kind?: ModelKind },
 ): Model<Api>[] {
-	return models.filter(
-		model => !providers.has(model.provider) || (options?.kind !== undefined && modelKind(model) !== options.kind),
-	);
+  return models.filter(
+    model => !providers.has(model.provider) || (options?.kind !== undefined && modelKind(model) !== options.kind),
+  );
 }
 
 /**
@@ -187,57 +178,57 @@ export function dropProviderModels(
  * appended as `combine(undefined, entry)`.
  */
 export function mergeByModelKey<T extends { provider: string; id: string }>(
-	base: readonly Model<Api>[],
-	incoming: readonly T[],
-	combine: (existing: Model<Api> | undefined, entry: T) => Model<Api>,
+  base: readonly Model<Api>[],
+  incoming: readonly T[],
+  combine: (existing: Model<Api> | undefined, entry: T) => Model<Api>,
 ): Model<Api>[] {
-	const merged = [...base];
-	const indexByKey = new Map<string, number>();
-	for (let i = 0; i < merged.length; i += 1) {
-		indexByKey.set(`${merged[i].provider}\u0000${merged[i].id}`, i);
-	}
-	for (const entry of incoming) {
-		const key = `${entry.provider}\u0000${entry.id}`;
-		const existingIndex = indexByKey.get(key);
-		if (existingIndex !== undefined) {
-			merged[existingIndex] = combine(merged[existingIndex], entry);
-		} else {
-			merged.push(combine(undefined, entry));
-			indexByKey.set(key, merged.length - 1);
-		}
-	}
-	return merged;
+  const merged = [...base];
+  const indexByKey = new Map<string, number>();
+  for (let i = 0; i < merged.length; i += 1) {
+    indexByKey.set(`${merged[i].provider}\u0000${merged[i].id}`, i);
+  }
+  for (const entry of incoming) {
+    const key = `${entry.provider}\u0000${entry.id}`;
+    const existingIndex = indexByKey.get(key);
+    if (existingIndex !== undefined) {
+      merged[existingIndex] = combine(merged[existingIndex], entry);
+    } else {
+      merged.push(combine(undefined, entry));
+      indexByKey.set(key, merged.length - 1);
+    }
+  }
+  return merged;
 }
 export function mergeCompat<TBase extends object, TOverride extends object>(
-	baseCompat: TBase | null | undefined,
-	overrideCompat: TOverride | null | undefined,
+  baseCompat: TBase | null | undefined,
+  overrideCompat: TOverride | null | undefined,
 ): (TBase & TOverride) | TBase | TOverride | undefined {
-	if (!baseCompat) return overrideCompat ?? undefined;
-	if (!overrideCompat) return baseCompat;
+  if (!baseCompat) return overrideCompat ?? undefined;
+  if (!overrideCompat) return baseCompat;
 
-	const merged: Record<string, unknown> = { ...(baseCompat as Record<string, unknown>) };
-	for (const [key, overrideValue] of Object.entries(overrideCompat)) {
-		const baseValue = (baseCompat as Record<string, unknown>)[key];
-		merged[key] =
-			isRecord(baseValue) && isRecord(overrideValue) ? mergeCompat(baseValue, overrideValue) : overrideValue;
-	}
-	return merged as TBase & TOverride;
+  const merged: Record<string, unknown> = { ...(baseCompat as Record<string, unknown>) };
+  for (const [key, overrideValue] of Object.entries(overrideCompat)) {
+    const baseValue = (baseCompat as Record<string, unknown>)[key];
+    merged[key] =
+      isRecord(baseValue) && isRecord(overrideValue) ? mergeCompat(baseValue, overrideValue) : overrideValue;
+  }
+  return merged as TBase & TOverride;
 }
 
 export function mergeRemoteCompactionConfig(
-	baseConfig: RemoteCompactionConfig<Api> | undefined,
-	overrideConfig: RemoteCompactionConfig<Api> | undefined,
+  baseConfig: RemoteCompactionConfig<Api> | undefined,
+  overrideConfig: RemoteCompactionConfig<Api> | undefined,
 ): RemoteCompactionConfig<Api> | undefined {
-	if (!baseConfig) return overrideConfig;
-	if (!overrideConfig) return baseConfig;
-	return { ...baseConfig, ...overrideConfig };
+  if (!baseConfig) return overrideConfig;
+  if (!overrideConfig) return baseConfig;
+  return { ...baseConfig, ...overrideConfig };
 }
 
 export function mergeProviderRemoteCompactionConfig(
-	modelConfig: RemoteCompactionConfig<Api> | undefined,
-	providerConfig: RemoteCompactionConfig<Api> | undefined,
+  modelConfig: RemoteCompactionConfig<Api> | undefined,
+  providerConfig: RemoteCompactionConfig<Api> | undefined,
 ): RemoteCompactionConfig<Api> | undefined {
-	return mergeRemoteCompactionConfig(providerConfig, modelConfig);
+  return mergeRemoteCompactionConfig(providerConfig, modelConfig);
 }
 
 /**
@@ -246,32 +237,32 @@ export function mergeProviderRemoteCompactionConfig(
  * always means "leave the base value alone".
  */
 export interface ModelPatch {
-	name?: string;
-	api?: Api;
-	kind?: ModelKind;
-	reasoning?: boolean;
-	thinking?: ThinkingConfig;
-	input?: ("text" | "image")[];
-	imageInputDecoder?: Model<Api>["imageInputDecoder"];
-	imageCountBudget?: number;
-	tokenizer?: Model<Api>["tokenizer"];
-	supportsTools?: boolean;
-	cost?: Partial<Model<Api>["cost"]>;
-	promptCache?: Model<Api>["promptCache"];
-	contextWindow?: number;
-	/** Registry-only window preference; never patches the provider-advertised maximum. */
-	maxContextWindow?: number;
-	maxTokens?: number;
-	omitMaxOutputTokens?: boolean;
-	/** WebSocket preference within catalog policy; explicit false disables transport selection. */
-	preferWebsockets?: boolean;
-	headers?: Record<string, string>;
-	resolveHeaders?: Model<Api>["resolveHeaders"];
-	compat?: ModelSpec<Api>["compat"];
-	contextPromotionTarget?: string;
-	compactionModel?: string;
-	remoteCompaction?: RemoteCompactionConfig<Api>;
-	premiumMultiplier?: number;
+  name?: string;
+  api?: Api;
+  kind?: ModelKind;
+  reasoning?: boolean;
+  thinking?: ThinkingConfig;
+  input?: ("text" | "image")[];
+  imageInputDecoder?: Model<Api>["imageInputDecoder"];
+  imageCountBudget?: number;
+  tokenizer?: Model<Api>["tokenizer"];
+  supportsTools?: boolean;
+  cost?: Partial<Model<Api>["cost"]>;
+  promptCache?: Model<Api>["promptCache"];
+  contextWindow?: number;
+  /** Registry-only window preference; never patches the provider-advertised maximum. */
+  maxContextWindow?: number;
+  maxTokens?: number;
+  omitMaxOutputTokens?: boolean;
+  /** WebSocket preference within catalog policy; explicit false disables transport selection. */
+  preferWebsockets?: boolean;
+  headers?: Record<string, string>;
+  resolveHeaders?: Model<Api>["resolveHeaders"];
+  compat?: ModelSpec<Api>["compat"];
+  contextPromotionTarget?: string;
+  compactionModel?: string;
+  remoteCompaction?: RemoteCompactionConfig<Api>;
+  premiumMultiplier?: number;
 }
 
 /**
@@ -283,97 +274,97 @@ export interface ModelPatch {
  */
 type ModelTransportPolicy = "merge" | "replace";
 export function applyModelPatch(base: Model<Api>, patch: ModelPatch, transport: ModelTransportPolicy): Model<Api> {
-	const result = { ...base };
-	if (patch.name !== undefined) result.name = patch.name;
-	if (patch.api !== undefined) result.api = patch.api;
-	if (patch.kind !== undefined) {
-		result.kind = patch.kind;
-		result.kindConfig = patch.kind;
-	}
-	if (patch.reasoning !== undefined) {
-		result.reasoning = patch.reasoning;
-		// A configured capability replaces the catalog's unverified guess.
-		if (result.thinking?.unverified) delete result.thinking;
-	}
-	if (patch.thinking !== undefined) result.thinking = patch.thinking;
-	if (patch.input !== undefined) result.input = patch.input;
-	if (patch.tokenizer !== undefined) result.tokenizer = patch.tokenizer;
-	if (patch.imageInputDecoder !== undefined) result.imageInputDecoder = patch.imageInputDecoder;
-	if (patch.imageCountBudget !== undefined) result.imageCountBudget = patch.imageCountBudget;
-	if (patch.supportsTools !== undefined) result.supportsTools = patch.supportsTools;
-	if (patch.promptCache !== undefined) {
-		result.promptCache = patch.promptCache;
-		result.promptCacheConfig = patch.promptCache;
-	}
-	if (patch.contextWindow !== undefined) result.contextWindow = patch.contextWindow;
-	if (patch.maxTokens !== undefined) result.maxTokens = patch.maxTokens;
-	if (patch.omitMaxOutputTokens !== undefined) result.omitMaxOutputTokens = patch.omitMaxOutputTokens;
-	if (patch.preferWebsockets !== undefined) result.preferWebsockets = patch.preferWebsockets;
-	if (patch.contextPromotionTarget !== undefined) result.contextPromotionTarget = patch.contextPromotionTarget;
-	if (patch.compactionModel !== undefined) result.compactionModel = patch.compactionModel;
-	if (patch.remoteCompaction !== undefined) {
-		result.remoteCompaction = mergeRemoteCompactionConfig(base.remoteCompaction, patch.remoteCompaction);
-	}
-	if (patch.premiumMultiplier !== undefined) result.premiumMultiplier = patch.premiumMultiplier;
-	if (patch.cost) {
-		const longContext = patch.cost.longContext ?? base.cost.longContext;
-		result.cost = {
-			input: patch.cost.input ?? base.cost.input,
-			output: patch.cost.output ?? base.cost.output,
-			cacheRead: patch.cost.cacheRead ?? base.cost.cacheRead,
-			cacheWrite: patch.cost.cacheWrite ?? base.cost.cacheWrite,
-			...(longContext ? { longContext } : {}),
-		};
-	}
-	let compat: ModelSpec<Api>["compat"];
-	if (transport === "merge") {
-		if (patch.headers || patch.resolveHeaders) {
-			result.headers = undefined;
-			result.resolveHeaders = createConfigHeaderResolver([
-				base.resolveHeaders ?? base.headers,
-				patch.resolveHeaders ?? patch.headers,
-			]);
-		}
-		compat = mergeCompat(base.compatConfig, patch.compat);
-	} else {
-		result.headers = patch.headers;
-		result.resolveHeaders = patch.resolveHeaders;
-		compat = patch.compat;
-		// A same-id definition that omits a lifetime or kind must not carry the
-		// previous route's configuration; buildModel reapplies policy for the new route.
-		if (patch.promptCache === undefined) {
-			delete result.promptCache;
-			delete result.promptCacheConfig;
-		}
-		if (patch.kind === undefined) {
-			delete result.kindConfig;
-			// The base row's kind came with its old api; keep it only if the new api serves it.
-			const kind = kindOnApi(result, result.api);
-			if (kind !== undefined) {
-				result.kind = kind;
-				result.kindConfig = kind;
-			}
-		}
-	}
-	const built = buildModel({ ...toModelSpec(result), compat } as ModelSpec<Api>);
-	if (patch.thinking !== undefined && built.thinking !== undefined) {
-		// Config-authored capability metadata owns the explicit surface; build
-		// first so non-reasoning and wire-disabled models still suppress it.
-		// Prefix binding is a lineage safety invariant, not surface: keep the
-		// rule-derived flag unless the patch sets it.
-		const { prefixBinding } = built.thinking;
-		built.thinking = prefixBinding ? { prefixBinding, ...patch.thinking } : patch.thinking;
-	}
-	// Capacity already includes registry policy and runtime metadata; rebuilding
-	// compat must not replace it with the catalog's baseline limits.
-	built.contextWindow = result.contextWindow;
-	built.maxTokens = result.maxTokens;
-	// Explicit input and cost patches outrank catalog corrections.
-	if (patch.input !== undefined) built.input = patch.input;
-	// Patches never change model identity. Preserve already-resolved pricing,
-	// including earlier custom prices and the deliberate absence of a schedule.
-	built.cost = result.cost;
-	return built;
+  const result = { ...base };
+  if (patch.name !== undefined) result.name = patch.name;
+  if (patch.api !== undefined) result.api = patch.api;
+  if (patch.kind !== undefined) {
+    result.kind = patch.kind;
+    result.kindConfig = patch.kind;
+  }
+  if (patch.reasoning !== undefined) {
+    result.reasoning = patch.reasoning;
+    // A configured capability replaces the catalog's unverified guess.
+    if (result.thinking?.unverified) delete result.thinking;
+  }
+  if (patch.thinking !== undefined) result.thinking = patch.thinking;
+  if (patch.input !== undefined) result.input = patch.input;
+  if (patch.tokenizer !== undefined) result.tokenizer = patch.tokenizer;
+  if (patch.imageInputDecoder !== undefined) result.imageInputDecoder = patch.imageInputDecoder;
+  if (patch.imageCountBudget !== undefined) result.imageCountBudget = patch.imageCountBudget;
+  if (patch.supportsTools !== undefined) result.supportsTools = patch.supportsTools;
+  if (patch.promptCache !== undefined) {
+    result.promptCache = patch.promptCache;
+    result.promptCacheConfig = patch.promptCache;
+  }
+  if (patch.contextWindow !== undefined) result.contextWindow = patch.contextWindow;
+  if (patch.maxTokens !== undefined) result.maxTokens = patch.maxTokens;
+  if (patch.omitMaxOutputTokens !== undefined) result.omitMaxOutputTokens = patch.omitMaxOutputTokens;
+  if (patch.preferWebsockets !== undefined) result.preferWebsockets = patch.preferWebsockets;
+  if (patch.contextPromotionTarget !== undefined) result.contextPromotionTarget = patch.contextPromotionTarget;
+  if (patch.compactionModel !== undefined) result.compactionModel = patch.compactionModel;
+  if (patch.remoteCompaction !== undefined) {
+    result.remoteCompaction = mergeRemoteCompactionConfig(base.remoteCompaction, patch.remoteCompaction);
+  }
+  if (patch.premiumMultiplier !== undefined) result.premiumMultiplier = patch.premiumMultiplier;
+  if (patch.cost) {
+    const longContext = patch.cost.longContext ?? base.cost.longContext;
+    result.cost = {
+      input: patch.cost.input ?? base.cost.input,
+      output: patch.cost.output ?? base.cost.output,
+      cacheRead: patch.cost.cacheRead ?? base.cost.cacheRead,
+      cacheWrite: patch.cost.cacheWrite ?? base.cost.cacheWrite,
+      ...(longContext ? { longContext } : {}),
+    };
+  }
+  let compat: ModelSpec<Api>["compat"];
+  if (transport === "merge") {
+    if (patch.headers || patch.resolveHeaders) {
+      result.headers = undefined;
+      result.resolveHeaders = createConfigHeaderResolver([
+        base.resolveHeaders ?? base.headers,
+        patch.resolveHeaders ?? patch.headers,
+      ]);
+    }
+    compat = mergeCompat(base.compatConfig, patch.compat);
+  } else {
+    result.headers = patch.headers;
+    result.resolveHeaders = patch.resolveHeaders;
+    compat = patch.compat;
+    // A same-id definition that omits a lifetime or kind must not carry the
+    // previous route's configuration; buildModel reapplies policy for the new route.
+    if (patch.promptCache === undefined) {
+      delete result.promptCache;
+      delete result.promptCacheConfig;
+    }
+    if (patch.kind === undefined) {
+      delete result.kindConfig;
+      // The base row's kind came with its old api; keep it only if the new api serves it.
+      const kind = kindOnApi(result, result.api);
+      if (kind !== undefined) {
+        result.kind = kind;
+        result.kindConfig = kind;
+      }
+    }
+  }
+  const built = buildModel({ ...toModelSpec(result), compat } as ModelSpec<Api>);
+  if (patch.thinking !== undefined && built.thinking !== undefined) {
+    // Config-authored capability metadata owns the explicit surface; build
+    // first so non-reasoning and wire-disabled models still suppress it.
+    // Prefix binding is a lineage safety invariant, not surface: keep the
+    // rule-derived flag unless the patch sets it.
+    const { prefixBinding } = built.thinking;
+    built.thinking = prefixBinding ? { prefixBinding, ...patch.thinking } : patch.thinking;
+  }
+  // Capacity already includes registry policy and runtime metadata; rebuilding
+  // compat must not replace it with the catalog's baseline limits.
+  built.contextWindow = result.contextWindow;
+  built.maxTokens = result.maxTokens;
+  // Explicit input and cost patches outrank catalog corrections.
+  if (patch.input !== undefined) built.input = patch.input;
+  // Patches never change model identity. Preserve already-resolved pricing,
+  // including earlier custom prices and the deliberate absence of a schedule.
+  built.cost = result.cost;
+  return built;
 }
 
 /**
@@ -383,8 +374,8 @@ export function applyModelPatch(base: Model<Api>, patch: ModelPatch, transport: 
  * resolved api, and the override's kind is ignored.
  */
 export function unservedOverrideKind(model: Model<Api>, override: ModelOverride): ModelKind | undefined {
-	if (override.kind === undefined) return undefined;
-	return apiServesKind(override.api ?? model.api, override.kind) ? undefined : override.kind;
+  if (override.kind === undefined) return undefined;
+  return apiServesKind(override.api ?? model.api, override.kind) ? undefined : override.kind;
 }
 
 /**
@@ -392,9 +383,9 @@ export function unservedOverrideKind(model: Model<Api>, override: ModelOverride)
  * current kind) when `api` serves it, else `chat`.
  */
 function kindOnApi(model: Model<Api>, api: Api): ModelKind | undefined {
-	const runnerKind = runnerApiKind(api);
-	if (runnerKind !== undefined) return runnerKind;
-	return apiServesKind(api, modelKind(model)) ? undefined : "chat";
+  const runnerKind = runnerApiKind(api);
+  if (runnerKind !== undefined) return runnerKind;
+  return apiServesKind(api, modelKind(model)) ? undefined : "chat";
 }
 
 /**
@@ -404,10 +395,10 @@ function kindOnApi(model: Model<Api>, api: Api): ModelKind | undefined {
  * still serves, and falls back to `chat`.
  */
 function overrideKind(model: Model<Api>, override: ModelOverride): ModelKind | undefined {
-	if (override.kind !== undefined && unservedOverrideKind(model, override) === undefined) return override.kind;
-	return override.api === undefined ? undefined : kindOnApi(model, override.api);
+  if (override.kind !== undefined && unservedOverrideKind(model, override) === undefined) return override.kind;
+  return override.api === undefined ? undefined : kindOnApi(model, override.api);
 }
 
 export function applyModelOverride(model: Model<Api>, override: ModelOverride): Model<Api> {
-	return applyModelPatch(model, { ...(override as ModelPatch), kind: overrideKind(model, override) }, "merge");
+  return applyModelPatch(model, { ...(override as ModelPatch), kind: overrideKind(model, override) }, "merge");
 }

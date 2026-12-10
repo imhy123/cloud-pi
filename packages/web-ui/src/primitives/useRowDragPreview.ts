@@ -2,10 +2,10 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
 /** Offscreen row snapshots for native browser dragging. */
-import { useEffect, useMemo, useRef } from 'react'
-import type { DragEvent } from 'react'
-import clsx from 'clsx'
-import css from './RowDragPreview.module.css'
+import { useEffect, useMemo, useRef } from "react";
+import type { DragEvent } from "react";
+import clsx from "clsx";
+import css from "./RowDragPreview.module.css";
 
 /**
  * Own a row's inert drag preview until drag end, replacement, or unmount.
@@ -21,59 +21,70 @@ import css from './RowDragPreview.module.css'
  * even when its preview failed or the row became non-draggable before drag end.
  * Start accepts the source row when a child handle owns the drag event.
  */
-export function useRowDragPreview(className: string, inheritedProperties?: readonly `--${string}`[]): {
-  start: (event: DragEvent<HTMLElement>, row?: HTMLElement) => void
-  clear: () => boolean
+export function useRowDragPreview(
+  className: string,
+  inheritedProperties?: readonly `--${string}`[],
+): {
+  start: (event: DragEvent<HTMLElement>, row?: HTMLElement) => void;
+  clear: () => boolean;
 } {
-  const current = useRef<HTMLDivElement | null>(null)
-  const dragging = useRef(false)
+  const current = useRef<HTMLDivElement | null>(null);
+  const dragging = useRef(false);
   const preview = useMemo(() => {
     const clear = (): boolean => {
-      const wasDragging = dragging.current
-      dragging.current = false
-      current.current?.remove()
-      current.current = null
-      return wasDragging
-    }
+      const wasDragging = dragging.current;
+      dragging.current = false;
+      current.current?.remove();
+      current.current = null;
+      return wasDragging;
+    };
     return {
       clear,
       start: (event: DragEvent<HTMLElement>, row = event.currentTarget): void => {
-        clear()
-        dragging.current = true
-        const rect = row.getBoundingClientRect()
-        const style = getComputedStyle(row)
-        const copy = row.cloneNode(true) as HTMLElement
-        copy.removeAttribute('data-row-key')
-        copy.tabIndex = -1
+        clear();
+        dragging.current = true;
+        const rect = row.getBoundingClientRect();
+        const style = getComputedStyle(row);
+        const copy = row.cloneNode(true) as HTMLElement;
+        copy.removeAttribute("data-row-key");
+        copy.tabIndex = -1;
         for (const control of copy.querySelectorAll<HTMLElement>(
-          'button, a[href], input, select, textarea, [tabindex], [contenteditable]',
-        )) control.tabIndex = -1
-        copy.style.color = style.color
-        copy.style.paddingInlineStart = style.paddingInlineStart
-        const image = row.ownerDocument.createElement('div')
-        image.className = clsx(css.preview, className)
-        image.inert = true
-        image.setAttribute('aria-hidden', 'true')
-        inheritedProperties?.forEach((property) => {
-          image.style.setProperty(property, style.getPropertyValue(property))
-        })
+          "button, a[href], input, select, textarea, [tabindex], [contenteditable]",
+        ))
+          control.tabIndex = -1;
+        copy.style.color = style.color;
+        copy.style.paddingInlineStart = style.paddingInlineStart;
+        const image = row.ownerDocument.createElement("div");
+        image.className = clsx(css.preview, className);
+        image.inert = true;
+        image.setAttribute("aria-hidden", "true");
+        inheritedProperties?.forEach(property => {
+          image.style.setProperty(property, style.getPropertyValue(property));
+        });
         Object.assign(image.style, {
-          left: `${String(-rect.width)}px`, width: `${String(rect.width)}px`,
-          height: `${String(rect.height)}px`, font: style.font,
-        })
-        image.append(copy)
-        row.ownerDocument.body.append(image)
-        current.current = image
+          left: `${String(-rect.width)}px`,
+          width: `${String(rect.width)}px`,
+          height: `${String(rect.height)}px`,
+          font: style.font,
+        });
+        image.append(copy);
+        row.ownerDocument.body.append(image);
+        current.current = image;
         try {
-          event.dataTransfer.setDragImage(image, event.clientX - rect.left, event.clientY - rect.top)
+          event.dataTransfer.setDragImage(image, event.clientX - rect.left, event.clientY - rect.top);
         } catch (_error) {
           // Browsers may reject a custom image; retain native dragging without the copy.
-          image.remove()
-          current.current = null
+          image.remove();
+          current.current = null;
         }
       },
-    }
-  }, [className, inheritedProperties])
-  useEffect(() => () => { preview.clear() }, [preview])
-  return preview
+    };
+  }, [className, inheritedProperties]);
+  useEffect(
+    () => () => {
+      preview.clear();
+    },
+    [preview],
+  );
+  return preview;
 }

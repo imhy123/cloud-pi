@@ -5,24 +5,24 @@
  * Controlled risk acknowledgement dialog shared by product surfaces that
  * must gate a sensitive action behind an explicit checkbox.
  */
-import { Button } from './Button.tsx'
-import { Checkbox } from './Checkbox.tsx'
-import { Modal } from './Modal.tsx'
-import css from './RiskConfirmation.module.css'
+import { Button } from "./Button.tsx";
+import { Checkbox } from "./Checkbox.tsx";
+import { Modal } from "./Modal.tsx";
+import css from "./RiskConfirmation.module.css";
 
 export interface RiskConfirmationProps {
-  open: boolean
-  title: string
-  description: string
-  acknowledgeLabel: string
-  cancelLabel: string
-  closeLabel: string
-  confirmLabel: string
-  acknowledged: boolean
-  disabled?: boolean
-  onAcknowledgedChange: (acknowledged: boolean) => void
-  onCancel: () => void
-  onConfirm: () => void
+  open: boolean;
+  title: string;
+  description: string;
+  acknowledgeLabel: string;
+  cancelLabel: string;
+  closeLabel: string;
+  confirmLabel: string;
+  acknowledged: boolean;
+  disabled?: boolean;
+  onAcknowledgedChange: (acknowledged: boolean) => void;
+  onCancel: () => void;
+  onConfirm: () => void;
 }
 
 /**
@@ -50,9 +50,9 @@ export function RiskConfirmation({
       title={title}
       tone="warning"
       closeLabel={closeLabel}
-      className={css.confirmation ?? ''}
-      contentClassName={css.confirmationContent ?? ''}
-      footer={(
+      className={css.confirmation ?? ""}
+      contentClassName={css.confirmationContent ?? ""}
+      footer={
         <>
           <Button variant="outline" className={css.modalAction} onClick={onCancel}>
             {cancelLabel}
@@ -66,7 +66,7 @@ export function RiskConfirmation({
             {confirmLabel}
           </Button>
         </>
-      )}
+      }
     >
       <p className={css.description}>{description}</p>
       <Checkbox
@@ -78,5 +78,5 @@ export function RiskConfirmation({
         onChange={onAcknowledgedChange}
       />
     </Modal>
-  )
+  );
 }

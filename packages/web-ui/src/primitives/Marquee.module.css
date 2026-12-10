@@ -22,7 +22,9 @@
 }
 
 @keyframes dsh-marquee-arrive {
-  to { mask-image: linear-gradient(to right, transparent, #000 12px); }
+  to {
+    mask-image: linear-gradient(to right, transparent, #000 12px);
+  }
 }
 
 /* Inline at rest, so the ellipsis cuts between characters; a transform needs a box. */
@@ -32,7 +34,9 @@
 }
 
 @keyframes dsh-marquee-travel {
-  to { transform: translateX(calc(-1 * var(--dsh-marquee-range))); }
+  to {
+    transform: translateX(calc(-1 * var(--dsh-marquee-range)));
+  }
 }
 
 /* Reduced motion shows the far edge at once, so only the start edge hides text. */

@@ -1,37 +1,43 @@
 {
-	"name": "@cloud-pi/pi-ai-adapter",
-	"version": "0.0.1",
-	"private": true,
-	"description": "Shared @cloud-pi/models + @cloud-pi/catalog to @earendil-works/pi-ai execution adapter",
-	"type": "module",
-	"license": "MIT",
-	"sideEffects": false,
-	"engines": {
-		"node": ">=24.0.0"
-	},
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
-	"files": ["dist", "src", "README.md", "README_cn.md", "LICENSE"],
-	"exports": {
-		".": {
-			"source": "./src/index.ts",
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
-		}
-	},
-	"scripts": {
-		"build": "tsup",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "node --test test/*.test.ts",
-		"test:dist": "node scripts/test-dist.mjs"
-	},
-	"dependencies": {
-		"@cloud-pi/catalog": "0.0.1",
-		"@cloud-pi/models": "0.0.1",
-		"@cloud-pi/utils": "0.0.1",
-		"@earendil-works/pi-ai": "1.7.0"
-	},
-	"devDependencies": {
-		"tsup": "^9.0.0"
-	}
+  "name": "@cloud-pi/pi-ai-adapter",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Shared @cloud-pi/models + @cloud-pi/catalog to @earendil-works/pi-ai execution adapter",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "README_cn.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.test.ts",
+    "test:dist": "node scripts/test-dist.mjs"
+  },
+  "dependencies": {
+    "@cloud-pi/catalog": "0.0.1",
+    "@cloud-pi/models": "0.0.1",
+    "@cloud-pi/utils": "0.0.1",
+    "@earendil-works/pi-ai": "1.7.0"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0"
+  }
 }

@@ -1,19 +1,16 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/ConnectionIndicator.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import { useEffect, useState } from 'react'
-import { IconCheckOutlineRegular, IconRefreshOutlineRegular } from './icons/index.tsx'
-import { StateDot } from './StateDot.tsx'
-import css from './ConnectionIndicator.module.css'
+import { useEffect, useState } from "react";
+import { IconCheckOutlineRegular, IconRefreshOutlineRegular } from "./icons/index.tsx";
+import { StateDot } from "./StateDot.tsx";
+import css from "./ConnectionIndicator.module.css";
 
 /** Visual state rendered by {@link ConnectionIndicator}. */
-export type ConnectionIndicatorState =
-  | 'disconnected'
-  | 'connecting'
-  | 'recovered'
+export type ConnectionIndicatorState = "disconnected" | "connecting" | "recovered";
 
 /** Exit-transition length; keep equal to the `.leaving` transition duration in the stylesheet. */
-const EXIT_MS = 150
+const EXIT_MS = 150;
 
 /**
  * Render an inline connection-recovery control. The outage and retry-attempt
@@ -38,42 +35,44 @@ export function ConnectionIndicator({
   restartActionLabel,
   onReconnect,
 }: {
-  state: ConnectionIndicatorState | undefined
-  disconnectedLabel: string
-  connectingLabel: string
-  recoveredLabel: string
-  reconnectActionLabel: string
-  restartActionLabel: string
-  onReconnect: () => void
+  state: ConnectionIndicatorState | undefined;
+  disconnectedLabel: string;
+  connectingLabel: string;
+  recoveredLabel: string;
+  reconnectActionLabel: string;
+  restartActionLabel: string;
+  onReconnect: () => void;
 }) {
-  const [rendered, setRendered] = useState(state)
-  const leaving = state === undefined && rendered !== undefined
+  const [rendered, setRendered] = useState(state);
+  const leaving = state === undefined && rendered !== undefined;
   useEffect(() => {
     if (state !== undefined) {
-      setRendered(state)
-      return
+      setRendered(state);
+      return;
     }
-    if (rendered === undefined) return
-    const timeout = window.setTimeout(() => { setRendered(undefined) }, EXIT_MS)
-    return () => { window.clearTimeout(timeout) }
-  }, [state, rendered])
+    if (rendered === undefined) return;
+    const timeout = window.setTimeout(() => {
+      setRendered(undefined);
+    }, EXIT_MS);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [state, rendered]);
 
-  if (rendered === undefined) return null
-  const leavingClass = leaving ? ` ${css.leaving}` : ''
-  if (rendered === 'recovered') {
+  if (rendered === undefined) return null;
+  const leavingClass = leaving ? ` ${css.leaving}` : "";
+  if (rendered === "recovered") {
     return (
-      <div
-        className={`${css.indicator} ${css.success}${leavingClass}`}
-        role="status"
-        aria-label={recoveredLabel}
-      >
-        <span className={css.icon} aria-hidden="true"><IconCheckOutlineRegular size={14} /></span>
+      <div className={`${css.indicator} ${css.success}${leavingClass}`} role="status" aria-label={recoveredLabel}>
+        <span className={css.icon} aria-hidden="true">
+          <IconCheckOutlineRegular size={14} />
+        </span>
         <span className={css.label}>{recoveredLabel}</span>
       </div>
-    )
+    );
   }
 
-  const connecting = rendered === 'connecting'
+  const connecting = rendered === "connecting";
   return (
     <button
       type="button"
@@ -83,24 +82,22 @@ export function ConnectionIndicator({
       onClick={onReconnect}
     >
       <span className={css.icon} aria-hidden="true">
-        {connecting
-          ? <StateDot state="ongoing" />
-          : <IconRefreshOutlineRegular size={14} />}
+        {connecting ? <StateDot state="ongoing" /> : <IconRefreshOutlineRegular size={14} />}
       </span>
       <span className={css.label}>
-        {connecting
-          ? (
-            <>
-              {connectingLabel}
-              <span className={css.dots} aria-hidden="true">
-                <span>.</span>
-                <span className={css.secondDot}>.</span>
-                <span className={css.thirdDot}>.</span>
-              </span>
-            </>
-          )
-          : disconnectedLabel}
+        {connecting ? (
+          <>
+            {connectingLabel}
+            <span className={css.dots} aria-hidden="true">
+              <span>.</span>
+              <span className={css.secondDot}>.</span>
+              <span className={css.thirdDot}>.</span>
+            </span>
+          </>
+        ) : (
+          disconnectedLabel
+        )}
       </span>
     </button>
-  )
+  );
 }

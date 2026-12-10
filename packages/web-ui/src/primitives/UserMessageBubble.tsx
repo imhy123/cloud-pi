@@ -2,12 +2,12 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
 /** Shared user-message background, typography, and content inset. */
-import type { ComponentPropsWithoutRef } from 'react'
-import clsx from 'clsx'
-import css from './UserMessageBubble.module.css'
+import type { ComponentPropsWithoutRef } from "react";
+import clsx from "clsx";
+import css from "./UserMessageBubble.module.css";
 
 /** Native div attributes for user-authored message content. */
-export type UserMessageBubbleProps = ComponentPropsWithoutRef<'div'>
+export type UserMessageBubbleProps = ComponentPropsWithoutRef<"div">;
 
 /**
  * Render user-style message content without row placement or actions.
@@ -15,5 +15,5 @@ export type UserMessageBubbleProps = ComponentPropsWithoutRef<'div'>
  * @returns A theme-aware message surface that wraps its content.
  */
 export function UserMessageBubble({ className, ...props }: UserMessageBubbleProps) {
-  return <div {...props} className={clsx(css.bubble, className)} />
+  return <div {...props} className={clsx(css.bubble, className)} />;
 }

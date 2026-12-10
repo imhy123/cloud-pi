@@ -9,13 +9,18 @@ const repoRoot = resolve(pkgRoot, "../..");
 const temp = await mkdtemp(join(tmpdir(), "cloud-pi-protocol-dist-"));
 
 try {
-	await writeFile(join(temp, "package.json"), JSON.stringify({
-		name: "@cloud-pi/protocol", version: "0.0.1", type: "module",
-		exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
-	}));
-	await symlink(join(pkgRoot, "dist"), join(temp, "dist"));
-	await symlink(join(repoRoot, "node_modules"), join(temp, "node_modules"));
-	const script = `
+  await writeFile(
+    join(temp, "package.json"),
+    JSON.stringify({
+      name: "@cloud-pi/protocol",
+      version: "0.0.1",
+      type: "module",
+      exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
+    }),
+  );
+  await symlink(join(pkgRoot, "dist"), join(temp, "dist"));
+  await symlink(join(repoRoot, "node_modules"), join(temp, "node_modules"));
+  const script = `
 		import assert from "node:assert/strict";
 		import {
 			CLIENT_CAPABILITY_PRESETS,
@@ -34,12 +39,12 @@ try {
 		assert.ok(RuntimeCommandSchema);
 		assert.ok(ProtocolMessageSchema);
 	`;
-	execFileSync(process.execPath, ["--input-type=module", "-e", script], {
-		cwd: temp,
-		env: { ...process.env, NODE_PATH: join(repoRoot, "node_modules") },
-		stdio: "inherit",
-	});
-	console.log("protocol dist smoke ok");
+  execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: temp,
+    env: { ...process.env, NODE_PATH: join(repoRoot, "node_modules") },
+    stdio: "inherit",
+  });
+  console.log("protocol dist smoke ok");
 } finally {
-	await rm(temp, { recursive: true, force: true });
+  await rm(temp, { recursive: true, force: true });
 }

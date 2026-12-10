@@ -18,47 +18,45 @@ import type { ModelSpec } from "../src/types";
  * GitHub Copilot #2851.
  */
 function spec(overrides: Partial<ModelSpec<"anthropic-messages">>): ModelSpec<"anthropic-messages"> {
-	return {
-		api: "anthropic-messages",
-		id: "anthropic/claude-sonnet-5",
-		name: "Claude Sonnet 5",
-		provider: "zenmux",
-		baseUrl: "https://zenmux.ai/api/anthropic",
-		input: ["text", "image"],
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		maxTokens: 128_000,
-		contextWindow: 1_000_000,
-		reasoning: true,
-		...overrides,
-	} as ModelSpec<"anthropic-messages">;
+  return {
+    api: "anthropic-messages",
+    id: "anthropic/claude-sonnet-5",
+    name: "Claude Sonnet 5",
+    provider: "zenmux",
+    baseUrl: "https://zenmux.ai/api/anthropic",
+    input: ["text", "image"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    maxTokens: 128_000,
+    contextWindow: 1_000_000,
+    reasoning: true,
+    ...overrides,
+  } as ModelSpec<"anthropic-messages">;
 }
 
 describe("#4192 anthropic compat: zenmux is a signing endpoint", () => {
-	it("does NOT replay unsigned thinking for the zenmux anthropic proxy (sonnet 5)", () => {
-		const compat = resolveModelPolicy(spec({})).compat;
-		expect(compat.replayUnsignedThinking).toBe(false);
-		expect(compat.officialEndpoint).toBe(false);
-	});
+  it("does NOT replay unsigned thinking for the zenmux anthropic proxy (sonnet 5)", () => {
+    const compat = resolveModelPolicy(spec({})).compat;
+    expect(compat.replayUnsignedThinking).toBe(false);
+    expect(compat.officialEndpoint).toBe(false);
+  });
 
-	it("also excludes the free tier (anthropic/claude-sonnet-5-free)", () => {
-		const compat = resolveModelPolicy(
-			spec({ id: "anthropic/claude-sonnet-5-free", name: "Claude Sonnet 5 (Free)" }),
-		).compat;
-		expect(compat.replayUnsignedThinking).toBe(false);
-	});
+  it("also excludes the free tier (anthropic/claude-sonnet-5-free)", () => {
+    const compat = resolveModelPolicy(
+      spec({ id: "anthropic/claude-sonnet-5-free", name: "Claude Sonnet 5 (Free)" }),
+    ).compat;
+    expect(compat.replayUnsignedThinking).toBe(false);
+  });
 
-	it("classifies by provider id even if the baseUrl is customized", () => {
-		// User-configured Zenmux entries may point at a mirror path. Provider id
-		// is authoritative because the anthropic route always forwards to
-		// signature-enforcing Anthropic.
-		const compat = resolveModelPolicy(spec({ baseUrl: "https://mirror.example.com/zenmux/anthropic" })).compat;
-		expect(compat.replayUnsignedThinking).toBe(false);
-	});
+  it("classifies by provider id even if the baseUrl is customized", () => {
+    // User-configured Zenmux entries may point at a mirror path. Provider id
+    // is authoritative because the anthropic route always forwards to
+    // signature-enforcing Anthropic.
+    const compat = resolveModelPolicy(spec({ baseUrl: "https://mirror.example.com/zenmux/anthropic" })).compat;
+    expect(compat.replayUnsignedThinking).toBe(false);
+  });
 
-	it("classifies by url marker even under a custom provider id", () => {
-		const compat = resolveModelPolicy(
-			spec({ provider: "custom", baseUrl: "https://zenmux.ai/api/anthropic" }),
-		).compat;
-		expect(compat.replayUnsignedThinking).toBe(false);
-	});
+  it("classifies by url marker even under a custom provider id", () => {
+    const compat = resolveModelPolicy(spec({ provider: "custom", baseUrl: "https://zenmux.ai/api/anthropic" })).compat;
+    expect(compat.replayUnsignedThinking).toBe(false);
+  });
 });

@@ -8,7 +8,7 @@
 }
 
 .dot::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 20%;
   border-radius: 50%;
@@ -16,20 +16,20 @@
   background: currentColor;
 }
 
-.dot[data-state='done'] {
+.dot[data-state="done"] {
   color: var(--dsw-alias-state-success-primary);
 }
 
-.dot[data-state='warning'] {
+.dot[data-state="warning"] {
   color: var(--dsw-alias-state-warn-primary);
 }
 
-.dot[data-state='error'] {
+.dot[data-state="error"] {
   color: var(--dsw-alias-state-error-primary);
 }
 
 /* Idle is the absence of activity and uses the theme's neutral state step. */
-.dot[data-state='idle'] {
+.dot[data-state="idle"] {
   color: var(--dsw-alias-state-idle-primary);
 }
 
@@ -93,8 +93,12 @@
   overflow: hidden;
 }
 
-.spinnerClip[data-side='left'] { left: 0; }
-.spinnerClip[data-side='right'] { right: 0; }
+.spinnerClip[data-side="left"] {
+  left: 0;
+}
+.spinnerClip[data-side="right"] {
+  right: 0;
+}
 
 .spinnerArc {
   top: var(--dsh-state-dot-inset);
@@ -113,7 +117,7 @@
  * its own half, so the visible arc is cut at the twelve o'clock center line,
  * where the two windows meet. With the 45 degrees outside each half clipped
  * away, one window shows 135 degrees of its ring unrotated. */
-.spinnerClip[data-side='left'] .spinnerArc {
+.spinnerClip[data-side="left"] .spinnerArc {
   left: var(--dsh-state-dot-inset);
   border-color: currentColor transparent transparent currentColor;
   /* Resting orientation, also shown while a cancelled run is suspended and
@@ -123,7 +127,7 @@
   animation-delay: var(--dsh-state-dot-phase, 0ms);
 }
 
-.spinnerClip[data-side='right'] .spinnerArc {
+.spinnerClip[data-side="right"] .spinnerArc {
   right: var(--dsh-state-dot-inset);
   border-color: currentColor currentColor transparent transparent;
   transform: rotate(-81deg);
@@ -144,17 +148,19 @@
    * foreground and its two unpainted borders transparent, so the rotating,
    * breathing arc stays visible in high-contrast palettes. The track keeps the
    * browser's forced colour and its 0.25 opacity behind it. */
-  .spinnerClip[data-side='left'] .spinnerArc {
+  .spinnerClip[data-side="left"] .spinnerArc {
     border-color: CanvasText transparent transparent CanvasText;
   }
 
-  .spinnerClip[data-side='right'] .spinnerArc {
+  .spinnerClip[data-side="right"] .spinnerArc {
     border-color: CanvasText CanvasText transparent transparent;
   }
 }
 
 @keyframes dsh-state-dot-rotate {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* A window shows 135deg of its ring unrotated; rotating it by 99deg leaves
@@ -162,25 +168,53 @@
  * of the ring at rest and 145deg at the peak, matching the 20%-40% dash range
  * the SVG animation drew. */
 @keyframes dsh-state-dot-breathe-left {
-  0%, 100% { transform: rotate(99deg); }
-  50% { transform: rotate(62.5deg); }
+  0%,
+  100% {
+    transform: rotate(99deg);
+  }
+  50% {
+    transform: rotate(62.5deg);
+  }
 }
 
 @keyframes dsh-state-dot-breathe-right {
-  0%, 100% { transform: rotate(-99deg); }
-  50% { transform: rotate(-62.5deg); }
+  0%,
+  100% {
+    transform: rotate(-99deg);
+  }
+  50% {
+    transform: rotate(-62.5deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .spinnerRotor,
-  .spinnerClip[data-side='left'] .spinnerArc,
-  .spinnerClip[data-side='right'] .spinnerArc {
+  .spinnerClip[data-side="left"] .spinnerArc,
+  .spinnerClip[data-side="right"] .spinnerArc {
     animation: none;
     will-change: auto;
   }
 }
 
-.step { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; corner-shape: round; border: 1.5px solid var(--dsw-alias-label-tertiary); color: var(--dsw-alias-label-primary-foreground); }
-.step[data-state='done'] { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-primary); }
-.step[data-state='error'] { border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-primary); }
-.step[data-state='warning'] { border-color: var(--dsw-alias-state-warn-primary); }
+.step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  corner-shape: round;
+  border: 1.5px solid var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+.step[data-state="done"] {
+  border-color: var(--dsw-alias-state-success-primary);
+  background: var(--dsw-alias-state-success-primary);
+}
+.step[data-state="error"] {
+  border-color: var(--dsw-alias-state-error-primary);
+  background: var(--dsw-alias-state-error-primary);
+}
+.step[data-state="warning"] {
+  border-color: var(--dsw-alias-state-warn-primary);
+}

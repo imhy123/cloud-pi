@@ -20,58 +20,58 @@ import { getPaddingX } from "../utils";
  * wrap.
  */
 export class WidthAwareText implements Component {
-	#format: (contentWidth: number) => string;
-	readonly #paddingX: number;
-	#inner: Text;
-	#cachedContentWidth = -1;
-	#cachedText: string | undefined;
-	#ignoreTight = false;
+  #format: (contentWidth: number) => string;
+  readonly #paddingX: number;
+  #inner: Text;
+  #cachedContentWidth = -1;
+  #cachedText: string | undefined;
+  #ignoreTight = false;
 
-	constructor(format: (contentWidth: number) => string, paddingX = 1, paddingY = 1) {
-		this.#format = format;
-		this.#paddingX = paddingX;
-		this.#inner = new Text("", paddingX, paddingY);
-	}
+  constructor(format: (contentWidth: number) => string, paddingX = 1, paddingY = 1) {
+    this.#format = format;
+    this.#paddingX = paddingX;
+    this.#inner = new Text("", paddingX, paddingY);
+  }
 
-	setCustomBgFn(customBgFn?: (text: string) => string): void {
-		this.#inner.setCustomBgFn(customBgFn);
-	}
+  setCustomBgFn(customBgFn?: (text: string) => string): void {
+    this.#inner.setCustomBgFn(customBgFn);
+  }
 
-	setIgnoreTight(ignore: boolean): this {
-		this.#ignoreTight = ignore;
-		this.#inner.setIgnoreTight(ignore);
-		this.invalidate();
-		return this;
-	}
+  setIgnoreTight(ignore: boolean): this {
+    this.#ignoreTight = ignore;
+    this.#inner.setIgnoreTight(ignore);
+    this.invalidate();
+    return this;
+  }
 
-	invalidate(): void {
-		this.#cachedContentWidth = -1;
-		this.#cachedText = undefined;
-		this.#inner.invalidate();
-	}
+  invalidate(): void {
+    this.#cachedContentWidth = -1;
+    this.#cachedText = undefined;
+    this.#inner.invalidate();
+  }
 
-	/** The formatted text stays: the inner `Text` renders from it, so dropping it would free nothing. */
-	releaseRenderCaches(): void {
-		this.#inner.releaseRenderCaches();
-	}
+  /** The formatted text stays: the inner `Text` renders from it, so dropping it would free nothing. */
+  releaseRenderCaches(): void {
+    this.#inner.releaseRenderCaches();
+  }
 
-	/**
-	 * Re-run the formatter on the next render because its inputs changed.
-	 * Unlike {@link invalidate}, the inner `Text` keeps its wrap cache, so a
-	 * reformat that yields the same string skips re-wrapping and re-tinting.
-	 */
-	reformat(): void {
-		this.#cachedText = undefined;
-	}
+  /**
+   * Re-run the formatter on the next render because its inputs changed.
+   * Unlike {@link invalidate}, the inner `Text` keeps its wrap cache, so a
+   * reformat that yields the same string skips re-wrapping and re-tinting.
+   */
+  reformat(): void {
+    this.#cachedText = undefined;
+  }
 
-	render(width: number): readonly string[] {
-		const paddingX = this.#ignoreTight ? this.#paddingX : getPaddingX(this.#paddingX);
-		const contentWidth = Math.max(1, width - paddingX * 2);
-		if (this.#cachedText === undefined || contentWidth !== this.#cachedContentWidth) {
-			this.#cachedContentWidth = contentWidth;
-			this.#cachedText = this.#format(contentWidth);
-			this.#inner.setText(this.#cachedText);
-		}
-		return this.#inner.render(width);
-	}
+  render(width: number): readonly string[] {
+    const paddingX = this.#ignoreTight ? this.#paddingX : getPaddingX(this.#paddingX);
+    const contentWidth = Math.max(1, width - paddingX * 2);
+    if (this.#cachedText === undefined || contentWidth !== this.#cachedContentWidth) {
+      this.#cachedContentWidth = contentWidth;
+      this.#cachedText = this.#format(contentWidth);
+      this.#inner.setText(this.#cachedText);
+    }
+    return this.#inner.render(width);
+  }
 }

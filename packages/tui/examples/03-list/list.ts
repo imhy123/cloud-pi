@@ -1,14 +1,23 @@
-import { initTheme, Input, TUI, ProcessTerminal, Text, matchesKey, type SelectItem, SelectList, getSelectListTheme } from "@cloud-pi/tui";
-
+import {
+  initTheme,
+  Input,
+  TUI,
+  ProcessTerminal,
+  Text,
+  matchesKey,
+  type SelectItem,
+  SelectList,
+  getSelectListTheme,
+} from "@cloud-pi/tui";
 
 await initTheme();
 
 const COMMANDS: SelectItem[] = [
-	{ value: "new", label: "New session", description: "Start a fresh conversation" },
-	{ value: "resume", label: "Resume session", description: "Reopen an earlier conversation" },
-	{ value: "model", label: "Change model", description: "Pick a different model" },
-	{ value: "theme", label: "Change theme", description: "Switch dark / light" },
-	{ value: "quit", label: "Quit", description: "Exit @cloud-pi/tui" },
+  { value: "new", label: "New session", description: "Start a fresh conversation" },
+  { value: "resume", label: "Resume session", description: "Reopen an earlier conversation" },
+  { value: "model", label: "Change model", description: "Pick a different model" },
+  { value: "theme", label: "Change theme", description: "Switch dark / light" },
+  { value: "quit", label: "Quit", description: "Exit @cloud-pi/tui" },
 ];
 
 class FilterInput extends Input {
@@ -20,7 +29,6 @@ class FilterInput extends Input {
     return handled;
   }
 }
-
 
 const tui = new TUI(new ProcessTerminal(), true);
 const header = new Text("@cloud-pi/tui / 03-list", 1, 1);
@@ -48,45 +56,45 @@ const applyFilter = (query: string): void => {
 
 filter.onChange = applyFilter;
 filter.onEscape = () => {
-	filter.setValue("");
-	applyFilter("");
+  filter.setValue("");
+  applyFilter("");
 };
 
 // Enter in the input hands focus to the list; Esc in the list hands it back.
 filter.onSubmit = () => {
-	tui.setFocus(list);
-	tui.requestRender();
+  tui.setFocus(list);
+  tui.requestRender();
 };
 list.onCancel = () => {
-	tui.setFocus(filter);
-	tui.requestRender();
+  tui.setFocus(filter);
+  tui.requestRender();
 };
 
 list.onSelectionChange = item => {
-	status.setText(`Focused: ${item.label}`);
-	tui.requestRender();
+  status.setText(`Focused: ${item.label}`);
+  tui.requestRender();
 };
 list.onSelect = item => {
-	status.setText(`Selected: ${item.label} (${item.value})`);
-	tui.setFocus(filter);
-	tui.requestRender();
+  status.setText(`Selected: ${item.label} (${item.value})`);
+  tui.setFocus(filter);
+  tui.requestRender();
 };
 
 // TUI only sends keys to the focused component, so Tab must be intercepted in
 // an application-level listener.
 let focusOnList = false;
 tui.addInputListener(data => {
-	if (matchesKey(data, "ctrl+c")) {
-		tui.stop();
-		process.exit(0);
-	}
-	if (matchesKey(data, "tab")) {
-		focusOnList = !focusOnList;
-		tui.setFocus(focusOnList ? list : filter);
-		tui.requestRender();
-		return { consume: true };
-	}
-	return undefined;
+  if (matchesKey(data, "ctrl+c")) {
+    tui.stop();
+    process.exit(0);
+  }
+  if (matchesKey(data, "tab")) {
+    focusOnList = !focusOnList;
+    tui.setFocus(focusOnList ? list : filter);
+    tui.requestRender();
+    return { consume: true };
+  }
+  return undefined;
 });
 
 tui.addChild(header);

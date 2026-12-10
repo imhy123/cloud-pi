@@ -9,19 +9,22 @@
  */
 
 /** Modality values published on the document element. */
-export const INPUT_MODALITY = { pointer: 'pointer', keyboard: 'keyboard' } as const
+export const INPUT_MODALITY = { pointer: "pointer", keyboard: "keyboard" } as const;
 
 /** Attribute carrying whether focus navigation last owned focus. */
-export const INPUT_MODALITY_ATTRIBUTE = 'data-input-modality'
+export const INPUT_MODALITY_ATTRIBUTE = "data-input-modality";
 
-const FOCUS_NAVIGATION = new Set(['Tab', 'Home', 'End', 'PageUp', 'PageDown'])
+const FOCUS_NAVIGATION = new Set(["Tab", "Home", "End", "PageUp", "PageDown"]);
 
-let pointerType: string | null = null
-let pointerOwnsFocus = false
-let keyFocusOrigin: EventTarget | undefined
+let pointerType: string | null = null;
+let pointerOwnsFocus = false;
+let keyFocusOrigin: EventTarget | undefined;
 
 function publish(): void {
-  document.documentElement.setAttribute(INPUT_MODALITY_ATTRIBUTE, pointerOwnsFocus ? INPUT_MODALITY.pointer : INPUT_MODALITY.keyboard)
+  document.documentElement.setAttribute(
+    INPUT_MODALITY_ATTRIBUTE,
+    pointerOwnsFocus ? INPUT_MODALITY.pointer : INPUT_MODALITY.keyboard,
+  );
 }
 
 /**
@@ -29,7 +32,7 @@ function publish(): void {
  * @returns True after pointer input; false after any key.
  */
 export function pointerModality(): boolean {
-  return pointerType !== null
+  return pointerType !== null;
 }
 
 /**
@@ -37,34 +40,48 @@ export function pointerModality(): boolean {
  * @returns True after touch input until another pointer or key is used.
  */
 export function touchModality(): boolean {
-  return pointerType === 'touch'
+  return pointerType === "touch";
 }
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (event) => {
-    pointerType = event.pointerType
-    pointerOwnsFocus = true
-    keyFocusOrigin = undefined
-    publish()
-  }, true)
-  window.addEventListener('keydown', (event) => {
-    pointerType = null
-    if (event.isComposing) {
-      keyFocusOrigin = undefined
-      return
-    }
-    // composedPath preserves the real control inside an open shadow root.
-    keyFocusOrigin = event.composedPath()[0]
-    if (!FOCUS_NAVIGATION.has(event.key) && !event.key.startsWith('Arrow')) return
-    pointerOwnsFocus = false
-    publish()
-  }, true)
-  window.addEventListener('focusin', (event) => {
-    if (keyFocusOrigin === undefined || event.composedPath()[0] === keyFocusOrigin) return
-    keyFocusOrigin = undefined
-    if (!pointerOwnsFocus) return
-    pointerOwnsFocus = false
-    publish()
-  }, true)
-  window.addEventListener('blur', () => { keyFocusOrigin = undefined })
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "pointerdown",
+    event => {
+      pointerType = event.pointerType;
+      pointerOwnsFocus = true;
+      keyFocusOrigin = undefined;
+      publish();
+    },
+    true,
+  );
+  window.addEventListener(
+    "keydown",
+    event => {
+      pointerType = null;
+      if (event.isComposing) {
+        keyFocusOrigin = undefined;
+        return;
+      }
+      // composedPath preserves the real control inside an open shadow root.
+      keyFocusOrigin = event.composedPath()[0];
+      if (!FOCUS_NAVIGATION.has(event.key) && !event.key.startsWith("Arrow")) return;
+      pointerOwnsFocus = false;
+      publish();
+    },
+    true,
+  );
+  window.addEventListener(
+    "focusin",
+    event => {
+      if (keyFocusOrigin === undefined || event.composedPath()[0] === keyFocusOrigin) return;
+      keyFocusOrigin = undefined;
+      if (!pointerOwnsFocus) return;
+      pointerOwnsFocus = false;
+      publish();
+    },
+    true,
+  );
+  window.addEventListener("blur", () => {
+    keyFocusOrigin = undefined;
+  });
 }

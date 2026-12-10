@@ -33,15 +33,15 @@ const MARKER_OPEN = `\x1b]8;${MARKER_ID}`;
  * change so cached markdown renders are redrawn.
  */
 export function setExtensionLinks(next: Iterable<string>): void {
-	const nextSchemes = new Set(next);
-	if (nextSchemes.size === schemes.size && [...nextSchemes].every(s => schemes.has(s))) return;
-	schemes = nextSchemes;
-	version++;
+  const nextSchemes = new Set(next);
+  if (nextSchemes.size === schemes.size && [...nextSchemes].every(s => schemes.has(s))) return;
+  schemes = nextSchemes;
+  version++;
 }
 
 /** Changes whenever the scheme set changes; part of the markdown render cache key. */
 export function extensionLinksVersion(): number {
-	return version;
+  return version;
 }
 
 /**
@@ -49,7 +49,7 @@ export function extensionLinksVersion(): number {
  * scheme is registered.
  */
 export function extensionLinksRouted(): boolean {
-	return schemes.size > 0;
+  return schemes.size > 0;
 }
 
 /**
@@ -57,7 +57,7 @@ export function extensionLinksRouted(): boolean {
  * hint key, mouse clicks). `undefined` when nothing in this process can pick one.
  */
 export function setExtensionLinkPicking(provider: (() => boolean) | undefined): void {
-	pickingProvider = provider;
+  pickingProvider = provider;
 }
 
 /**
@@ -66,39 +66,39 @@ export function setExtensionLinkPicking(provider: (() => boolean) | undefined): 
  * transcript the user may focus) answers like the interactive one.
  */
 export function extensionLinkClicksAvailable(): boolean {
-	return extensionLinksRouted() && pickingProvider?.() === true;
+  return extensionLinksRouted() && pickingProvider?.() === true;
 }
 
 /** The registered scheme `href` uses, or `undefined` for every other link. */
 export function extensionLinkScheme(href: string): string | undefined {
-	if (schemes.size === 0) return undefined;
-	const colon = href.indexOf(":");
-	if (colon <= 0) return undefined;
-	const scheme = href.slice(0, colon).toLowerCase();
-	return schemes.has(scheme) ? scheme : undefined;
+  if (schemes.size === 0) return undefined;
+  const colon = href.indexOf(":");
+  if (colon <= 0) return undefined;
+  const scheme = href.slice(0, colon).toLowerCase();
+  return schemes.has(scheme) ? scheme : undefined;
 }
 
 /** Dotted underline (`4:4`) where the terminal draws styled underlines, else the plain one. */
 const UNDERLINE = TERMINAL.styledUnderlines
-	? { on: "\x1b[4:4m", off: "\x1b[4:0m" }
-	: { on: "\x1b[4m", off: "\x1b[24m" };
+  ? { on: "\x1b[4:4m", off: "\x1b[4:0m" }
+  : { on: "\x1b[4m", off: "\x1b[24m" };
 
 /** An SGR sequence; group 1 is its params. */
 const SGR_PATTERN = /\x1b\[([0-9:;]*)m/g;
 
 /** Whether an SGR with these params turns underlining off: a full reset, `24` or `4:0`. */
 function endsUnderline(params: string): boolean {
-	const codes = params.split(";");
-	for (let index = 0; index < codes.length; index++) {
-		const code = codes[index]!;
-		if (code === "" || code === "0" || code === "24" || code === "4:0") return true;
-		// Skip a color's arguments: `38;5;n` / `38;2;r;g;b` (also 48 and 58), whose `0`s are no reset.
-		if (code === "38" || code === "48" || code === "58") {
-			const mode = codes[index + 1];
-			index += mode === "5" ? 2 : mode === "2" ? 4 : 0;
-		}
-	}
-	return false;
+  const codes = params.split(";");
+  for (let index = 0; index < codes.length; index++) {
+    const code = codes[index]!;
+    if (code === "" || code === "0" || code === "24" || code === "4:0") return true;
+    // Skip a color's arguments: `38;5;n` / `38;2;r;g;b` (also 48 and 58), whose `0`s are no reset.
+    if (code === "38" || code === "48" || code === "58") {
+      const mode = codes[index + 1];
+      index += mode === "5" ? 2 : mode === "2" ? 4 : 0;
+    }
+  }
+  return false;
 }
 
 /**
@@ -109,13 +109,13 @@ function endsUnderline(params: string): boolean {
  * rows rendered twice stop matching.
  */
 export function formatExtensionLink(label: string, href: string, key: string): string {
-	const safe = href.replaceAll("\x1b", "").replaceAll("\x07", "");
-	if (!safe) return label;
-	const body = label.replace(SGR_PATTERN, (sequence, params: string) =>
-		endsUnderline(params) ? sequence + UNDERLINE.on : sequence,
-	);
-	const id = Bun.hash.crc32(`${safe}\0${key}`);
-	return `${MARKER_OPEN}-${id};${safe}\x07${UNDERLINE.on}${body}${UNDERLINE.off}\x1b]8;;\x07`;
+  const safe = href.replaceAll("\x1b", "").replaceAll("\x07", "");
+  if (!safe) return label;
+  const body = label.replace(SGR_PATTERN, (sequence, params: string) =>
+    endsUnderline(params) ? sequence + UNDERLINE.on : sequence,
+  );
+  const id = Bun.hash.crc32(`${safe}\0${key}`);
+  return `${MARKER_OPEN}-${id};${safe}\x07${UNDERLINE.on}${body}${UNDERLINE.off}\x1b]8;;\x07`;
 }
 
 /**
@@ -123,33 +123,33 @@ export function formatExtensionLink(label: string, href: string, key: string): s
  * terminal output. Every other hyperlink is kept as is.
  */
 export function stripExtensionLinkMarkers(line: string): string {
-	if (!line.includes(MARKER_OPEN)) return line;
-	let inside = false;
-	return line.replace(OSC8_PATTERN, (sequence: string, params: string, uri: string) => {
-		if (uri === "") {
-			const closesOwn = inside;
-			inside = false;
-			return closesOwn ? "" : sequence;
-		}
-		inside = MARKER_PARAMS_PATTERN.test(params);
-		return inside ? "" : sequence;
-	});
+  if (!line.includes(MARKER_OPEN)) return line;
+  let inside = false;
+  return line.replace(OSC8_PATTERN, (sequence: string, params: string, uri: string) => {
+    if (uri === "") {
+      const closesOwn = inside;
+      inside = false;
+      return closesOwn ? "" : sequence;
+    }
+    inside = MARKER_PARAMS_PATTERN.test(params);
+    return inside ? "" : sequence;
+  });
 }
 
 /** One extension link label drawn on a rendered row (before {@link stripExtensionLinkMarkers}). */
 export interface ExtensionLinkLabel {
-	readonly url: string;
-	/**
-	 * The marker's params, unique to each drawn link and repeated on every row a wrapped label
-	 * spans, so a row's parts of one label can be told from an adjacent label of the same URL.
-	 */
-	readonly id: string;
-	/** First 0-based cell the label covers. */
-	readonly start: number;
-	/** Cell just past the label. */
-	readonly end: number;
-	/** Whether only blank cells follow the label on its row, so a wrapped label may go on below. */
-	readonly endsRow: boolean;
+  readonly url: string;
+  /**
+   * The marker's params, unique to each drawn link and repeated on every row a wrapped label
+   * spans, so a row's parts of one label can be told from an adjacent label of the same URL.
+   */
+  readonly id: string;
+  /** First 0-based cell the label covers. */
+  readonly start: number;
+  /** Cell just past the label. */
+  readonly end: number;
+  /** Whether only blank cells follow the label on its row, so a wrapped label may go on below. */
+  readonly endsRow: boolean;
 }
 
 /**
@@ -158,34 +158,34 @@ export interface ExtensionLinkLabel {
  * a scheme that is no longer registered never do.
  */
 export function extensionLinkLabels(line: string): ExtensionLinkLabel[] {
-	if (schemes.size === 0 || !line.includes(MARKER_OPEN)) return [];
-	const labels: ExtensionLinkLabel[] = [];
-	let x = 0;
-	let cursor = 0;
-	/** Code-unit index where the last pushed label's text ends. */
-	let lastClose = 0;
-	let open: { url: string; id: string; start: number } | undefined;
-	for (const match of line.matchAll(OSC8_PATTERN)) {
-		x += visibleWidth(line.slice(cursor, match.index));
-		if (open && x > open.start) {
-			labels.push({ ...open, end: x, endsRow: false });
-			lastClose = match.index;
-		}
-		open = undefined;
-		const params = match[1]!;
-		const uri = match[2]!;
-		cursor = match.index + match[0].length;
-		if (uri && MARKER_PARAMS_PATTERN.test(params) && extensionLinkScheme(uri)) {
-			open = { url: uri, id: params, start: x };
-		}
-	}
-	x += visibleWidth(line.slice(cursor));
-	if (open && x > open.start) {
-		labels.push({ ...open, end: x, endsRow: true });
-	} else {
-		const last = labels.at(-1);
-		if (last && Bun.stripANSI(line.slice(lastClose)).trim() === "")
-			labels[labels.length - 1] = { ...last, endsRow: true };
-	}
-	return labels;
+  if (schemes.size === 0 || !line.includes(MARKER_OPEN)) return [];
+  const labels: ExtensionLinkLabel[] = [];
+  let x = 0;
+  let cursor = 0;
+  /** Code-unit index where the last pushed label's text ends. */
+  let lastClose = 0;
+  let open: { url: string; id: string; start: number } | undefined;
+  for (const match of line.matchAll(OSC8_PATTERN)) {
+    x += visibleWidth(line.slice(cursor, match.index));
+    if (open && x > open.start) {
+      labels.push({ ...open, end: x, endsRow: false });
+      lastClose = match.index;
+    }
+    open = undefined;
+    const params = match[1]!;
+    const uri = match[2]!;
+    cursor = match.index + match[0].length;
+    if (uri && MARKER_PARAMS_PATTERN.test(params) && extensionLinkScheme(uri)) {
+      open = { url: uri, id: params, start: x };
+    }
+  }
+  x += visibleWidth(line.slice(cursor));
+  if (open && x > open.start) {
+    labels.push({ ...open, end: x, endsRow: true });
+  } else {
+    const last = labels.at(-1);
+    if (last && Bun.stripANSI(line.slice(lastClose)).trim() === "")
+      labels[labels.length - 1] = { ...last, endsRow: true };
+  }
+  return labels;
 }

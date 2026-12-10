@@ -1,51 +1,51 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/markdown/useViewportHighlighting.ts
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import { useCallback, useEffect, useState } from 'react'
-import type { RefObject } from 'react'
-import { supportsHighlighting } from './highlight.ts'
+import { useCallback, useEffect, useState } from "react";
+import type { RefObject } from "react";
+import { supportsHighlighting } from "./highlight.ts";
 
-const noop = (): void => {}
+const noop = (): void => {};
 
 /** One document-wide observer; activated elements leave it permanently. */
 class HighlightViewport {
-  private observer: IntersectionObserver | undefined
-  private readonly activators = new Map<Element, () => void>()
+  private observer: IntersectionObserver | undefined;
+  private readonly activators = new Map<Element, () => void>();
 
   observe(element: Element, activate: () => void): () => void {
-    if (typeof IntersectionObserver === 'undefined') {
-      activate()
-      return noop
+    if (typeof IntersectionObserver === "undefined") {
+      activate();
+      return noop;
     }
-    this.observer ??= new IntersectionObserver((entries) => {
+    this.observer ??= new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        const current = this.activators.get(entry.target)
+        if (!entry.isIntersecting) continue;
+        const current = this.activators.get(entry.target);
         /* v8 ignore next -- the observer reports only elements still registered with it. */
-        if (current === undefined) continue
-        this.activators.delete(entry.target)
-        this.observer?.unobserve(entry.target)
-        current()
+        if (current === undefined) continue;
+        this.activators.delete(entry.target);
+        this.observer?.unobserve(entry.target);
+        current();
       }
-      this.releaseEmptyObserver()
-    })
-    this.activators.set(element, activate)
-    this.observer.observe(element)
+      this.releaseEmptyObserver();
+    });
+    this.activators.set(element, activate);
+    this.observer.observe(element);
     return () => {
-      this.activators.delete(element)
-      this.observer?.unobserve(element)
-      this.releaseEmptyObserver()
-    }
+      this.activators.delete(element);
+      this.observer?.unobserve(element);
+      this.releaseEmptyObserver();
+    };
   }
 
   private releaseEmptyObserver(): void {
-    if (this.activators.size > 0) return
-    this.observer?.disconnect()
-    this.observer = undefined
+    if (this.activators.size > 0) return;
+    this.observer?.disconnect();
+    this.observer = undefined;
   }
 }
 
-const highlightViewport = new HighlightViewport()
+const highlightViewport = new HighlightViewport();
 
 /**
  * Activate one supported code surface when it first intersects the viewport.
@@ -55,21 +55,20 @@ const highlightViewport = new HighlightViewport()
  * @param lang - Optional language hint.
  * @returns Whether this component may build highlighted output.
  */
-export function useViewportHighlighting(
-  target: RefObject<Element | null>,
-  lang: string | undefined,
-): boolean {
-  const supported = supportsHighlighting(lang)
-  const [activated, setActivated] = useState(false)
-  const activate = useCallback(() => { setActivated(true) }, [])
+export function useViewportHighlighting(target: RefObject<Element | null>, lang: string | undefined): boolean {
+  const supported = supportsHighlighting(lang);
+  const [activated, setActivated] = useState(false);
+  const activate = useCallback(() => {
+    setActivated(true);
+  }, []);
 
   useEffect(() => {
-    if (activated || !supported) return
-    const element = target.current
+    if (activated || !supported) return;
+    const element = target.current;
     /* v8 ignore next -- React attaches the host ref before running effects. */
-    if (element === null) return
-    return highlightViewport.observe(element, activate)
-  }, [activate, activated, supported, target])
+    if (element === null) return;
+    return highlightViewport.observe(element, activate);
+  }, [activate, activated, supported, target]);
 
-  return activated && supported
+  return activated && supported;
 }

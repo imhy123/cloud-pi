@@ -11,18 +11,18 @@ import { MODELS_DEV_CATALOG_PROVIDER_IDS, PROVIDER_DESCRIPTORS } from "@cloud-pi
  * or account expansion and therefore cannot use the standard descriptor path.
  */
 export const SPECIAL_MODEL_MANAGER_PROVIDER_IDS: readonly string[] = [
-	"google-antigravity",
-	"google-gemini-cli",
-	"openai-codex",
+  "google-antigravity",
+  "google-gemini-cli",
+  "openai-codex",
 ];
 
 const STARTUP_MODEL_CACHE_PROVIDER_IDS_RECORD: Record<string, true> = Object.create(null);
 for (const providerId of [
-	...PROVIDER_DESCRIPTORS.map(descriptor => descriptor.providerId),
-	...SPECIAL_MODEL_MANAGER_PROVIDER_IDS,
-	...MODELS_DEV_CATALOG_PROVIDER_IDS,
+  ...PROVIDER_DESCRIPTORS.map(descriptor => descriptor.providerId),
+  ...SPECIAL_MODEL_MANAGER_PROVIDER_IDS,
+  ...MODELS_DEV_CATALOG_PROVIDER_IDS,
 ]) {
-	STARTUP_MODEL_CACHE_PROVIDER_IDS_RECORD[providerId] = true;
+  STARTUP_MODEL_CACHE_PROVIDER_IDS_RECORD[providerId] = true;
 }
 
 export const STARTUP_MODEL_CACHE_PROVIDER_IDS: readonly string[] = Object.keys(STARTUP_MODEL_CACHE_PROVIDER_IDS_RECORD);
@@ -30,9 +30,9 @@ export const STARTUP_MODEL_CACHE_PROVIDER_IDS: readonly string[] = Object.keys(S
 // Keyless-mode markers: each api-key login's KDL `empty-fallback` (e.g.
 // `lm-studio-local`), stored on an empty paste and never sent as a bearer.
 const LOCAL_PROVIDER_PLACEHOLDERS = new Set<string>(
-	authProviders().flatMap(entry =>
-		entry.login?.kind === "api-key" && entry.login.emptyFallback ? [entry.login.emptyFallback] : [],
-	),
+  authProviders().flatMap(entry =>
+    entry.login?.kind === "api-key" && entry.login.emptyFallback ? [entry.login.emptyFallback] : [],
+  ),
 );
 
 /**
@@ -50,11 +50,11 @@ export const BUILT_IN_DISCOVERY_NON_AUTHORITATIVE_RETRY_MS = 5 * 60 * 1000;
 export const kNoAuth = "N/A";
 
 export function isAuthenticated(apiKey: string | undefined | null): apiKey is string {
-	return Boolean(apiKey) && apiKey !== kNoAuth;
+  return Boolean(apiKey) && apiKey !== kNoAuth;
 }
 
 export function isDiscoveryBearerApiKey(apiKey: string | undefined | null): apiKey is string {
-	return isAuthenticated(apiKey) && !LOCAL_PROVIDER_PLACEHOLDERS.has(apiKey);
+  return isAuthenticated(apiKey) && !LOCAL_PROVIDER_PLACEHOLDERS.has(apiKey);
 }
 
 /**
@@ -64,51 +64,51 @@ export function isDiscoveryBearerApiKey(apiKey: string | undefined | null): apiK
  * does not receive a signal because not every discovery contract accepts one.
  */
 export async function withModelDiscoveryTimeout<T>(timeoutMs: number, run: () => Promise<T>): Promise<T> {
-	const { promise: timeoutPromise, reject: timeoutReject } = Promise.withResolvers<never>();
-	const timer = setTimeout(() => {
-		timeoutReject(new Error(`model discovery timed out after ${timeoutMs}ms`));
-	}, timeoutMs);
-	try {
-		return await Promise.race([run(), timeoutPromise]);
-	} finally {
-		clearTimeout(timer);
-	}
+  const { promise: timeoutPromise, reject: timeoutReject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    timeoutReject(new Error(`model discovery timed out after ${timeoutMs}ms`));
+  }, timeoutMs);
+  try {
+    return await Promise.race([run(), timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface BuiltInDiscoveryResult {
-	models: Model<Api>[];
-	authoritativeProviders: Set<string>;
-	/** Providers whose successful endpoint refresh replaces their prior dynamic discovery slice. */
-	replaceRuntimeProviders: Set<string>;
+  models: Model<Api>[];
+  authoritativeProviders: Set<string>;
+  /** Providers whose successful endpoint refresh replaces their prior dynamic discovery slice. */
+  replaceRuntimeProviders: Set<string>;
 }
 
 export type ProviderDiscoveryStatus = "idle" | "ok" | "empty" | "cached" | "unavailable" | "unauthenticated";
 
 export interface ProviderDiscoveryState {
-	provider: string;
-	status: ProviderDiscoveryStatus;
-	optional: boolean;
-	stale: boolean;
-	fetchedAt?: number;
-	source?: ModelResolutionSource;
-	models: string[];
-	error?: string;
+  provider: string;
+  status: ProviderDiscoveryStatus;
+  optional: boolean;
+  stale: boolean;
+  fetchedAt?: number;
+  source?: ModelResolutionSource;
+  models: string[];
+  error?: string;
 }
 export function extractGoogleOAuthToken(value: string | undefined): string | undefined {
-	if (!isAuthenticated(value)) return undefined;
-	try {
-		const parsed = JSON.parse(value) as { token?: unknown };
-		if (Object.hasOwn(parsed, "token")) {
-			if (typeof parsed.token !== "string") {
-				return undefined;
-			}
-			const token = parsed.token.trim();
-			return token.length > 0 ? token : undefined;
-		}
-	} catch {
-		// OAuth values for Google providers are expected to be JSON, but custom setups may already provide raw token.
-	}
-	return value;
+  if (!isAuthenticated(value)) return undefined;
+  try {
+    const parsed = JSON.parse(value) as { token?: unknown };
+    if (Object.hasOwn(parsed, "token")) {
+      if (typeof parsed.token !== "string") {
+        return undefined;
+      }
+      const token = parsed.token.trim();
+      return token.length > 0 ? token : undefined;
+    }
+  } catch {
+    // OAuth values for Google providers are expected to be JSON, but custom setups may already provide raw token.
+  }
+  return value;
 }
 
 /**
@@ -118,16 +118,16 @@ export function extractGoogleOAuthToken(value: string | undefined): string | und
  * not. Returns `undefined` when the value is not structured or omits the id.
  */
 export function extractGoogleOAuthProjectId(value: string | undefined): string | undefined {
-	if (!isAuthenticated(value)) return undefined;
-	try {
-		const parsed = JSON.parse(value) as { projectId?: unknown; project_id?: unknown };
-		const rawProjectId = typeof parsed.projectId === "string" ? parsed.projectId : parsed.project_id;
-		if (typeof rawProjectId === "string") {
-			const projectId = rawProjectId.trim();
-			return projectId.length > 0 ? projectId : undefined;
-		}
-	} catch {
-		// Raw (non-JSON) tokens carry no project id.
-	}
-	return undefined;
+  if (!isAuthenticated(value)) return undefined;
+  try {
+    const parsed = JSON.parse(value) as { projectId?: unknown; project_id?: unknown };
+    const rawProjectId = typeof parsed.projectId === "string" ? parsed.projectId : parsed.project_id;
+    if (typeof rawProjectId === "string") {
+      const projectId = rawProjectId.trim();
+      return projectId.length > 0 ? projectId : undefined;
+    }
+  } catch {
+    // Raw (non-JSON) tokens carry no project id.
+  }
+  return undefined;
 }

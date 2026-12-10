@@ -7,9 +7,9 @@
  */
 
 export function expandWindowsLongPath(path: string): string {
-	return path;
+  return path;
 }
 
 export function getWindowsShortPath(path: string): string {
-	return path;
+  return path;
 }

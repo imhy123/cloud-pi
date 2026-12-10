@@ -10,5 +10,5 @@
  * @returns true only inside the macOS Electron shell.
  */
 export function isDarwinDesktop(): boolean {
-  return document.documentElement.dataset.platform === 'darwin'
+  return document.documentElement.dataset.platform === "darwin";
 }

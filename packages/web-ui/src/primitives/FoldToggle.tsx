@@ -2,16 +2,16 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
 interface FoldToggleProps {
-  className: string | undefined
-  expanded: boolean
-  hidden: number
+  className: string | undefined;
+  expanded: boolean;
+  hidden: number;
   labels: {
-    collapseAria: string
-    expandAria: (hidden: number) => string
-    collapse: string
-    expand: (hidden: number) => string
-  }
-  onToggle: () => void
+    collapseAria: string;
+    expandAria: (hidden: number) => string;
+    collapse: string;
+    expand: (hidden: number) => string;
+  };
+  onToggle: () => void;
 }
 
 /**
@@ -19,9 +19,7 @@ interface FoldToggleProps {
  * @param props - Fold state, localized labels, and toggle callback.
  * @returns The accessible expand or collapse button.
  */
-export function FoldToggle({
-  className, expanded, hidden, labels, onToggle,
-}: FoldToggleProps) {
+export function FoldToggle({ className, expanded, hidden, labels, onToggle }: FoldToggleProps) {
   return (
     <button
       type="button"
@@ -32,5 +30,5 @@ export function FoldToggle({
     >
       {expanded ? labels.collapse : labels.expand(hidden)}
     </button>
-  )
+  );
 }

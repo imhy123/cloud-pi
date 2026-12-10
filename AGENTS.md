@@ -127,6 +127,9 @@ Run from the repository root:
 
 ```sh
 npm install
+npm run format        # format non-verbatim source/config/style files with Biome (excludes SOURCES.json verbatim)
+npm run format:check  # check formatting without modifying files
+npm run test:format   # verify SOURCES.json verbatim exclusion rules
 npm run typecheck   # typecheck every workspace package
 npm run test        # test every workspace package
 npm run verify      # typecheck + build + tests + distribution smoke tests

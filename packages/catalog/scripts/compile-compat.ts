@@ -22,5 +22,5 @@ await fs.writeFile(outPath, JSON.stringify(compiled));
 await fs.writeFile(authIdsPath, renderAuthIds(compiled.auth));
 await fs.writeFile(providerIdsPath, renderProviderIds(compiled.providers));
 console.log(
-	`wrote ${path.relative(process.cwd(), outPath)} (${compiled.cascade.rules.length} rules, ${compiled.taxonomy.classes.length} classes, ${Object.keys(compiled.providers).length} catalog providers, ${compiled.auth.providers.length} auth providers, ${compiled.files.length} files)`,
+  `wrote ${path.relative(process.cwd(), outPath)} (${compiled.cascade.rules.length} rules, ${compiled.taxonomy.classes.length} classes, ${Object.keys(compiled.providers).length} catalog providers, ${compiled.auth.providers.length} auth providers, ${compiled.files.length} files)`,
 );

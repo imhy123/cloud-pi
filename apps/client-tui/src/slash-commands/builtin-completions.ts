@@ -6,14 +6,14 @@ import type { SubcommandDef } from "./types";
 
 /** Options shared by the declarative subcommand completers. */
 interface SubcommandCompletionOptions {
-	/** Mirrors `BuiltinSlashCommand.subcommandOptional`. */
-	optional?: boolean;
+  /** Mirrors `BuiltinSlashCommand.subcommandOptional`. */
+  optional?: boolean;
 }
 
 /** Ghost text completing `prefix` to `sub`: its remaining name characters, then its usage. */
 function subcommandRemainderHint(sub: SubcommandDef, prefix: string): string | undefined {
-	const hint = sub.name.slice(prefix.length) + (sub.usage ? ` ${sub.usage}` : "");
-	return hint || undefined;
+  const hint = sub.name.slice(prefix.length) + (sub.usage ? ` ${sub.usage}` : "");
+  return hint || undefined;
 }
 
 /**
@@ -24,23 +24,23 @@ function subcommandRemainderHint(sub: SubcommandDef, prefix: string): string | u
  * the bare `/name ` submits it instead of accepting the first subcommand.
  */
 export function buildArgumentCompletions(
-	subcommands: SubcommandDef[],
-	options: SubcommandCompletionOptions = {},
+  subcommands: SubcommandDef[],
+  options: SubcommandCompletionOptions = {},
 ): (prefix: string) => AutocompleteItem[] | null {
-	return (argumentPrefix: string) => {
-		if (argumentPrefix.includes(" ")) return null; // past the subcommand
-		if (options.optional && argumentPrefix.length === 0) return null;
-		const lower = argumentPrefix.toLowerCase();
-		const matches = subcommands
-			.filter(s => s.name.startsWith(lower))
-			.map(s => ({
-				value: `${s.name} `,
-				label: s.name,
-				description: s.description,
-				hint: subcommandRemainderHint(s, lower),
-			}));
-		return matches.length > 0 ? matches : null;
-	};
+  return (argumentPrefix: string) => {
+    if (argumentPrefix.includes(" ")) return null; // past the subcommand
+    if (options.optional && argumentPrefix.length === 0) return null;
+    const lower = argumentPrefix.toLowerCase();
+    const matches = subcommands
+      .filter(s => s.name.startsWith(lower))
+      .map(s => ({
+        value: `${s.name} `,
+        label: s.name,
+        description: s.description,
+        hint: subcommandRemainderHint(s, lower),
+      }));
+    return matches.length > 0 ? matches : null;
+  };
 }
 
 /**
@@ -50,38 +50,38 @@ export function buildArgumentCompletions(
  * {@link buildArgumentCompletions} opens no dropdown there.
  */
 export function buildSubcommandInlineHint(
-	subcommands: SubcommandDef[],
-	options: SubcommandCompletionOptions = {},
+  subcommands: SubcommandDef[],
+  options: SubcommandCompletionOptions = {},
 ): (argumentText: string) => string | null {
-	return (argumentText: string) => {
-		const trimmed = argumentText.trimStart();
-		const spaceIndex = trimmed.indexOf(" ");
+  return (argumentText: string) => {
+    const trimmed = argumentText.trimStart();
+    const spaceIndex = trimmed.indexOf(" ");
 
-		if (spaceIndex === -1) {
-			// Still typing subcommand name — show remaining chars + usage
-			const prefix = trimmed.toLowerCase();
-			if (prefix.length === 0) {
-				return options.optional ? `[${subcommands.map(s => s.name).join("|")}]` : null;
-			}
-			const match = subcommands.find(s => s.name.startsWith(prefix));
-			return match ? (subcommandRemainderHint(match, prefix) ?? null) : null;
-		}
+    if (spaceIndex === -1) {
+      // Still typing subcommand name — show remaining chars + usage
+      const prefix = trimmed.toLowerCase();
+      if (prefix.length === 0) {
+        return options.optional ? `[${subcommands.map(s => s.name).join("|")}]` : null;
+      }
+      const match = subcommands.find(s => s.name.startsWith(prefix));
+      return match ? (subcommandRemainderHint(match, prefix) ?? null) : null;
+    }
 
-		// Subcommand typed — show remaining usage params
-		const subName = trimmed.slice(0, spaceIndex).toLowerCase();
-		const afterSub = trimmed.slice(spaceIndex + 1);
-		const sub = subcommands.find(s => s.name === subName);
-		if (!sub?.usage) return null;
+    // Subcommand typed — show remaining usage params
+    const subName = trimmed.slice(0, spaceIndex).toLowerCase();
+    const afterSub = trimmed.slice(spaceIndex + 1);
+    const sub = subcommands.find(s => s.name === subName);
+    if (!sub?.usage) return null;
 
-		if (afterSub.length > 0) {
-			const usageParts = sub.usage.split(" ");
-			const inputParts = afterSub.trim().split(/\s+/);
-			const remaining = usageParts.slice(inputParts.length);
-			return remaining.length > 0 ? remaining.join(" ") : null;
-		}
+    if (afterSub.length > 0) {
+      const usageParts = sub.usage.split(" ");
+      const inputParts = afterSub.trim().split(/\s+/);
+      const remaining = usageParts.slice(inputParts.length);
+      return remaining.length > 0 ? remaining.join(" ") : null;
+    }
 
-		return sub.usage;
-	};
+    return sub.usage;
+  };
 }
 
 /**
@@ -89,5 +89,5 @@ export function buildSubcommandInlineHint(
  * Shows the hint only when no arguments have been typed yet.
  */
 export function buildStaticInlineHint(hint: string): (argumentText: string) => string | null {
-	return (argumentText: string) => (argumentText.trim().length === 0 ? hint : null);
+  return (argumentText: string) => (argumentText.trim().length === 0 ? hint : null);
 }

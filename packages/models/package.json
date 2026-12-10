@@ -1,49 +1,49 @@
 {
-	"name": "@cloud-pi/models",
-	"version": "0.0.1",
-	"private": true,
-	"description": "omp-compatible model configuration, composition, and explicit discovery for cloud-pi",
-	"type": "module",
-	"license": "MIT",
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
-	"engines": {
-		"node": ">=24.0.0"
-	},
-	"files": [
-		"dist",
-		"src",
-		"SOURCES.json",
-		"README.md",
-		"README_cn.md",
-		"PATCHES.md",
-		"PATCHES_cn.md",
-		"THIRD-PARTY-NOTICES.md",
-		"LICENSE"
-	],
-	"exports": {
-		".": {
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.js"
-		}
-	},
-	"scripts": {
-		"build": "tsup",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "vitest run",
-		"test:dist": "node scripts/test-dist.mjs",
-		"audit:upstream": "node scripts/provenance.mjs"
-	},
-	"dependencies": {
-		"@cloud-pi/catalog": "0.0.1",
-		"@oh-my-pi/pi-utils": "18.18.7",
-		"jsonc-parser": "^3.3.1",
-		"yaml": "^2.8.1",
-		"@cloud-pi/utils": "0.0.1"
-	},
-	"devDependencies": {
-		"@oh-my-pi/omptype": "18.18.7",
-		"tsup": "^9.0.0",
-		"vitest": "^5.1.0"
-	}
+  "name": "@cloud-pi/models",
+  "version": "0.0.1",
+  "private": true,
+  "description": "omp-compatible model configuration, composition, and explicit discovery for cloud-pi",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist",
+    "src",
+    "SOURCES.json",
+    "README.md",
+    "README_cn.md",
+    "PATCHES.md",
+    "PATCHES_cn.md",
+    "THIRD-PARTY-NOTICES.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:dist": "node scripts/test-dist.mjs",
+    "audit:upstream": "node scripts/provenance.mjs"
+  },
+  "dependencies": {
+    "@cloud-pi/catalog": "0.0.1",
+    "@oh-my-pi/pi-utils": "18.18.7",
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.8.1",
+    "@cloud-pi/utils": "0.0.1"
+  },
+  "devDependencies": {
+    "@oh-my-pi/omptype": "18.18.7",
+    "tsup": "^9.0.0",
+    "vitest": "^5.1.0"
+  }
 }

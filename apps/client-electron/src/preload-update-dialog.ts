@@ -4,6 +4,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("cloudPiUpdateDialog", {
-	ready: () => ipcRenderer.send("cloud-pi:update-dialog-ready"),
-	close: () => ipcRenderer.send("cloud-pi:update-dialog-close"),
+  ready: () => ipcRenderer.send("cloud-pi:update-dialog-ready"),
+  close: () => ipcRenderer.send("cloud-pi:update-dialog-close"),
 });

@@ -20,11 +20,11 @@
   color: var(--dsw-alias-label-primary);
 }
 
-.block[data-code-wrap='true'] .line {
+.block[data-code-wrap="true"] .line {
   white-space: pre-wrap;
 }
 
-.block[data-code-wrap='true'] .content {
+.block[data-code-wrap="true"] .content {
   overflow-wrap: anywhere;
 }
 

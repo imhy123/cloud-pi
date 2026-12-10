@@ -1,18 +1,18 @@
 {
-	"extends": "../../tsconfig.base.json",
-	"compilerOptions": {
-		"paths": {
-			"@cloud-pi/catalog": ["../../packages/catalog/src/index.ts"],
-			"@cloud-pi/catalog/*": ["../../packages/catalog/src/*"],
-			"@cloud-pi/models": ["../../packages/models/src/index.ts"],
-			"@cloud-pi/models/*": ["../../packages/models/src/*"],
-			"@cloud-pi/pi-ai-adapter": ["../../packages/pi-ai-adapter/src/index.ts"],
-			"@cloud-pi/protocol": ["../../packages/protocol/src/index.ts"],
-			"@cloud-pi/utils/node": ["../../packages/utils/src/node/index.ts"],
-			"@oh-my-pi/pi-utils": ["../../packages/vendor/omp/pi-utils/src/index.ts"],
-			"@oh-my-pi/pi-utils/*": ["../../packages/vendor/omp/pi-utils/src/*"]
-		}
-	},
-	"include": ["src", "test"],
-	"exclude": ["node_modules", "dist"]
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@cloud-pi/catalog": ["../../packages/catalog/src/index.ts"],
+      "@cloud-pi/catalog/*": ["../../packages/catalog/src/*"],
+      "@cloud-pi/models": ["../../packages/models/src/index.ts"],
+      "@cloud-pi/models/*": ["../../packages/models/src/*"],
+      "@cloud-pi/pi-ai-adapter": ["../../packages/pi-ai-adapter/src/index.ts"],
+      "@cloud-pi/protocol": ["../../packages/protocol/src/index.ts"],
+      "@cloud-pi/utils/node": ["../../packages/utils/src/node/index.ts"],
+      "@oh-my-pi/pi-utils": ["../../packages/vendor/omp/pi-utils/src/index.ts"],
+      "@oh-my-pi/pi-utils/*": ["../../packages/vendor/omp/pi-utils/src/*"]
+    }
+  },
+  "include": ["src", "test"],
+  "exclude": ["node_modules", "dist"]
 }

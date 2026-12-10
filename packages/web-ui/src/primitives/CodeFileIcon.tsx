@@ -1,11 +1,11 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/CodeFileIcon.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import { useId } from 'react'
-import type { ReactNode } from 'react'
-import type { IconProps } from './icons/props.ts'
-import type { CodeFileType } from './code-file-types.ts'
-import { CODE_FILE_ARTWORK, CODE_FILE_ICON_ID_TOKEN } from './code-file-icon-artwork.ts'
+import { useId } from "react";
+import type { ReactNode } from "react";
+import type { IconProps } from "./icons/props.ts";
+import type { CodeFileType } from "./code-file-types.ts";
+import { CODE_FILE_ARTWORK, CODE_FILE_ICON_ID_TOKEN } from "./code-file-icon-artwork.ts";
 
 /**
  * Render one full-color square code-file glyph from the embedded icon set.
@@ -13,8 +13,8 @@ import { CODE_FILE_ARTWORK, CODE_FILE_ICON_ID_TOKEN } from './code-file-icon-art
  * @returns The selected decorative SVG with its identifying palette intact.
  */
 export function CodeFileIcon({ type, size = 20, className }: IconProps & { readonly type: CodeFileType }): ReactNode {
-  const instanceId = `dsh-code-icon-${useId().replace(/[^\w-]/g, '')}`
-  const artwork = CODE_FILE_ARTWORK[type].replaceAll(CODE_FILE_ICON_ID_TOKEN, instanceId)
+  const instanceId = `dsh-code-icon-${useId().replace(/[^\w-]/g, "")}`;
+  const artwork = CODE_FILE_ARTWORK[type].replaceAll(CODE_FILE_ICON_ID_TOKEN, instanceId);
   // Package tests reject unsafe markup and invalid local references in this
   // static table. Per-instance ids keep gradients and clip paths independent.
   return (
@@ -27,5 +27,5 @@ export function CodeFileIcon({ type, size = 20, className }: IconProps & { reado
       aria-hidden
       dangerouslySetInnerHTML={{ __html: artwork }}
     />
-  )
+  );
 }

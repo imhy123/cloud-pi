@@ -27,20 +27,20 @@ const CONTROL_RE = /[\x00-\x08\x0B-\x1F\x7F-\x9F]/g;
 const REPLACEMENT_CHAR = "\ufffd";
 
 export function sanitizeText(text: string): string {
-	const wellFormed = text.toWellFormed();
-	if (wellFormed !== text) {
-		return sanitizeWellFormedText(wellFormed.replaceAll(REPLACEMENT_CHAR, ""));
-	}
-	return sanitizeWellFormedText(text);
+  const wellFormed = text.toWellFormed();
+  if (wellFormed !== text) {
+    return sanitizeWellFormedText(wellFormed.replaceAll(REPLACEMENT_CHAR, ""));
+  }
+  return sanitizeWellFormedText(text);
 }
 
 function sanitizeWellFormedText(text: string): string {
-	CONTROL_RE.lastIndex = 0;
-	if (CONTROL_RE.exec(text) === null) return text;
+  CONTROL_RE.lastIndex = 0;
+  if (CONTROL_RE.exec(text) === null) return text;
 
-	const stripped = text.indexOf(ESC_CHAR) === -1 ? text : Bun.stripANSI(text);
-	CONTROL_RE.lastIndex = 0;
-	return stripped.replace(CONTROL_RE, "");
+  const stripped = text.indexOf(ESC_CHAR) === -1 ? text : Bun.stripANSI(text);
+  CONTROL_RE.lastIndex = 0;
+  return stripped.replace(CONTROL_RE, "");
 }
 
 /**
@@ -54,61 +54,61 @@ function sanitizeWellFormedText(text: string): string {
  * without exhausting the TUI's call stack.
  */
 export function sanitizeTextDeep(value: unknown): unknown {
-	if (typeof value === "string") return sanitizeText(value);
-	const root = sanitizerFrame(value);
-	if (!root) return value;
-	const stack: SanitizerFrame[] = [root];
-	const ancestors = new Set<object>([root.value]);
-	while (true) {
-		const frame = stack[stack.length - 1]!;
-		const length = frame.kind === "array" ? frame.value.length : frame.keys.length;
-		if (frame.index === length) {
-			const clean = frame.copy ?? frame.value;
-			ancestors.delete(frame.value);
-			stack.pop();
-			if (stack.length === 0) return clean;
-			acceptSanitizedValue(stack[stack.length - 1]!, clean);
-			continue;
-		}
-		const child = frame.kind === "array" ? frame.value[frame.index++] : frame.value[frame.keys[frame.index++]!];
-		if (typeof child === "string") {
-			acceptSanitizedValue(frame, sanitizeText(child));
-			continue;
-		}
-		if (child === null || typeof child !== "object" || ancestors.has(child)) continue;
-		const next = sanitizerFrame(child);
-		if (!next) continue;
-		ancestors.add(child);
-		stack.push(next);
-	}
+  if (typeof value === "string") return sanitizeText(value);
+  const root = sanitizerFrame(value);
+  if (!root) return value;
+  const stack: SanitizerFrame[] = [root];
+  const ancestors = new Set<object>([root.value]);
+  while (true) {
+    const frame = stack[stack.length - 1]!;
+    const length = frame.kind === "array" ? frame.value.length : frame.keys.length;
+    if (frame.index === length) {
+      const clean = frame.copy ?? frame.value;
+      ancestors.delete(frame.value);
+      stack.pop();
+      if (stack.length === 0) return clean;
+      acceptSanitizedValue(stack[stack.length - 1]!, clean);
+      continue;
+    }
+    const child = frame.kind === "array" ? frame.value[frame.index++] : frame.value[frame.keys[frame.index++]!];
+    if (typeof child === "string") {
+      acceptSanitizedValue(frame, sanitizeText(child));
+      continue;
+    }
+    if (child === null || typeof child !== "object" || ancestors.has(child)) continue;
+    const next = sanitizerFrame(child);
+    if (!next) continue;
+    ancestors.add(child);
+    stack.push(next);
+  }
 }
 
 type SanitizerFrame =
-	| { kind: "array"; value: unknown[]; index: number; copy?: unknown[] }
-	| { kind: "record"; value: Record<string, unknown>; keys: string[]; index: number; copy?: Record<string, unknown> };
+  | { kind: "array"; value: unknown[]; index: number; copy?: unknown[] }
+  | { kind: "record"; value: Record<string, unknown>; keys: string[]; index: number; copy?: Record<string, unknown> };
 
 function sanitizerFrame(value: unknown): SanitizerFrame | undefined {
-	if (Array.isArray(value)) return { kind: "array", value, index: 0 };
-	if (!isRecord(value)) return undefined;
-	const proto: unknown = Object.getPrototypeOf(value);
-	if (proto !== Object.prototype && proto !== null) return undefined;
-	return { kind: "record", value, keys: Object.keys(value), index: 0 };
+  if (Array.isArray(value)) return { kind: "array", value, index: 0 };
+  if (!isRecord(value)) return undefined;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return undefined;
+  return { kind: "record", value, keys: Object.keys(value), index: 0 };
 }
 
 function acceptSanitizedValue(frame: SanitizerFrame, clean: unknown): void {
-	if (frame.kind === "array") {
-		const index = frame.index - 1;
-		if (clean !== frame.value[index]) (frame.copy ??= frame.value.slice())[index] = clean;
-		return;
-	}
-	const key = frame.keys[frame.index - 1]!;
-	if (clean === frame.value[key]) return;
-	const copy = (frame.copy ??= { ...frame.value });
-	if (key === "__proto__") {
-		Object.defineProperty(copy, key, { value: clean, writable: true, enumerable: true, configurable: true });
-	} else {
-		copy[key] = clean;
-	}
+  if (frame.kind === "array") {
+    const index = frame.index - 1;
+    if (clean !== frame.value[index]) (frame.copy ??= frame.value.slice())[index] = clean;
+    return;
+  }
+  const key = frame.keys[frame.index - 1]!;
+  if (clean === frame.value[key]) return;
+  const copy = (frame.copy ??= { ...frame.value });
+  if (key === "__proto__") {
+    Object.defineProperty(copy, key, { value: clean, writable: true, enumerable: true, configurable: true });
+  } else {
+    copy[key] = clean;
+  }
 }
 
 /**
@@ -118,25 +118,25 @@ function acceptSanitizedValue(frame: SanitizerFrame, clean: unknown): void {
  * — use it for element text, not attribute values.
  */
 export function escapeXmlText(input: string): string {
-	let firstEscapable = -1;
-	for (let index = 0; index < input.length; index++) {
-		const char = input.charCodeAt(index);
-		if (char === 38 || char === 60 || char === 62) {
-			firstEscapable = index;
-			break;
-		}
-	}
-	if (firstEscapable === -1) return input;
+  let firstEscapable = -1;
+  for (let index = 0; index < input.length; index++) {
+    const char = input.charCodeAt(index);
+    if (char === 38 || char === 60 || char === 62) {
+      firstEscapable = index;
+      break;
+    }
+  }
+  if (firstEscapable === -1) return input;
 
-	let output = input.slice(0, firstEscapable);
-	for (let index = firstEscapable; index < input.length; index++) {
-		const char = input[index];
-		if (char === "&") output += "&amp;";
-		else if (char === "<") output += "&lt;";
-		else if (char === ">") output += "&gt;";
-		else output += char;
-	}
-	return output;
+  let output = input.slice(0, firstEscapable);
+  for (let index = firstEscapable; index < input.length; index++) {
+    const char = input[index];
+    if (char === "&") output += "&amp;";
+    else if (char === "<") output += "&lt;";
+    else if (char === ">") output += "&gt;";
+    else output += char;
+  }
+  return output;
 }
 
 /**
@@ -147,24 +147,24 @@ export function escapeXmlText(input: string): string {
  * values; {@link escapeXmlText} is for element bodies and leaves `"` intact.
  */
 export function escapeXmlAttribute(input: string): string {
-	let firstEscapable = -1;
-	for (let index = 0; index < input.length; index++) {
-		const char = input.charCodeAt(index);
-		if (char === 38 || char === 60 || char === 62 || char === 34) {
-			firstEscapable = index;
-			break;
-		}
-	}
-	if (firstEscapable === -1) return input;
+  let firstEscapable = -1;
+  for (let index = 0; index < input.length; index++) {
+    const char = input.charCodeAt(index);
+    if (char === 38 || char === 60 || char === 62 || char === 34) {
+      firstEscapable = index;
+      break;
+    }
+  }
+  if (firstEscapable === -1) return input;
 
-	let output = input.slice(0, firstEscapable);
-	for (let index = firstEscapable; index < input.length; index++) {
-		const char = input[index];
-		if (char === "&") output += "&amp;";
-		else if (char === "<") output += "&lt;";
-		else if (char === ">") output += "&gt;";
-		else if (char === '"') output += "&quot;";
-		else output += char;
-	}
-	return output;
+  let output = input.slice(0, firstEscapable);
+  for (let index = firstEscapable; index < input.length; index++) {
+    const char = input[index];
+    if (char === "&") output += "&amp;";
+    else if (char === "<") output += "&lt;";
+    else if (char === ">") output += "&gt;";
+    else if (char === '"') output += "&quot;";
+    else output += char;
+  }
+  return output;
 }

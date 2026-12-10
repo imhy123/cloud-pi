@@ -13,36 +13,36 @@
  * showing fields nothing would accept.
  */
 
-import { useEffect, useRef, type ReactNode } from 'react'
-import type { SettingsFormShell } from './form-model.ts'
-import css from './SettingsForm.module.css'
+import { useEffect, useRef, type ReactNode } from "react";
+import type { SettingsFormShell } from "./form-model.ts";
+import css from "./SettingsForm.module.css";
 
 /** The copy the form frame renders, from the owning plugin's dictionary. */
 export interface SettingsFormLabels {
   /** Shown in place of the controls while the namespace is not served. */
-  unavailable: string
+  unavailable: string;
   /** Shown over the controls while the document is read-only. */
-  readOnly: string
+  readOnly: string;
   /** Shown beside the save after a save the Host did not accept. */
-  saveFailed: string
+  saveFailed: string;
   /** The save control. */
-  save: string
+  save: string;
   /** The save control while a save is crossing the wire. */
-  saving: string
+  saving: string;
 }
 
 /** Form chrome shared by every settings page. */
 export interface SettingsFormProps {
   /** The frame's copy. */
-  labels: SettingsFormLabels
+  labels: SettingsFormLabels;
   /** The form state: availability, writability, and what a save would do. */
-  state: SettingsFormShell
+  state: SettingsFormShell;
   /** Write every staged edit. */
-  onSave: () => void
+  onSave: () => void;
   /** Drop every staged edit; the form calls it when it leaves the page. */
-  onDiscard: () => void
+  onDiscard: () => void;
   /** The plugin's controls. */
-  children: ReactNode
+  children: ReactNode;
 }
 
 /**
@@ -51,27 +51,40 @@ export interface SettingsFormProps {
  * @returns the form, or the unavailable line while the namespace is not served.
  */
 export function SettingsForm(props: SettingsFormProps) {
-  const { state, labels } = props
-  const discard = useRef(props.onDiscard)
-  discard.current = props.onDiscard
-  useEffect(() => () => { discard.current() }, [])
-  if (!state.available) return <p className={css.unavailable} role="status">{labels.unavailable}</p>
-  const blocked = !state.dirty || state.invalid || state.saving
+  const { state, labels } = props;
+  const discard = useRef(props.onDiscard);
+  discard.current = props.onDiscard;
+  useEffect(
+    () => () => {
+      discard.current();
+    },
+    [],
+  );
+  if (!state.available)
+    return (
+      <p className={css.unavailable} role="status">
+        {labels.unavailable}
+      </p>
+    );
+  const blocked = !state.dirty || state.invalid || state.saving;
   return (
     <div className={css.form}>
-      {!state.writable ? <p className={css.readOnly} role="status">{labels.readOnly}</p> : null}
+      {!state.writable ? (
+        <p className={css.readOnly} role="status">
+          {labels.readOnly}
+        </p>
+      ) : null}
       {props.children}
       <div className={css.footer}>
-        {state.failed ? <p className={css.failed} role="status">{labels.saveFailed}</p> : null}
-        <button
-          type="button"
-          className={css.save}
-          disabled={blocked}
-          onClick={props.onSave}
-        >
+        {state.failed ? (
+          <p className={css.failed} role="status">
+            {labels.saveFailed}
+          </p>
+        ) : null}
+        <button type="button" className={css.save} disabled={blocked} onClick={props.onSave}>
           {state.saving ? labels.saving : labels.save}
         </button>
       </div>
     </div>
-  )
+  );
 }

@@ -6,13 +6,13 @@
 /** Minimal observable snapshot source shared by controllers, stores, and render adapters. */
 export interface ObservableSnapshot<T> {
   /** Read the cached snapshot reference. */
-  getSnapshot(): T
+  getSnapshot(): T;
   /**
    * Subscribe to snapshot invalidation.
    * @param fn - invalidation callback.
    * @returns unsubscribe function.
    */
-  subscribe(fn: () => void): () => void
+  subscribe(fn: () => void): () => void;
 }
 
 /**
@@ -20,7 +20,7 @@ export interface ObservableSnapshot<T> {
  * slot system (ui-renderer's engine hook is structurally identical; the
  * framework is the only party that ever constructs one).
  */
-export type SnapshotSelectorHook<T> = <S>(sel: (s: T) => S, eq?: (a: S, b: S) => boolean) => S
+export type SnapshotSelectorHook<T> = <S>(sel: (s: T) => S, eq?: (a: S, b: S) => boolean) => S;
 
 /**
  * Selector hook over a source that follows the current session. The hook is
@@ -28,8 +28,7 @@ export type SnapshotSelectorHook<T> = <S>(sel: (s: T) => S, eq?: (a: S, b: S) =>
  * current. This keeps hook call sites stable across no-session/session
  * transitions without pretending that a session snapshot exists.
  */
-export type MaybeSnapshotSelectorHook<T> =
-  <S>(sel: (s: T) => S, eq?: (a: S, b: S) => boolean) => S | undefined
+export type MaybeSnapshotSelectorHook<T> = <S>(sel: (s: T) => S, eq?: (a: S, b: S) => boolean) => S | undefined;
 
 /**
  * Action declaration table: pure immer-draft transforms over the store state,
@@ -40,7 +39,7 @@ export type MaybeSnapshotSelectorHook<T> =
  * any[] (not unknown[]): each action carries its own parameter list, and
  * unknown[] would reject every concrete signature under strict parameter
  * contravariance. Params are re-inferred per action by BakedActions. */
-export type ActionsDecl<T> = Record<string, (draft: T, ...params: any[]) => void>
+export type ActionsDecl<T> = Record<string, (draft: T, ...params: any[]) => void>;
 
 /**
  * Draft-stripped callback form of an actions table: what components
@@ -48,8 +47,8 @@ export type ActionsDecl<T> = Record<string, (draft: T, ...params: any[]) => void
  * draft parameter away by binding each action to the resolved instance.
  */
 export type BakedActions<T, A extends ActionsDecl<T>> = {
-  [K in keyof A]: A[K] extends (draft: T, ...params: infer P) => void ? (...params: P) => void : never
-}
+  [K in keyof A]: A[K] extends (draft: T, ...params: infer P) => void ? (...params: P) => void : never;
+};
 
 /**
  * Store declaration spec: initial-state factory (a lambda so every instance
@@ -57,9 +56,9 @@ export type BakedActions<T, A extends ActionsDecl<T>> = {
  * and the actions write set.
  */
 export interface StoreSpec<T, A extends ActionsDecl<T>> {
-  init: () => T
-  persist?: string
-  actions: A
+  init: () => T;
+  persist?: string;
+  actions: A;
 }
 
 /**
@@ -71,19 +70,19 @@ export interface StoreSpec<T, A extends ActionsDecl<T>> {
  * call create() themselves — instance lifecycle is the framework's.
  */
 export interface StoreInstance<T, A extends ActionsDecl<T>> {
-  readonly actions: BakedActions<T, A>
-  getSnapshot(): T
+  readonly actions: BakedActions<T, A>;
+  getSnapshot(): T;
   /**
    * Subscribe to state changes (uSES subscribe side).
    * @param fn - change callback.
    * @returns unsubscribe.
    */
-  subscribe(fn: () => void): () => void
+  subscribe(fn: () => void): () => void;
   /**
    * Explicitly drop this instance's persisted value.
    * Runtime scope teardown does not call this operation.
    */
-  clearPersisted(): void
+  clearPersisted(): void;
 }
 
 /**
@@ -94,7 +93,7 @@ export interface StoreInstance<T, A extends ActionsDecl<T>> {
  * identity is a disguised singleton across plugin reloads.
  */
 export interface StoreHandle<T, A extends ActionsDecl<T>> {
-  readonly spec: StoreSpec<T, A>
+  readonly spec: StoreSpec<T, A>;
   /**
    * Create a live engine instance (framework machinery and tests only).
    * @param scopeKey - session id for session-scope instances; suffixes the
@@ -102,7 +101,7 @@ export interface StoreHandle<T, A extends ActionsDecl<T>> {
    * instances omit it).
    * @returns a fresh instance seeded from `spec.init()`.
    */
-  create(scopeKey?: string): StoreInstance<T, A>
+  create(scopeKey?: string): StoreInstance<T, A>;
 }
 
 /**
@@ -113,34 +112,33 @@ export interface StoreHandle<T, A extends ActionsDecl<T>> {
  * erased position accepting every StoreHandle instantiation; T/A are
  * recovered per use site by conditional inference (HandleOf/BoundActions/
  * PropsStore). */
-export type StoreFactory = () => StoreHandle<any, any>
+export type StoreFactory = () => StoreHandle<any, any>;
 
 /** The register `store` option position: a shared handle or an exclusive factory. */
 // oxlint-disable-next-line typescript/no-explicit-any -- same erased-constraint position as StoreFactory (see above).
-export type StoreDecl = StoreHandle<any, any> | StoreFactory
+export type StoreDecl = StoreHandle<any, any> | StoreFactory;
 
 /** Normalize a store declaration to its handle type (factories yield their return). */
-export type HandleOf<H> = H extends () => infer R ? R : H
+export type HandleOf<H> = H extends () => infer R ? R : H;
 
 /**
  * Handle-keyed baked actions: the `actions` parameter of an inject factory
  * whose registration declared a store — the same baked callback set the
  * component receives via {@link PropsStore}.
  */
-export type BoundActions<H> = H extends StoreHandle<infer T, infer A> ? BakedActions<T, A> : never
+export type BoundActions<H> = H extends StoreHandle<infer T, infer A> ? BakedActions<T, A> : never;
 
 /**
  * The store props share, derived from the declared handle: a typed selector
  * hook plus the baked write set. Components never see the instance itself
  * (no update/set — reads via useStore, writes via the declared actions only).
  */
-export type PropsStore<H> = H extends StoreHandle<infer T, infer A>
-  ? { useStore: SnapshotSelectorHook<T>; actions: BakedActions<T, A> }
-  : object
+export type PropsStore<H> =
+  H extends StoreHandle<infer T, infer A> ? { useStore: SnapshotSelectorHook<T>; actions: BakedActions<T, A> } : object;
 
 /**
  * The defineStore contract (implementation lives beside this declaration,
  * bound to the snapshot-store engine): spec in, handle out, with T inferred
  * from `init` and the actions table constrained by T.
  */
-export type DefineStore = <T, A extends ActionsDecl<T>>(spec: StoreSpec<T, A>) => StoreHandle<T, A>
+export type DefineStore = <T, A extends ActionsDecl<T>>(spec: StoreSpec<T, A>) => StoreHandle<T, A>;

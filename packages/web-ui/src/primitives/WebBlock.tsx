@@ -1,10 +1,10 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/WebBlock.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import clsx from 'clsx'
-import { MarkdownText, type MarkdownLabels } from './markdown/MarkdownText.tsx'
-import { LinkIconMedium } from './LinkIcon.tsx'
-import css from './WebBlock.module.css'
+import clsx from "clsx";
+import { MarkdownText, type MarkdownLabels } from "./markdown/MarkdownText.tsx";
+import { LinkIconMedium } from "./LinkIcon.tsx";
+import css from "./WebBlock.module.css";
 
 /**
  * One citeable source drawn in a search card: the projection of the contract's
@@ -13,55 +13,55 @@ import css from './WebBlock.module.css'
  */
 export interface WebSourceView {
   /** The source URL; becomes a safe external link when it is http(s). */
-  url: string
+  url: string;
   /** The source title; when absent the URL's hostname labels the link. */
-  title?: string | undefined
+  title?: string | undefined;
   /** A short excerpt or summary shown under the link. */
-  snippet?: string | undefined
+  snippet?: string | undefined;
   /** Publication/crawl timestamp, a provider-supplied string shown under the link. */
-  publishedAt?: string | undefined
+  publishedAt?: string | undefined;
 }
 
 /** A `web_search` card: an optional answer over a capped citation list. */
 export interface WebSearchBlockProps {
-  kind: 'search'
+  kind: "search";
   /** Localized chrome supplied by the owning render site. */
-  labels: WebBlockLabels
+  labels: WebBlockLabels;
   /** The provider-generated answer, rendered as markdown above the sources. */
-  answer?: string | undefined
+  answer?: string | undefined;
   /** The cited sources, in provider order. */
-  sources: WebSourceView[]
+  sources: WebSourceView[];
   /** True when the tool cut the source list to its result cap. */
-  truncated: boolean
+  truncated: boolean;
   /** Extra class merged onto the wrapper (callers position; this component draws). */
-  className?: string | undefined
+  className?: string | undefined;
 }
 
 /** A `web_fetch` card: the retrieval summary for one fetched URL. */
 export interface WebFetchBlockProps {
-  kind: 'fetch'
+  kind: "fetch";
   /** Localized chrome supplied by the owning render site. */
-  labels: WebBlockLabels
+  labels: WebBlockLabels;
   /** The final URL after allowed redirects; becomes a safe external link when http(s). */
-  url: string
+  url: string;
   /** HTTP status code of the fetched response. */
-  statusCode: number
+  statusCode: number;
   /** True when the provider or the output cap cut the fetched content. */
-  truncated: boolean
+  truncated: boolean;
   /** Extra class merged onto the wrapper (callers position; this component draws). */
-  className?: string | undefined
+  className?: string | undefined;
 }
 
 /** A completed web retrieval card, discriminated by `kind`. */
-export type WebBlockProps = WebSearchBlockProps | WebFetchBlockProps
+export type WebBlockProps = WebSearchBlockProps | WebFetchBlockProps;
 
 /** Localized chrome for {@link WebBlock}. */
 export interface WebBlockLabels {
-  noResults: string
-  sourcesTruncated: string
-  http: string
-  contentTruncated: string
-  markdown: MarkdownLabels
+  noResults: string;
+  sourcesTruncated: string;
+  http: string;
+  contentTruncated: string;
+  markdown: MarkdownLabels;
 }
 
 /**
@@ -76,10 +76,10 @@ export interface WebBlockLabels {
  */
 function safeHref(url: string): string | undefined {
   try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:' ? url : undefined
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:" ? url : undefined;
   } catch {
-    return undefined
+    return undefined;
   }
 }
 
@@ -93,12 +93,12 @@ function safeHref(url: string): string | undefined {
  * @returns the label text.
  */
 function linkLabel(url: string, title: string | undefined): string {
-  if (title !== undefined && title !== '') return title
+  if (title !== undefined && title !== "") return title;
   try {
-    const { hostname } = new URL(url)
-    return hostname === '' ? url : hostname
+    const { hostname } = new URL(url);
+    return hostname === "" ? url : hostname;
   } catch {
-    return url
+    return url;
   }
 }
 
@@ -111,14 +111,14 @@ function linkLabel(url: string, title: string | undefined): string {
  * @returns the anchor or span element.
  */
 function SafeLink({ url, label, className }: { url: string; label: string; className?: string | undefined }) {
-  const href = safeHref(url)
-  if (href === undefined) return <span className={className}>{label}</span>
+  const href = safeHref(url);
+  if (href === undefined) return <span className={className}>{label}</span>;
   return (
     <a className={className} href={href} target="_blank" rel="noopener noreferrer">
       <LinkIconMedium kind="url" href={href} className={css.linkIcon} />
       {label}
     </a>
-  )
+  );
 }
 
 /**
@@ -134,14 +134,12 @@ function SourceItem({ source, ordinal }: { source: WebSourceView; ordinal: numbe
   return (
     <li className={css.source} value={ordinal}>
       <SafeLink url={source.url} label={linkLabel(source.url, source.title)} className={css.sourceLink} />
-      {source.snippet !== undefined && source.snippet !== '' && (
-        <div className={css.snippet}>{source.snippet}</div>
-      )}
-      {source.publishedAt !== undefined && source.publishedAt !== '' && (
+      {source.snippet !== undefined && source.snippet !== "" && <div className={css.snippet}>{source.snippet}</div>}
+      {source.publishedAt !== undefined && source.publishedAt !== "" && (
         <div className={css.published}>{source.publishedAt}</div>
       )}
     </li>
-  )
+  );
 }
 
 /**
@@ -154,22 +152,26 @@ function WebSearchBlock({ answer, sources, truncated, labels, className }: WebSe
   // A provider may legitimately return no answer and no sources; the chat WebRow
   // does not show the raw result content, so without this the user would see an
   // empty card. Mirror the backend's `No results found.` render text.
-  const empty = (answer === undefined || answer === '') && sources.length === 0
+  const empty = (answer === undefined || answer === "") && sources.length === 0;
   return (
     <div className={clsx(css.block, className)} data-web="search">
-      {answer !== undefined && answer !== '' && (
-        <div className={css.answer}><MarkdownText text={answer} labels={labels.markdown} /></div>
+      {answer !== undefined && answer !== "" && (
+        <div className={css.answer}>
+          <MarkdownText text={answer} labels={labels.markdown} />
+        </div>
       )}
       {empty ? (
         <div className={css.empty}>{labels.noResults}</div>
       ) : (
         <ol className={css.sources}>
-          {sources.map((source, index) => <SourceItem key={index} source={source} ordinal={index + 1} />)}
+          {sources.map((source, index) => (
+            <SourceItem key={index} source={source} ordinal={index + 1} />
+          ))}
         </ol>
       )}
       {truncated && <div className={css.truncated}>{labels.sourcesTruncated}</div>}
     </div>
-  )
+  );
 }
 
 /**
@@ -182,11 +184,13 @@ function WebFetchBlock({ url, statusCode, truncated, labels, className }: WebFet
     <div className={clsx(css.block, css.fetch, className)} data-web="fetch">
       <SafeLink url={url} label={url} className={css.fetchUrl} />
       <div className={css.fetchMeta}>
-        <span className={css.status}>{labels.http} {statusCode}</span>
+        <span className={css.status}>
+          {labels.http} {statusCode}
+        </span>
         {truncated && <span className={css.truncated}>{labels.contentTruncated}</span>}
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -195,5 +199,5 @@ function WebFetchBlock({ url, statusCode, truncated, labels, className }: WebFet
  * @returns the web card element.
  */
 export function WebBlock(props: WebBlockProps) {
-  return props.kind === 'search' ? <WebSearchBlock {...props} /> : <WebFetchBlock {...props} />
+  return props.kind === "search" ? <WebSearchBlock {...props} /> : <WebFetchBlock {...props} />;
 }

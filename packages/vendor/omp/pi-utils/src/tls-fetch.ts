@@ -10,10 +10,10 @@
  * and leaves certificate policy to Node rather than reimplementing it.
  */
 export type FetchImpl = ((input: string | URL | Request, init?: RequestInit) => Promise<Response>) & {
-	preconnect?: (url: string | URL) => void;
+  preconnect?: (url: string | URL) => void;
 };
 
 /** Returns the supplied fetch unchanged; Node owns extra-CA handling. */
 export function wrapFetchForExtraCa(fetchImpl: FetchImpl): FetchImpl {
-	return fetchImpl;
+  return fetchImpl;
 }

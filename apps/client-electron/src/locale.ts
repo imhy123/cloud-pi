@@ -6,35 +6,35 @@ import { composeTranslations, createLanguage, electronMessages, resolveLocale } 
 export { electronMessages };
 
 export interface DesktopMessages {
-	readonly aboutProduct: string;
-	readonly openApplication: string;
-	readonly quitApplication: string;
-	readonly backgroundNoticeTitle: string;
-	readonly backgroundNoticeBody: string;
-	readonly backgroundNoticeConfirm: string;
+  readonly aboutProduct: string;
+  readonly openApplication: string;
+  readonly quitApplication: string;
+  readonly backgroundNoticeTitle: string;
+  readonly backgroundNoticeBody: string;
+  readonly backgroundNoticeConfirm: string;
 }
 
 export interface DesktopLocale {
-	readonly locale: string;
-	readonly messages: DesktopMessages;
+  readonly locale: string;
+  readonly messages: DesktopMessages;
 }
 
 const offered = electronMessages.translations.map(translation => translation.locale);
 const translations = composeTranslations(electronMessages.translations);
 
 export function localeFor(tag: string): DesktopLocale {
-	const resolved = resolveLocale(tag, [Intl.DateTimeFormat().resolvedOptions().locale], offered);
-	const language = createLanguage(resolved, translations, () => {});
-	const t = electronMessages.in(language);
-	return {
-		locale: resolved,
-		messages: {
-			aboutProduct: t("aboutProduct"),
-			openApplication: t("openApplication"),
-			quitApplication: t("quitApplication"),
-			backgroundNoticeTitle: t("backgroundNoticeTitle"),
-			backgroundNoticeBody: t("backgroundNoticeBody"),
-			backgroundNoticeConfirm: t("backgroundNoticeConfirm"),
-		},
-	};
+  const resolved = resolveLocale(tag, [Intl.DateTimeFormat().resolvedOptions().locale], offered);
+  const language = createLanguage(resolved, translations, () => {});
+  const t = electronMessages.in(language);
+  return {
+    locale: resolved,
+    messages: {
+      aboutProduct: t("aboutProduct"),
+      openApplication: t("openApplication"),
+      quitApplication: t("quitApplication"),
+      backgroundNoticeTitle: t("backgroundNoticeTitle"),
+      backgroundNoticeBody: t("backgroundNoticeBody"),
+      backgroundNoticeConfirm: t("backgroundNoticeConfirm"),
+    },
+  };
 }

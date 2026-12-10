@@ -41,9 +41,13 @@
 }
 
 @media (hover: none) {
-  .button { opacity: 1; }
+  .button {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
+  .button {
+    transition: none;
+  }
 }

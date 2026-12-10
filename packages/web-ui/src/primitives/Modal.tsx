@@ -1,33 +1,30 @@
 // cloud-pi-web-ui: adapted copy of deepseek-harness packages/client/ui-primitives/src/client/Modal.tsx
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
-import { useRef } from 'react'
-import type { KeyboardEventHandler, ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import clsx from 'clsx'
-import { IconCloseOutlineRegular, IconWarningOutlineRegular } from './icons/index.tsx'
-import { useModalLayer } from './useModalLayer.ts'
-import css from './Modal.module.css'
+import { useRef } from "react";
+import type { KeyboardEventHandler, ReactNode } from "react";
+import { createPortal } from "react-dom";
+import clsx from "clsx";
+import { IconCloseOutlineRegular, IconWarningOutlineRegular } from "./icons/index.tsx";
+import { useModalLayer } from "./useModalLayer.ts";
+import css from "./Modal.module.css";
 
 interface ModalBaseProps {
-  open: boolean
-  onClose: () => void
-  title: string
-  tone?: 'warning'
-  description?: string
-  children?: ReactNode
-  footer?: ReactNode
-  className?: string
-  contentClassName?: string
-  shortcutModal?: string
-  onKeyDownCapture?: KeyboardEventHandler<HTMLDivElement>
-  backdropBlur?: boolean
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  tone?: "warning";
+  description?: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+  className?: string;
+  contentClassName?: string;
+  shortcutModal?: string;
+  onKeyDownCapture?: KeyboardEventHandler<HTMLDivElement>;
+  backdropBlur?: boolean;
 }
 
-type ModalProps = ModalBaseProps & (
-  | { headless: true; closeLabel?: never }
-  | { headless?: false; closeLabel: string }
-)
+type ModalProps = ModalBaseProps & ({ headless: true; closeLabel?: never } | { headless?: false; closeLabel: string });
 
 /**
  * Render a centered, body-portaled modal over a blurred page mask.
@@ -51,49 +48,67 @@ type ModalProps = ModalBaseProps & (
  * @returns null when closed; otherwise the overlay tree.
  */
 export function Modal({
-  open, onClose, title, closeLabel, description, children, footer, className, contentClassName,
-  onKeyDownCapture, headless = false, backdropBlur = true, shortcutModal, tone,
+  open,
+  onClose,
+  title,
+  closeLabel,
+  description,
+  children,
+  footer,
+  className,
+  contentClassName,
+  onKeyDownCapture,
+  headless = false,
+  backdropBlur = true,
+  shortcutModal,
+  tone,
 }: ModalProps) {
-  const dialog = useRef<HTMLDivElement>(null)
-  useModalLayer(dialog, open, onClose)
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalLayer(dialog, open, onClose);
 
-  if (!open) return null
+  if (!open) return null;
 
-  return createPortal((
+  return createPortal(
     <div className={css.root} role="presentation" onKeyDownCapture={onKeyDownCapture}>
-      <div className={css.mask} style={backdropBlur ? undefined : { backdropFilter: 'none' }} aria-hidden="true" onClick={onClose} />
+      <div
+        className={css.mask}
+        style={backdropBlur ? undefined : { backdropFilter: "none" }}
+        aria-hidden="true"
+        onClick={onClose}
+      />
       <div
         ref={dialog}
         tabIndex={-1}
         data-shortcut-modal={shortcutModal}
-        className={clsx(css.dialog, !headless && tone === 'warning' && css.warning, className)}
+        className={clsx(css.dialog, !headless && tone === "warning" && css.warning, className)}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        {headless
-          ? children
-          : (
-            <>
-              <div className={clsx(css.content, contentClassName)}>
-                <div className={css.header}>
-                  <h2 className={css.title}>
-                    {tone === 'warning' && <IconWarningOutlineRegular size={18} className={css.warningIcon} aria-hidden="true" />}
-                    {title}
-                  </h2>
-                  <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>
-                    <IconCloseOutlineRegular size={14} />
-                  </button>
-                </div>
-                {description !== undefined && description !== '' && (
-                  <p className={css.description}>{description}</p>
-                )}
-                {children !== undefined && <div className={css.body}>{children}</div>}
+        {headless ? (
+          children
+        ) : (
+          <>
+            <div className={clsx(css.content, contentClassName)}>
+              <div className={css.header}>
+                <h2 className={css.title}>
+                  {tone === "warning" && (
+                    <IconWarningOutlineRegular size={18} className={css.warningIcon} aria-hidden="true" />
+                  )}
+                  {title}
+                </h2>
+                <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>
+                  <IconCloseOutlineRegular size={14} />
+                </button>
               </div>
-              {footer !== undefined && <div className={css.footer}>{footer}</div>}
-            </>
-          )}
+              {description !== undefined && description !== "" && <p className={css.description}>{description}</p>}
+              {children !== undefined && <div className={css.body}>{children}</div>}
+            </div>
+            {footer !== undefined && <div className={css.footer}>{footer}</div>}
+          </>
+        )}
       </div>
-    </div>
-  ), document.body)
+    </div>,
+    document.body,
+  );
 }

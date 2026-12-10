@@ -13,18 +13,18 @@ import { globMatch } from "../src/compat/cascade";
 import { classifyModel } from "../src/compat/taxonomy";
 
 const IDS: Array<[string, string]> = [
-	["cursor", "claude-opus-4-8"],
-	["openai", "gpt-5.6-luna"],
-	["anthropic", "claude-sonnet-4-5-20250929"],
-	["google", "gemini-2.5-flash"],
-	["openrouter", "qwen3-32b"],
+  ["cursor", "claude-opus-4-8"],
+  ["openai", "gpt-5.6-luna"],
+  ["anthropic", "claude-sonnet-4-5-20250929"],
+  ["google", "gemini-2.5-flash"],
+  ["openrouter", "qwen3-32b"],
 ];
 
 const N = 100_000;
 let start = performance.now();
 for (let i = 0; i < N; i++) {
-	const [provider, id] = IDS[i % IDS.length]!;
-	classifyModel(provider, id);
+  const [provider, id] = IDS[i % IDS.length]!;
+  classifyModel(provider, id);
 }
 const memoMs = performance.now() - start;
 

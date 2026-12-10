@@ -2,9 +2,9 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Rewired internal imports and removed framework/DSH workspace dependencies.
 // See PATCHES.md.
 /** Mobile-device detection and automatic focus presentation. */
-const releases = new WeakMap<HTMLElement, () => void>()
-const navigationKeys = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
-let mobileDevice: boolean | undefined
+const releases = new WeakMap<HTMLElement, () => void>();
+const navigationKeys = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+let mobileDevice: boolean | undefined;
 
 /**
  * Identify iOS and Android phones and tablets from the current browser's device information.
@@ -13,11 +13,10 @@ let mobileDevice: boolean | undefined
  * @returns true for recognized mobile devices; false for other devices, including unrecognized UAs.
  */
 export function isMobileDevice(): boolean {
-  if (mobileDevice !== undefined) return mobileDevice
-  const { userAgent, platform, maxTouchPoints } = navigator
-  mobileDevice = /Android|iPhone|iPad|iPod/i.test(userAgent)
-    || (platform === 'MacIntel' && maxTouchPoints > 1)
-  return mobileDevice
+  if (mobileDevice !== undefined) return mobileDevice;
+  const { userAgent, platform, maxTouchPoints } = navigator;
+  mobileDevice = /Android|iPhone|iPad|iPod/i.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
+  return mobileDevice;
 }
 
 /**
@@ -28,20 +27,21 @@ export function isMobileDevice(): boolean {
  * @param options - browser focus options, including scroll preservation.
  */
 export function focusWithoutRing(element: HTMLElement, options?: FocusOptions): void {
-  releases.get(element)?.()
+  releases.get(element)?.();
   const release = (): void => {
-    element.removeAttribute('data-dsh-automatic-focus')
-    element.removeEventListener('blur', release)
-    element.removeEventListener('keydown', navigate, true)
-    releases.delete(element)
-  }
+    element.removeAttribute("data-dsh-automatic-focus");
+    element.removeEventListener("blur", release);
+    element.removeEventListener("keydown", navigate, true);
+    releases.delete(element);
+  };
   const navigate = (event: KeyboardEvent): void => {
-    if (!event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey && navigationKeys.has(event.key)) release()
-  }
-  releases.set(element, release)
-  element.setAttribute('data-dsh-automatic-focus', '')
-  element.addEventListener('blur', release)
-  element.addEventListener('keydown', navigate, true)
-  element.focus(options)
-  if (!element.matches(':focus')) release()
+    if (!event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey && navigationKeys.has(event.key))
+      release();
+  };
+  releases.set(element, release);
+  element.setAttribute("data-dsh-automatic-focus", "");
+  element.addEventListener("blur", release);
+  element.addEventListener("keydown", navigate, true);
+  element.focus(options);
+  if (!element.matches(":focus")) release();
 }

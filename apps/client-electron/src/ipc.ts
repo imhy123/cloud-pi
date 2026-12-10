@@ -4,41 +4,41 @@
 import { isAppUrl } from "./constants.ts";
 
 export interface IpcSender {
-	readonly url: string;
-	readonly isMainFrame: boolean;
+  readonly url: string;
+  readonly isMainFrame: boolean;
 }
 
 /** The only renderer trusted with privileged desktop IPC: the main frame at cloud-pi://app/. */
 export function isTrustedSender(sender: IpcSender | undefined | null): boolean {
-	if (!sender || !sender.isMainFrame) return false;
-	return isAppUrl(sender.url);
+  if (!sender || !sender.isMainFrame) return false;
+  return isAppUrl(sender.url);
 }
 
 export function assertTrustedSender(sender: IpcSender | undefined | null): void {
-	if (!isTrustedSender(sender)) throw new Error("Rejected desktop IPC from an untrusted renderer");
+  if (!isTrustedSender(sender)) throw new Error("Rejected desktop IPC from an untrusted renderer");
 }
 
 export const IPC = {
-	serverConfigGet: "cloud-pi:server-config:get",
-	serverConfigSet: "cloud-pi:server-config:set",
-	themeGet: "cloud-pi:theme:get",
-	themeSet: "cloud-pi:theme:set",
-	themeSystem: "cloud-pi:theme:system",
-	fullscreenGet: "cloud-pi:fullscreen:get",
-	fullscreenChange: "cloud-pi:fullscreen:change",
-	directoryPick: "cloud-pi:directory-pick",
-	fileOpen: "cloud-pi:file-open",
-	updateCheck: "cloud-pi:update-check",
-	updateInstall: "cloud-pi:update-install",
-	runtimeStatus: "cloud-pi:runtime:status",
-	runtimeState: "cloud-pi:runtime:state",
-	runtimeConnect: "cloud-pi:runtime:connect",
-	runtimeDisconnect: "cloud-pi:runtime:disconnect",
-	runtimeSubmit: "cloud-pi:runtime:submit",
-	runtimeAbort: "cloud-pi:runtime:abort",
-	runtimeListSessions: "cloud-pi:runtime:list-sessions",
-	runtimeNewSession: "cloud-pi:runtime:new-session",
-	runtimeResumeSession: "cloud-pi:runtime:resume-session",
-	runtimeSelectModel: "cloud-pi:runtime:select-model",
-	runtimeStateChange: "cloud-pi:runtime:state-change",
+  serverConfigGet: "cloud-pi:server-config:get",
+  serverConfigSet: "cloud-pi:server-config:set",
+  themeGet: "cloud-pi:theme:get",
+  themeSet: "cloud-pi:theme:set",
+  themeSystem: "cloud-pi:theme:system",
+  fullscreenGet: "cloud-pi:fullscreen:get",
+  fullscreenChange: "cloud-pi:fullscreen:change",
+  directoryPick: "cloud-pi:directory-pick",
+  fileOpen: "cloud-pi:file-open",
+  updateCheck: "cloud-pi:update-check",
+  updateInstall: "cloud-pi:update-install",
+  runtimeStatus: "cloud-pi:runtime:status",
+  runtimeState: "cloud-pi:runtime:state",
+  runtimeConnect: "cloud-pi:runtime:connect",
+  runtimeDisconnect: "cloud-pi:runtime:disconnect",
+  runtimeSubmit: "cloud-pi:runtime:submit",
+  runtimeAbort: "cloud-pi:runtime:abort",
+  runtimeListSessions: "cloud-pi:runtime:list-sessions",
+  runtimeNewSession: "cloud-pi:runtime:new-session",
+  runtimeResumeSession: "cloud-pi:runtime:resume-session",
+  runtimeSelectModel: "cloud-pi:runtime:select-model",
+  runtimeStateChange: "cloud-pi:runtime:state-change",
 } as const;

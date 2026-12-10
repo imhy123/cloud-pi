@@ -11,20 +11,20 @@
 export { once } from "./abortable";
 export { hashString } from "./bun-compat";
 export {
-	hexToHsv,
-	hexToOklch,
-	hexToRgb,
-	hslToHex,
-	hsvToHex,
-	hsvToRgb,
-	hueDistance,
-	oklabDistance,
-	oklchCusp,
-	oklchToHex,
-	paletteToRgb,
-	relativeLuminance,
-	rgbToHex,
-	rgbToHsv,
+  hexToHsv,
+  hexToOklch,
+  hexToRgb,
+  hslToHex,
+  hsvToHex,
+  hsvToRgb,
+  hueDistance,
+  oklabDistance,
+  oklchCusp,
+  oklchToHex,
+  paletteToRgb,
+  relativeLuminance,
+  rgbToHex,
+  rgbToHsv,
 } from "./color";
 export { getInstallId, getModelDbPath, getProjectDir, USER_AGENT, VERSION } from "./dirs";
 export { $env, $pickenv, initializeEnvironment, type EnvironmentOptions } from "./env";
@@ -33,19 +33,19 @@ export { formatAge, formatBytes, formatCount, formatDuration, formatNumber, plur
 export { isEnoent, isFsError } from "./fs-error";
 export * as logger from "./logger";
 export {
-	popLoopPhase,
-	pushLoopPhase,
-	resetLoopPhaseWindow,
-	takeLoopPhaseAttribution,
+  popLoopPhase,
+  pushLoopPhase,
+  resetLoopPhaseWindow,
+  takeLoopPhaseAttribution,
 } from "./loop-phase";
 export { LRUCache } from "./lru";
 export { sanitizeText } from "./sanitize-text";
 export { slugify } from "./slugify";
 export {
-	Database,
-	isSqliteCorruptionError,
-	openSqliteDatabaseSync,
-	type Statement,
+  Database,
+  isSqliteCorruptionError,
+  openSqliteDatabaseSync,
+  type Statement,
 } from "./sqlite";
 export { DEFAULT_TAB_WIDTH } from "./tab-spacing";
 export { removeSyncWithRetries, removeWithRetries, TempDir } from "./temp";
