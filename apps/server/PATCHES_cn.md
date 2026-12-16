@@ -1,10 +1,10 @@
 # 实现说明
 
-本应用为 cloud-pi 原创代码，通过 npm 使用 Chord、pi-ai、pi-durable 1.7.0，
+本应用为 cloud-pi 原创代码，通过 npm 使用 Chord、pi-ai、pi-durable 1.10.0，
 没有 vendor p2 或 opencode。上游 CodingTools、NodeExecutionEnv 通过 npm 依赖复用。
 
 - `chord/service.ts`：每条 WebSocket 有独立 principal 和附件所有权；关闭只释放自身租约。
-  Chord 1.7 的远程契约各自只有一组方法，路由和附件授权继续使用已验证连接的 principal。
+  Chord 1.10 的远程契约各自只有一组方法，路由和附件授权继续使用已验证连接的 principal。
 - `runtime/attachment.ts`、`runtime/manager.ts`：有界操作、显式取消、有序模型事件、
   历史分页及持久客户端绑定。
 - `main.ts`、`runtime/attachment.ts`：诊断日志写入 `<agentDir>/logs`；设置

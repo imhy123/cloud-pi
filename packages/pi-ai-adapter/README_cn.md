@@ -1,10 +1,12 @@
 # @cloud-pi/pi-ai-adapter
 
-`@cloud-pi/catalog` / `@cloud-pi/models` 与已发布的 `@earendil-works/pi-ai`（`1.7.0`）
+`@cloud-pi/catalog` / `@cloud-pi/models` 与已发布的 `@earendil-works/pi-ai`（`1.10.0`）
 运行时之间的共享执行适配层，同时服务于 `@cloud-pi/client-tui` 与 `@cloud-pi/server`。
 
 将该层独立于 `@cloud-pi/models` 之外，可以让仅需离线目录与配置管理的消费方保持零推理
 SDK 依赖，同时确保客户端与服务端复用同一套执行策略。
+
+适配层将 `google-interactions` 标为不支持，现有 Google API 的支持范围保持不变。
 
 ## 设计说明与启发来源
 

@@ -29,6 +29,7 @@ test("drift-gate tables classify all supported APIs consistently", () => {
     assert.equal(PI_AI_API_DISPOSITION[api], "supported");
   }
   assert.equal(CATALOG_API_DISPOSITION["bedrock-converse-stream"], "unsupported");
+  assert.equal(PI_AI_API_DISPOSITION["google-interactions"], "unsupported");
   assert.equal(PI_AI_API_DISPOSITION["mistral-conversations"], "unsupported");
 });
 

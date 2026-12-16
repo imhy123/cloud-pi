@@ -188,6 +188,7 @@ export const EnvMethodSchema = oneOf(
   "appendFile",
   "truncateFile",
   "flushFile",
+  "flushDir",
   "renameFile",
   "fileInfo",
   "listDir",

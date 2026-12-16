@@ -777,6 +777,9 @@ export class ElectronRuntime {
         case "flushFile":
           value = await env.flushFile(String(args.path), ctx);
           break;
+        case "flushDir":
+          value = await env.flushDir(String(args.path), ctx);
+          break;
         case "renameFile":
           value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), ctx);
           break;

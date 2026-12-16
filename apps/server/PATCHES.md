@@ -1,11 +1,11 @@
 # Implementation notes
 
 This application is original cloud-pi code using published Chord, pi-ai, and
-pi-durable 1.7.0. It is not vendored from p2 or opencode. Existing upstream
+pi-durable 1.10.0. It is not vendored from p2 or opencode. Existing upstream
 CodingTools and NodeExecutionEnv are used as npm dependencies.
 
 - `chord/service.ts`: per-WebSocket principals and attachment ownership; socket
-  closure releases only that connection's lease. Chord 1.7 uses a single
+  closure releases only that connection's lease. Chord 1.10 uses a single
   method set per remote contract. Routing and attachment authorization still
   use the principal assigned to the authenticated connection.
 - `runtime/attachment.ts`, `runtime/manager.ts`: bounded operations, explicit

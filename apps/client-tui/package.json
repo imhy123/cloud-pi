@@ -20,9 +20,9 @@
     "@cloud-pi/protocol": "0.0.1",
     "@cloud-pi/tui": "0.0.1",
     "@cloud-pi/utils": "0.0.1",
-    "@earendil-works/chord": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-durable": "1.7.0",
+    "@earendil-works/chord": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
     "ws": "^8.21.0",
     "yaml": "^2.8.1"
   },

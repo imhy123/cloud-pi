@@ -87,7 +87,7 @@ headers remain authoritative for individual files and exceptions.
 | `packages/vendor/omp/omptype` | omp `packages/omptype` | omp v18.18.7 |
 | `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
 | client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
-| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.7.0 dependencies, not vendored source |
+| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.10.0 dependencies, not vendored source |
 | Web/Electron clients | DeepSeek Harness (`dsh`) `apps/web`, `apps/desktop`, selected `packages/client/*` | dsh `v0.2.3-alpha.4`; no Cordis runtime; consumes `@cloud-pi/protocol` directly |
 
 Partner distributions (server, CLI, Electron, future mobile) must remain

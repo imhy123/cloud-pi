@@ -37,7 +37,7 @@
   "dependencies": {
     "@cloud-pi/common": "0.0.1",
     "@cloud-pi/protocol": "0.0.1",
-    "@earendil-works/chord": "1.7.0",
+    "@earendil-works/chord": "1.10.0",
     "@shikijs/langs": "^4.4.3",
     "anser": "^2.3.5",
     "clsx": "^2.0.0",

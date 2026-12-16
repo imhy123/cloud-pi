@@ -1,12 +1,14 @@
 # @cloud-pi/pi-ai-adapter
 
 Shared execution bridge between `@cloud-pi/catalog` / `@cloud-pi/models` and the
-published `@earendil-works/pi-ai` (`1.7.0`) runtime, used by both
+published `@earendil-works/pi-ai` (`1.10.0`) runtime, used by both
 `@cloud-pi/client-tui` and `@cloud-pi/server`.
 
 Keeping this layer separate from `@cloud-pi/models` allows offline catalog and
 configuration consumers to stay free of inference SDK dependencies while sharing
 one consistent execution policy across client and server processes.
+
+The adapter marks `google-interactions` as unsupported. Existing Google API support is unchanged.
 
 ## Design notes & inspiration
 

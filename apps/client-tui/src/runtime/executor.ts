@@ -511,6 +511,9 @@ export class ClientExecutor {
       case "flushFile":
         value = await env.flushFile(String(args.path), context);
         break;
+      case "flushDir":
+        value = await env.flushDir(String(args.path), context);
+        break;
       case "renameFile":
         value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), context);
         break;

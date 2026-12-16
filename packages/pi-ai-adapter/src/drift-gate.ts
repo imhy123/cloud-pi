@@ -33,6 +33,7 @@ export const PI_AI_API_DISPOSITION = {
   "anthropic-messages": "supported",
   "google-generative-ai": "supported",
   "google-vertex": "supported",
+  "google-interactions": "unsupported",
   "mistral-conversations": "unsupported",
   "openai-codex-responses": "unsupported",
   "bedrock-converse-stream": "unsupported",

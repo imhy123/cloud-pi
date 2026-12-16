@@ -129,6 +129,7 @@ test("runtime commands and replies share symmetric command names and env allowli
   );
   const envMethod = commandSchema.anyOf[1].properties.payload.properties.method;
   assert.ok(envMethod.anyOf?.some(entry => entry.const === "readTextFile"));
+  assert.ok(envMethod.anyOf?.some(entry => entry.const === "flushDir"));
   assert.ok(!envMethod.anyOf?.some(entry => entry.const === "eval"));
 
   const replySchema = RuntimeReplySchema as unknown as {

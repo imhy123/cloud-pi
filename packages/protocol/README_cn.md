@@ -1,6 +1,6 @@
 # @cloud-pi/protocol
 
-cloud-pi 客户端（`tui`、`electron`、`web`、`headless`）与持久化服务端共享的带版本号、对等式 `command` / `reply` 协议与 Chord RPC 合约。包版本 `0.0.1`，`PROTOCOL_VERSION = 1`，Chord `1.7.0`。
+cloud-pi 客户端（`tui`、`electron`、`web`、`headless`）与持久化服务端共享的带版本号、对等式 `command` / `reply` 协议与 Chord RPC 合约。包版本 `0.0.1`，`PROTOCOL_VERSION = 1`，Chord `1.10.0`。
 
 ## 模块结构
 

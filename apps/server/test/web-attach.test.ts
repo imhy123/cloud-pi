@@ -270,6 +270,26 @@ test("electron attachment declaring model.invoke and env.invoke routes models an
 
   // Tool execution dispatches env.invoke to the Electron client rather than running on the server.
   const env = manager.envFor(manager.active!.conversation.id, directory);
+  const { attachmentId, epoch } = reply.payload;
+  const flush = env.flushDir("work", BACKGROUND_CONTEXT);
+  const { commands } = await manager.next(attachmentId, epoch, 1_000, 1);
+  const command = commands[0];
+  assert.ok(command && command.command === "env.invoke");
+  assert.equal(command.payload.method, "flushDir");
+  assert.deepEqual(command.payload.args, { path: "work" });
+  manager.push(attachmentId, epoch, [
+    {
+      version: PROTOCOL_VERSION,
+      kind: "reply",
+      command: "env.invoke",
+      requestId: command.requestId,
+      sender: "client",
+      final: true,
+      payload: { phase: "result", result: { ok: true } },
+    },
+  ]);
+  assert.equal((await flush).ok, true);
+
   const execPromise = env.exec("echo hi", {}, BACKGROUND_CONTEXT);
   const next = await manager.next(reply.payload.attachmentId, reply.payload.epoch, 1_000, 1);
   assert.equal(next.commands.length, 1);

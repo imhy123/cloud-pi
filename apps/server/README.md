@@ -2,6 +2,17 @@
 
 Cloud-pi durable agent server exposing authenticated Chord RPC (`/chord`), health checks (`/health`), browser WebSocket ticket bootstrap (`/auth/ws-ticket`), and optional static Web UI hosting (`/ui/`).
 
+## Upgrading from pi-durable 1.7.0
+
+Stop the server and back up the entire agent directory, including `server.sqlite`.
+On first open, pi-durable migrates SQLite data to schema v3. To roll back, stop
+the server and restore the pre-upgrade backup.
+
+The Chord link protocol moves from v2 to v5 and requires matching peers.
+Update the server, TUI, headless, Electron and Web builds together and reload
+open browser tabs. The cloud-pi envelope stays at version 1. Clients now
+handle `flushDir` through `env.invoke` to persist workspace directory entries.
+
 ## Quick start
 
 ```sh

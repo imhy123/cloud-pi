@@ -2,6 +2,16 @@
 
 cloud-pi 持久化 Agent 服务端，提供鉴权 Chord RPC（`/chord`）、健康检查（`/health`）、浏览器 WebSocket ticket 换取（`/auth/ws-ticket`）以及可选的内置静态 Web UI 托管（`/ui/`）。
 
+## 从 pi-durable 1.7.0 升级
+
+先停止服务端并备份整个 agent 目录（含 `server.sqlite`）。首次打开时，
+pi-durable 会自动将 SQLite 数据迁移到 schema v3。回滚时应停服并恢复升级前的备份。
+
+Chord 链路协议从 v2 升至 v5，握手要求版本一致。请同时更新服务端、
+TUI、headless、Electron 和 Web 构建产物，并刷新已打开的浏览器页面。
+cloud-pi 的消息封装版本仍为 1。客户端通过 `env.invoke` 执行新增的
+`flushDir`，将工作区目录项刷入磁盘。
+
 ## 快速启动
 
 ```sh

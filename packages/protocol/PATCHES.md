@@ -1,7 +1,7 @@
 # Implementation notes
 
 This package contains original cloud-pi protocol schemas and Chord contracts
-using published Chord 1.7.0; there is no vendored upstream baseline.
+using published Chord 1.10.0; there is no vendored upstream baseline.
 `SOURCES.json` inventories original files.
 
 - All protocol messages are unified into two peer-symmetric kinds

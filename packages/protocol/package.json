@@ -34,7 +34,7 @@
     "audit:upstream": "node scripts/provenance.mjs"
   },
   "dependencies": {
-    "@earendil-works/chord": "1.7.0"
+    "@earendil-works/chord": "1.10.0"
   },
   "devDependencies": {
     "tsup": "^9.0.0"

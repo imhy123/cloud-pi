@@ -248,6 +248,9 @@ export class RemoteExecutionEnv implements ExecutionEnv {
   async flushFile(path: string, _context: Context): Promise<Result<void, FileError>> {
     return this.fileResult("flushFile", { path }, _context);
   }
+  async flushDir(path: string, _context: Context): Promise<Result<void, FileError>> {
+    return this.fileResult("flushDir", { path }, _context);
+  }
   async renameFile(sourcePath: string, destinationPath: string, _context: Context): Promise<Result<void, FileError>> {
     return this.fileResult("renameFile", { sourcePath, destinationPath }, _context);
   }

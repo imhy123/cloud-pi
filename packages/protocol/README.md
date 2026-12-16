@@ -3,7 +3,7 @@
 Versioned, peer-symmetric `command` / `reply` protocol schemas and Chord RPC
 contracts shared by cloud-pi clients (`tui`, `electron`, `web`, `headless`) and
 the durable server. Package version `0.0.1`, `PROTOCOL_VERSION = 1`, Chord
-`1.7.0`.
+`1.10.0`.
 
 ## Structure
 
