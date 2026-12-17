@@ -73,26 +73,34 @@ console.log(inLanguage(language, () => t("chat.youSaid", "hi")));
 
 ## Consumption
 
-The package exposes TypeScript source (`exports` points at `src/index.ts`), so a
-client needs no build step:
+Build the ESM + `.d.ts` output under `dist/` (platform-neutral, no `node:` imports):
+
+```sh
+npm run build -w @cloud-pi/common
+npm run test:dist -w @cloud-pi/common
+```
+
+Workspace packages declare the dependency in `package.json`:
 
 ```jsonc
-// apps/<client>/package.json
+// packages/<pkg>/package.json or apps/<client>/package.json
 "dependencies": { "@cloud-pi/common": "0.0.1" }
 ```
 
 ```jsonc
 // tsconfig.base.json
-"paths": { "@cloud-pi/common": ["packages/common/src/index.ts"] }
+"paths": { "@cloud-pi/common": ["./packages/common/src/index.ts"] }
 ```
 
 Keep `@cloud-pi/tui` locale-agnostic: locale and catalogs belong to the clients,
 so the library's output never drifts with the host's environment.
 
-Internal imports carry `.ts` extensions, so the package also loads in plain
-Node 24 (native type stripping) without a bundler. A TypeScript consumer needs
-`allowImportingTsExtensions` in its compiler options; `tsconfig.base.json`
-already sets it, together with the `@cloud-pi/common` path mapping.
+Internal imports carry `.ts` extensions, so tests and source-mode loaders also
+load the source tree directly in plain Node 24 without a bundler. A TypeScript
+consumer resolving source paths needs `allowImportingTsExtensions` in its
+compiler options; `tsconfig.base.json` already sets it, together with the
+`@cloud-pi/common` path mapping. Built consumers load `dist/index.js` via
+`exports`.
 
 `npm install` links the workspace (`node_modules/@cloud-pi/common`), which is what
 makes the bare specifier resolve at runtime.

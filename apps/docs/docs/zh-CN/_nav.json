@@ -1,0 +1,12 @@
+[
+  {
+    "text": "指南",
+    "link": "/guide/getting-started",
+    "activeMatch": "^/zh-CN/guide/"
+  },
+  {
+    "text": "参考",
+    "link": "/reference/protocol",
+    "activeMatch": "^/zh-CN/reference/"
+  }
+]

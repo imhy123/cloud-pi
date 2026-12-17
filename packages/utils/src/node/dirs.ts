@@ -1,8 +1,8 @@
 // cloud-pi: new file. Application directories with an explicit agent-root override.
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { APP_NAME } from "@cloud-pi/common";
 
-export const APP_NAME = "cloud-pi";
 export const CONFIG_DIR_NAME = `.${APP_NAME}`;
 
 export interface DirectoryOptions {

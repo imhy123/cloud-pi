@@ -2,16 +2,16 @@
 pageType: home
 
 hero:
-  name: cloud-pi
+  name: Cloud-Pi
   text: 核心在云端、多端协同的编码 Agent
   tagline: pi-durable 内核与持久化记录运行在云端，TUI、Electron 与 Web 瘦客户端随处接入并无缝交接。
   actions:
     - theme: brand
       text: 快速开始
-      link: /zh/guide/getting-started
+      link: /zh-CN/guide/getting-started
     - theme: alt
       text: 架构设计
-      link: /zh/guide/architecture
+      link: /zh-CN/guide/architecture
 
 features:
   - title: 云端持久化内核

@@ -13,7 +13,7 @@ describe("brand and theme", () => {
     const markup = renderToStaticMarkup(
       <CloudPiWordmark productName={brand.productName} partnerName={brand.partnerName} />,
     );
-    expect(markup).toContain("cloud-pi");
+    expect(markup).toContain(DEFAULT_BRAND_CONFIG.productName);
     expect(markup).toContain("Acme");
   });
 

@@ -36,6 +36,9 @@ export default defineConfig([
     dts: false,
     clean: false,
     sourcemap: true,
-    deps: { neverBundle: ["electron"] },
+    deps: {
+      neverBundle: ["electron"],
+      alwaysBundle: [/^@cloud-pi\//],
+    },
   },
 ]);

@@ -11,8 +11,9 @@ upstream identity so retained `@oh-my-pi/pi-utils` imports resolve unchanged.
   closure. The curated `src/index.ts` exports only retained modules.
 - Bun removal: `src/bun-compat.ts` supplies the small Bun surface the retained
   sources use. No global Bun shim is required by built output.
-- Identity: `APP_NAME`/config root are `cloud-pi` / `~/.cloud-pi`; `VERSION` and
-  `USER_AGENT` keep the upstream package version so TUI behavior is unchanged.
+- Identity: `APP_NAME`/config root are `cloud-pi` / `~/.cloud-pi` and `APP_URL` is
+  `https://cloud-pi.com/`; `VERSION` and `USER_AGENT` keep the upstream package
+  version so TUI behavior is unchanged.
 
 Build (workspace order): `npm run build -w @oh-my-pi/pi-utils`.
 Tests: `npm run test -w @oh-my-pi/pi-utils`.
@@ -39,9 +40,9 @@ Application CLIs use the independent `@cloud-pi/utils/node` bootstrap and direct
 policy. Catalog imports never initialize the environment; its maintenance generation
 CLI explicitly calls this bootstrap.
 
-TODO: Review the retained upstream `APP_URL` (`https://omp.sh/`), utility
-`VERSION`, and `USER_AGENT` (`omp/<version>`) before changing gateway attribution
-or provider compatibility. Application paths, labels, and log filenames use `APP_NAME`.
+TODO: Review the retained upstream utility `VERSION` and `USER_AGENT`
+(`omp/<version>`) before changing provider compatibility. Application paths,
+labels, and log filenames use `APP_NAME`.
 
 SQLite defaults to the host busy timeout (1s headless / 5s interactive).
 `openSqliteDatabaseSync` retries transient BUSY/LOCKED failures at most four

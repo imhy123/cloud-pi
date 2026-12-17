@@ -14,7 +14,6 @@ export {
   withClientConfigLock,
 } from "./client-config.ts";
 export {
-  APP_NAME,
   CONFIG_DIR_NAME,
   getConfigRootDir,
   getClientDir,

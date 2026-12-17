@@ -32,6 +32,10 @@ demo/
 *.log
 .DS_Store
 
+# VS Code
+.vscode/*
+!.vscode/launch.json
+
 # generated script bundles
 **/dist-scripts/
 

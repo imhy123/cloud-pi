@@ -2,13 +2,14 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Exposes only the cloud-pi bridge under contextIsolation.
 // See PATCHES.md.
 import { contextBridge, ipcRenderer } from "electron";
+import { DEFAULT_BRAND_CONFIG } from "@cloud-pi/common";
 import { IPC } from "./ipc.ts";
 
 const env = typeof process === "undefined" ? {} : process.env;
 const brand = {
-  productName: "cloud-pi",
-  appId: env.CLOUD_PI_APP_ID ?? "com.cloud-pi.app",
-  scheme: "cloud-pi",
+  productName: DEFAULT_BRAND_CONFIG.productName,
+  appId: env.CLOUD_PI_APP_ID ?? DEFAULT_BRAND_CONFIG.appId,
+  scheme: DEFAULT_BRAND_CONFIG.scheme,
   ...(env.CLOUD_PI_PARTNER_NAME ? { partnerName: env.CLOUD_PI_PARTNER_NAME } : {}),
 };
 

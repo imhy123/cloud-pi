@@ -3,13 +3,14 @@
 // inlined as WORDMARK_ART below; its file loader, @directives and the flat
 // "text" color mode are dropped, and version/partner/tip became constructor
 // options.
+import { APP_NAME_DISPLAY, DOMAIN_CLOUD_PI } from "@cloud-pi/common";
 import { type Component, TERMINAL, theme, visibleWidth } from "@cloud-pi/tui";
 
 /** Fallback shown when the terminal is too narrow for the pixel wordmark. */
-const APP_NAME = "Cloud-Pi";
+const APP_NAME = APP_NAME_DISPLAY;
 
 /** Homepage shown beside the version, in plain text. */
-const HOMEPAGE = "cloud-pi.com";
+const HOMEPAGE = DOMAIN_CLOUD_PI;
 
 /** Leading label of a tip; omp paints it with `customMessageLabel` and the rest `muted`. */
 const DEFAULT_TIP_LABEL = "Tip: ";

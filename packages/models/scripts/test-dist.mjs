@@ -40,6 +40,7 @@ function walk(dir) {
 
 try {
   copyPackage(packageDir, "@cloud-pi/models");
+  copyPackage(path.join(repoRoot, "packages/common"), "@cloud-pi/common");
   copyPackage(path.join(repoRoot, "packages/utils"), "@cloud-pi/utils");
   copyPackage(path.join(repoRoot, "packages/catalog"), "@cloud-pi/catalog");
   copyPackage(path.join(repoRoot, "packages/vendor/omp/pi-utils"), "@oh-my-pi/pi-utils");

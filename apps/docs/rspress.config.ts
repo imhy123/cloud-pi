@@ -3,23 +3,31 @@ import { defineConfig } from "@rspress/core";
 export default defineConfig({
   root: "docs",
   outDir: "dist",
-  title: "cloud-pi",
+  title: "Cloud-Pi",
   description: "A team- and device-shared coding agent whose core runs in the cloud.",
   lang: "en",
   locales: [
     {
       lang: "en",
       label: "English",
-      title: "cloud-pi",
+      title: "Cloud-Pi",
       description: "A team- and device-shared coding agent whose core runs in the cloud.",
     },
     {
-      lang: "zh",
-      label: "简体中文",
-      title: "cloud-pi",
+      lang: "zh-CN",
+      label: "中文(简体)",
+      title: "Cloud-Pi",
       description: "核心运行在云端、支持多端与团队协作的编码 Agent。",
     },
   ],
+  i18nSource(source) {
+    for (const translations of Object.values(source)) {
+      if (!translations["zh-CN"] && translations.zh) {
+        translations["zh-CN"] = translations.zh;
+      }
+    }
+    return source;
+  },
   search: {
     mode: "local",
     versioned: true,

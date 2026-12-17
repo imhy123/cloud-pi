@@ -1,5 +1,5 @@
 // cloud-pi-vendor: adapted copy of oh-my-pi packages/utils/src/dirs.ts
-// (commit e325ffc73ab8; v18.18.7). Node manifest import, cloud-pi paths/labels/log names and identity TODOs, and a local Windows path shim.
+// (commit e325ffc73ab8; v18.18.7). Node manifest import, cloud-pi paths/labels/URL/log names and remaining identity TODOs, and a local Windows path shim.
 // See PATCHES.md.
 /**
  * Centralized path helpers for cloud-pi config directories.
@@ -25,12 +25,11 @@ import { isBunTestRuntime } from "./test-runtime";
 
 const { engines, version } = pkg;
 
-/** App name (e.g. "cloud-pi") */
+/** App name */
 export const APP_NAME: string = "cloud-pi";
 
 /** Public homepage that inference gateways (OpenRouter, Vercel AI Gateway) credit cloud-pi traffic to. */
-// TODO(cloud-pi): Review the upstream gateway attribution domain before changing it.
-export const APP_URL: string = "https://omp.sh/";
+export const APP_URL: string = "https://cloud-pi.com/";
 
 /** Config directory name (e.g. ".cloud-pi") */
 export const CONFIG_DIR_NAME: string = `.${APP_NAME}`;

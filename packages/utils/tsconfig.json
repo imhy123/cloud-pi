@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "paths": {
+      "@cloud-pi/common": ["../common/src/index.ts"],
       "@oh-my-pi/pi-utils": ["../vendor/omp/pi-utils/src/index.ts"],
       "@oh-my-pi/pi-utils/*": ["../vendor/omp/pi-utils/src/*"]
     }

@@ -119,7 +119,7 @@
 			"source": "packages/utils/src/dirs.ts",
 			"commit": "e325ffc73ab86e03bdd20a91b77d8e2b3964c906",
 			"upstreamSha256": "f5bb52b0d3c28d418138bc90d5df6cc64b02938f89d87c9dc2055fe2b55c40c6",
-			"changes": "Node manifest import, cloud-pi paths/labels/log names and identity TODOs, and a local Windows path shim."
+			"changes": "Node manifest import, cloud-pi paths/labels/URL/log names and remaining identity TODOs, and a local Windows path shim."
 		},
 		{
 			"file": "src/env.ts",

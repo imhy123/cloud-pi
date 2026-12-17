@@ -2,7 +2,7 @@
 pageType: home
 
 hero:
-  name: cloud-pi
+  name: Cloud-Pi
   text: Cloud-core coding agent across every device
   tagline: Durable agent loop and transcript in the cloud; thin TUI, Electron, and Web clients locally.
   actions:

@@ -29,6 +29,7 @@ const packageEntries = {
 // Mirrors the aliases in tsup.config.ts.
 // Workspace packages that source-mode apps (the client) load without a build.
 const workspaceEntries = {
+  "@cloud-pi/common": path.resolve(root, "../common/src"),
   "@cloud-pi/utils": path.resolve(root, "../utils/src"),
   "@cloud-pi/models": path.resolve(root, "../models/src"),
   "@cloud-pi/catalog": path.resolve(root, "../catalog/src"),
@@ -119,6 +120,14 @@ export function load(url, context, nextLoad) {
       module: ts.ModuleKind.ESNext,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       isolatedModules: true,
+      // Inline source maps let debuggers (js-debug attach) and stack traces
+      // (`node --enable-source-maps`) resolve the original .ts lines: type
+      // stripping shifts line numbers, which misplaces breakpoints by the
+      // per-file delta otherwise. `inlineSourceMap` appends the base64 data-URL
+      // comment TS itself emits; `sourceMap: true` would instead reference a
+      // sibling .js.map file that never exists at runtime.
+      inlineSourceMap: true,
+      inlineSources: true,
     },
   });
   return { format: "module", source: outputText, shortCircuit: true };

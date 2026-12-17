@@ -7,8 +7,9 @@ records the exact per-file hash and kind.
 - `index.ts`: curated facade over the TUI + catalog closure instead of the full
   upstream barrel.
 - `dirs.ts`: package manifest read through the default JSON binding; `APP_NAME`
-  and the default config root are `cloud-pi` / `.cloud-pi`; the Windows path
-  helper is local (`natives-path.ts`) instead of `@oh-my-pi/pi-natives`.
+  and the default config root are `cloud-pi` / `.cloud-pi`, and `APP_URL` is
+  set to `https://cloud-pi.com/`; the Windows path helper is local
+  (`natives-path.ts`) instead of `@oh-my-pi/pi-natives`.
 - `logger.ts`: rotating logs default to `APP_NAME` (`cloud-pi`), matching
   `dirs.ts:getLogPath()`. Host transports can set a filename prefix for both
   writing and retention. Scheduled scans merge pending prefixes by directory
@@ -58,6 +59,6 @@ replacing `Bun.hash` with deterministic SHA-256 prefixes.
   (`getAgentDir()`), with `cwd`, `home`, `configDir`, and `agentDir` overrides.
   Client/agent role splitting belongs to application utilities, not this vendor.
   Tests cover import purity, precedence, explicit agent paths, and idempotence.
-- `dirs.ts` retains cloud-pi default paths, comments, labels, and log names to
+- `dirs.ts` retains cloud-pi default paths, comments, labels, URL, and log names to
   isolate migrated libraries from omp installations. Upstream environment/profile
-  resolution remains intact. Version, User-Agent and attribution-domain TODOs remain.
+  resolution remains intact. Version and User-Agent TODOs remain.

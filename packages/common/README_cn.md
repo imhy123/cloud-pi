@@ -68,24 +68,32 @@ console.log(inLanguage(language, () => t("chat.youSaid", "hi")));
 
 ## 使用
 
-包直接暴露 TypeScript 源码（`exports` 指向 `src/index.ts`），客户端无需构建步骤：
+构建输出为平台无关的 ESM 与 `.d.ts`（位于 `dist/`，不含 `node:` 导入）：
+
+```sh
+npm run build -w @cloud-pi/common
+npm run test:dist -w @cloud-pi/common
+```
+
+workspace 包在 `package.json` 中声明依赖：
 
 ```jsonc
-// apps/<client>/package.json
+// packages/<pkg>/package.json 或 apps/<client>/package.json
 "dependencies": { "@cloud-pi/common": "0.0.1" }
 ```
 
 ```jsonc
 // tsconfig.base.json
-"paths": { "@cloud-pi/common": ["packages/common/src/index.ts"] }
+"paths": { "@cloud-pi/common": ["./packages/common/src/index.ts"] }
 ```
 
 保持 `@cloud-pi/tui` 与 locale 无关：locale 与 catalog 属于客户端，这样库的输出不会
 随宿主环境漂移。
 
-包内相对导入带 `.ts` 后缀，因此在不使用打包器时也能在纯 Node 24（原生类型擦除）中
-加载。TypeScript 使用方需要在编译选项里开启 `allowImportingTsExtensions`；
-`tsconfig.base.json` 已开启，并同时配置了 `@cloud-pi/common` 的路径映射。
+包内相对导入带 `.ts` 后缀，因此测试与源码运行 loader 也能直接在 Node 24 下加载源码。
+通过源码路径解析的 TypeScript 使用方需要在编译选项里开启
+`allowImportingTsExtensions`；`tsconfig.base.json` 已开启，并同时配置了
+`@cloud-pi/common` 的路径映射。已构建产物在运行时通过 `exports` 加载 `dist/index.js`。
 
 `npm install` 会链接 workspace（`node_modules/@cloud-pi/common`），这是裸包名在运行时
 能够解析的前提。

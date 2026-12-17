@@ -1,5 +1,8 @@
 // cloud-pi-web-ui: new file. Brand wordmark that keeps cloud-pi primary and renders an optional partner badge.
 // See PATCHES.md.
+
+import { APP_NAME_DISPLAY } from "@cloud-pi/common";
+
 export interface CloudPiWordmarkProps {
   readonly size?: number;
   readonly productName?: string;
@@ -10,7 +13,7 @@ export interface CloudPiWordmarkProps {
 
 export function CloudPiWordmark({
   size = 24,
-  productName = "cloud-pi",
+  productName = APP_NAME_DISPLAY,
   partnerName,
   className,
   includeMark = true,

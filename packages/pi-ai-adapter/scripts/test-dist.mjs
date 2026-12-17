@@ -43,6 +43,13 @@ try {
     path.join(repoRoot, "packages/utils/package.json"),
     path.join(temp, "node_modules/@cloud-pi/utils/package.json"),
   );
+  cpSync(path.join(repoRoot, "packages/common/dist"), path.join(temp, "node_modules/@cloud-pi/common/dist"), {
+    recursive: true,
+  });
+  cpSync(
+    path.join(repoRoot, "packages/common/package.json"),
+    path.join(temp, "node_modules/@cloud-pi/common/package.json"),
+  );
   writeFileSync(path.join(temp, "package.json"), JSON.stringify({ type: "module", private: true }));
   const smoke = `
 		import assert from "node:assert/strict";

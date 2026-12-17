@@ -1,6 +1,8 @@
 // cloud-pi-common: new file. Zero-fork brand configuration shared by web, desktop, and server surfaces.
 // See PATCHES.md.
 
+import { APP_NAME, APP_NAME_DISPLAY } from "./constants.ts";
+
 export interface BrandTheme {
   readonly mode?: "light" | "dark" | "system";
   readonly tokens?: Readonly<Record<string, string>>;
@@ -25,9 +27,9 @@ export interface BrandConfig {
 }
 
 export const DEFAULT_BRAND_CONFIG: BrandConfig = {
-  productName: "cloud-pi",
+  productName: APP_NAME_DISPLAY,
   appId: "com.cloud-pi.app",
-  scheme: "cloud-pi",
+  scheme: APP_NAME,
 };
 
 /** Merge a distribution manifest over cloud-pi defaults without letting an empty optional field erase it. */

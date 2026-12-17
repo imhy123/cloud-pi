@@ -6,8 +6,8 @@
 
 - `index.ts`：针对 TUI + catalog 闭包的精简入口，而非完整上游 barrel。
 - `dirs.ts`：通过默认 JSON 绑定读取包清单；`APP_NAME` 与默认配置根改为
-  `cloud-pi` / `.cloud-pi`；Windows 路径辅助改为本地 `natives-path.ts`，
-  不再依赖 `@oh-my-pi/pi-natives`。
+  `cloud-pi` / `.cloud-pi`，`APP_URL` 改为 `https://cloud-pi.com/`；Windows 路径
+  辅助改为本地 `natives-path.ts`，不再依赖 `@oh-my-pi/pi-natives`。
 - `logger.ts`：滚动日志默认使用 `APP_NAME`（`cloud-pi`），与
   `dirs.ts:getLogPath()` 保持一致。宿主可设置写入和清理共用的文件名前缀。
   待执行的扫描按目录合并前缀，清理时按前缀、PID 和本地日期对文件分组。
@@ -48,5 +48,5 @@
 - `env.ts` 保留显式初始化、上游 agent dotenv 来源（`getAgentDir()`），
   以及 `cwd`、`home`、`configDir`、`agentDir` 覆盖。client/agent 角色分流由
   应用工具负责，不加入 vendor。测试覆盖导入纯净性、优先级、agent 路径和幂等性。
-- `dirs.ts` 保留 cloud-pi 默认路径、注释、名称和日志名，隔离迁移库与 omp 安装；
-  上游环境变量/profile 解析不变。保留版本、User-Agent、归属域名 TODO。
+- `dirs.ts` 保留 cloud-pi 默认路径、注释、名称、URL 和日志名，隔离迁移库与 omp
+  安装；上游环境变量/profile 解析不变。保留版本与 User-Agent TODO。
