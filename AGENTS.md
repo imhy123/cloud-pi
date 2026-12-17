@@ -28,6 +28,7 @@ research-phase part of cloud-pi.
   reserved for migrated TUI/catalog/models code, not direct application imports.
 - `apps/client-web` — `@cloud-pi/client-web`, the Vite React SPA.
 - `apps/client-electron` — `@cloud-pi/client-electron`, the Electron client shell (with shared `~/.cloud-pi/client` config and local tool/LLM runtime).
+- `apps/docs` — `@cloud-pi/docs`, the Rspress static bilingual documentation site (deployed to Cloudflare Pages).
 - `apps/*` — workspace applications.
 - `demo/` — research demos, outside the npm workspaces.
 
@@ -133,6 +134,9 @@ npm run test:format   # verify SOURCES.json verbatim exclusion rules
 npm run typecheck   # typecheck every workspace package
 npm run test        # test every workspace package
 npm run verify      # typecheck + build + tests + distribution smoke tests
+npm run docs:dev    # start local Rspress docs server
+npm run docs:build  # build static docs site into apps/docs/dist
+npm run docs:preview # preview built static docs site
 ```
 
 The root `build` builds migrated libraries in dependency order; `test:dist`

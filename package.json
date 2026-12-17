@@ -26,7 +26,10 @@
     "server": "npm run start -w @cloud-pi/server --",
     "test:provenance": "node --test scripts/provenance-lib.test.mjs",
     "client:web": "npm run dev -w @cloud-pi/client-web",
-    "client:electron": "npm run start -w @cloud-pi/client-electron"
+    "client:electron": "npm run start -w @cloud-pi/client-electron",
+    "docs:dev": "npm run dev -w @cloud-pi/docs",
+    "docs:build": "npm run build -w @cloud-pi/docs",
+    "docs:preview": "npm run preview -w @cloud-pi/docs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
