@@ -76,7 +76,7 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
 
 `connection/`、`runtime/`、`models/`、`chat/` 下的 cloud-pi 新模块实现连接级取消、
 有界有序的结果确认、稳定执行身份、无密钥/禁自动鉴权以及明确的 compat 转换。
-它们通过 npm 使用 Chord/pi-ai/pi-durable 1.5.2，没有复制 p2 UI 代码。
+它们通过 npm 使用 Chord/pi-ai/pi-durable 1.10.0，没有复制 p2 UI 代码。
 历史分页、已提交 LiveDoc 展示及结果不确定输入的 requestId 由客户端 controller 管理；
 身份通过完整临时文件的独占链接发布。`test/runtime-regressions.test.ts` 覆盖这些边界。
 服务端持有 durable CodingTools 包装，实际副作用通过客户端 NodeExecutionEnv 执行。
@@ -93,7 +93,7 @@ fixture URL 覆盖，验证 thinking、工具调用、推理内容回放及省�
 
 ### 持久化消息 ID 规范化
 
-pi-durable 1.5.2 将消息 ID 序列化为数字。客户端在展示边界将其转换为字符串键，
+pi-durable 1.10.0 将消息 ID 序列化为数字。客户端在展示边界将其转换为字符串键，
 不能丢弃数字 ID，否则只有临时 LiveDoc 内容能显示，并在生成结束后消失。
 控制器回归测试现使用数字 ID，验证部分输出转为正式记录后仍保留；
 真实 Chord/pi-durable 集成测试还验证两轮用户提问与回答均能持续展示。

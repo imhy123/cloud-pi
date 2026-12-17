@@ -405,6 +405,13 @@ test("Electron executes reader handles and streams exec output through Chord", {
     const listFilesRes = await env.listFiles(directory, undefined, context);
     assert.equal(listFilesRes.ok, false);
     if (!listFilesRes.ok) assert.equal(listFilesRes.error.code, "not_supported");
+
+    // 6. flushDir succeeds on directories and reports not_directory on regular files
+    const flushDirRes = await env.flushDir(directory, context);
+    assert.equal(flushDirRes.ok, true);
+    const flushFileAsDirRes = await env.flushDir(samplePath, context);
+    assert.equal(flushFileAsDirRes.ok, false);
+    if (!flushFileAsDirRes.ok) assert.equal(flushFileAsDirRes.error.code, "not_directory");
   } finally {
     await runtime.dispose();
     await http.close();
@@ -561,4 +568,39 @@ test("TUI controller retains both turns after committed numeric entries replace 
     }
   }
   assert.equal(controller.state.entries.filter(entry => entry.kind === "live").length, 0);
+});
+
+test("ClientExecutor executes flushDir on directories and reports not_directory on files", async t => {
+  const { manager, directory } = await fixture(t);
+  const samplePath = join(directory, "sample.txt");
+  await writeFile(samplePath, "hello");
+  const runtime = {
+    attach: (args: any) => manager.attach(args),
+    next: (args: any) => manager.next(args.attachmentId, args.epoch, args.maxWaitMs, args.maxOperations),
+    push: (args: any) => Promise.resolve(manager.push(args.attachmentId, args.epoch, args.replies)),
+    detach: (args: any) => Promise.resolve(manager.detach(args.attachmentId, args.epoch, args.reason)),
+  };
+  const executor = new ClientExecutor({
+    runtime,
+    conversation: {} as never,
+    registry: {} as never,
+    selection: {
+      ...model,
+      model: { ...model, id: "m", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+      descriptor: model,
+    } as never,
+    workspacePath: directory,
+    clientId: "client-a",
+  });
+  await executor.start();
+  try {
+    const env = manager.envFor(Number(executor.attachment!.payload.conversationId) as any, directory);
+    const dirRes = await env.flushDir(directory, context);
+    assert.equal(dirRes.ok, true);
+    const fileRes = await env.flushDir(samplePath, context);
+    assert.equal(fileRes.ok, false);
+    if (!fileRes.ok) assert.equal(fileRes.error.code, "not_directory");
+  } finally {
+    await executor.dispose();
+  }
 });

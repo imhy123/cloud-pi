@@ -95,7 +95,7 @@ aliases remain for resolving upstream imports inside migrated library sources.
 New cloud-pi modules under `connection/`, `runtime/`, `models/`, and `chat/` implement
 socket-scoped cancellation, bounded ordered result acknowledgements, a stable execution
 identity, keyless/disabled-header auth and explicit compat translation. They consume
-Chord/pi-ai/pi-durable 1.5.2 as npm dependencies; they are not copied p2 UI code.
+Chord/pi-ai/pi-durable 1.10.0 as npm dependencies; they are not copied p2 UI code.
 History paging, committed LiveDoc presentation, and uncertain-admission request IDs
 remain in the client controller. Identity publication uses a staged exclusive link.
 `test/runtime-regressions.test.ts` covers these boundaries. The server owns the durable
@@ -114,7 +114,7 @@ Attachment setup errors after connection are distinguished from server outages.
 
 ### Durable transcript ID normalization
 
-pi-durable 1.5.2 serializes entry IDs as numbers. The client normalizes these
+pi-durable 1.10.0 serializes entry IDs as numbers. The client normalizes these
 at the presentation boundary to string keys; it must not discard numeric IDs.
 Otherwise only transient LiveDoc output appears and vanishes when generation
 finishes. Controller regressions now use numeric IDs and verify the transition
