@@ -2,6 +2,7 @@
 // (commit da0d9842537f; dsh-v0.2.3-alpha.4). Stores Electron settings in ~/.cloud-pi/client/client.yml with client.electron.yml overrides.
 // See PATCHES.md.
 import { dirname } from "node:path";
+import { isPlainObject } from "@cloud-pi/utils";
 import {
   baseClientConfigPath,
   getClientDir,
@@ -46,10 +47,6 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
 
 export function settingsPath(clientDir: string = getClientDir()): string {
   return baseClientConfigPath(clientDir);
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function boundedString(value: unknown, fallback: string, max = 4096): string {

@@ -16,6 +16,11 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`。
 - `ipc.ts` / `preload-app.ts`：狭窄的 `window.cloudPiDesktop` 桥；不暴露原始
   `ipcRenderer`。
 - `updates.ts`：由 `BrandConfig.updateFeed` 解析通道/feed 并配置 electron-updater。
+- `runtime.ts`：主进程 Chord 客户端（`/chord`）负责本地模型流式推理
+  （`model.invoke`），并通过 `bridgePiEnvSocket` 将本地 `@earendil-works/pi-env`
+  守护进程（`localDaemon()`）桥接至 `/env`。`tsdown.config.ts` 将
+  `@earendil-works/pi-env` 保持为外部依赖（`neverBundle`），
+  `electron-builder.config.mjs` 通过 `asarUnpack` 解包以支持打包后拉起预编译守护进程。
 
 ## 有意差异
 
@@ -35,3 +40,7 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`。
 打包使用 `electron-builder.config.mjs`。
 服务端的 `test/runtime-regressions.test.ts` 通过 Chord 验证 Electron 模型回复的
 序号，包括首个模型事件发出前的失败路径。
+
+## 会话模型选择
+
+Electron 通过 `conversation.setModel` 切换模型，保留运行时连接和工作区隧道。

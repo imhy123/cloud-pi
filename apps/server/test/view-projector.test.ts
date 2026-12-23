@@ -5,6 +5,7 @@ import {
   projectConversationEntries,
   projectConversationView,
   projectLiveMessages,
+  projectServerStatus,
 } from "../src/runtime/view-projector.ts";
 
 test("projectConversationEntries normalizes numeric IDs, projects markdown/thinking/tool blocks, and skips non-chat entries", () => {
@@ -108,4 +109,98 @@ test("projectLiveMessages and projectConversationView project streaming assistan
       },
     ],
   });
+});
+
+test("projectServerStatus isolates post-compaction context usage from cumulative usage and collects concurrent phases", () => {
+  const status = projectServerStatus(
+    {
+      entries: [
+        {
+          id: 1,
+          kind: "pi.assistant",
+          model: [{ usage: { input: 90_000, output: 1_000, totalTokens: 91_000 } }],
+        },
+        { id: 2, kind: "pi.compaction-summary", model: [{ content: "summary" }] },
+        {
+          id: 3,
+          kind: "pi.assistant",
+          model: [{ usage: { input: 10_000, cacheRead: 20_000, cacheWrite: 2_000, output: 500, totalTokens: 32_500 } }],
+        },
+      ],
+      docs: {
+        "pi.usage": {
+          models: {
+            "fixture/m": {
+              input: 100_000,
+              output: 1_500,
+              cacheRead: 20_000,
+              cacheWrite: 2_000,
+              totalTokens: 123_500,
+              cost: { total: 0.42 },
+            },
+          },
+        },
+        "pi.live": {
+          run: { turns: 3 },
+          compactions: [{ taskId: "c1" }],
+          tools: [
+            { taskId: 1, name: "bash", status: "running" },
+            { taskId: 2, name: "read", status: "done" },
+          ],
+        },
+      },
+    },
+    {
+      conversationId: "7",
+      epoch: 2,
+      role: "writer",
+      pending: true,
+      model: { provider: "fixture", id: "m", name: "M", source: "client", contextWindow: 128_000 },
+    },
+  );
+  assert.deepEqual(status.session, {
+    conversationId: "7",
+    epoch: 2,
+    role: "writer",
+    turns: 3,
+    entriesCount: 3,
+  });
+  assert.deepEqual(status.run, {
+    phases: ["compacting", "tools", "streaming"],
+    activeTools: [{ name: "bash", status: "running" }],
+  });
+  assert.deepEqual(status.context, {
+    usedTokens: 32_000,
+    limitTokens: 128_000,
+    usedPercent: 25,
+    remainingPercent: 75,
+  });
+  assert.deepEqual(status.usage, {
+    inputTokens: 100_000,
+    outputTokens: 1_500,
+    cacheReadTokens: 20_000,
+    cacheWriteTokens: 2_000,
+    totalTokens: 123_500,
+    costUsd: 0.42,
+  });
+
+  const afterCompaction = projectServerStatus(
+    {
+      entries: [
+        { id: 1, kind: "pi.assistant", model: [{ usage: { input: 90_000, output: 1_000, totalTokens: 91_000 } }] },
+        { id: 2, kind: "pi.compaction", model: [{ content: "compacted" }] },
+      ],
+      docs: {},
+    },
+    {
+      conversationId: "7",
+      epoch: 2,
+      role: "writer",
+      pending: false,
+      model: { provider: "fixture", id: "m", name: "M", source: "client", contextWindow: 128_000 },
+    },
+  );
+  assert.equal(afterCompaction.context.usedTokens, 0);
+  assert.equal(afterCompaction.context.usedPercent, 0);
+  assert.deepEqual(afterCompaction.run.phases, []);
 });

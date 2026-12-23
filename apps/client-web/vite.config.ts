@@ -18,6 +18,7 @@ export default defineConfig({
       { find: "@cloud-pi/web-ui/theme", replacement: src("../../packages/web-ui/src/theme/index.ts") },
       { find: "@cloud-pi/web-ui", replacement: src("../../packages/web-ui/src/index.ts") },
       { find: "@cloud-pi/protocol", replacement: src("../../packages/protocol/src/index.ts") },
+      { find: /^@cloud-pi\/utils$/, replacement: src("../../packages/utils/src/index.ts") },
       { find: "@cloud-pi/common", replacement: src("../../packages/common/src/index.ts") },
     ],
   },

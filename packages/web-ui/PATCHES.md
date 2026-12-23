@@ -42,3 +42,7 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`.
 
 `npm run typecheck -w @cloud-pi/web-ui`, `npm run test -w @cloud-pi/web-ui`, and
 the `@cloud-pi/client-web` Vite build cover the retained UI and adapter.
+
+## Session model selection
+
+The browser switches an attached session’s model through `conversation.setModel` and updates the selection after confirmation.

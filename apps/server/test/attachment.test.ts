@@ -18,7 +18,14 @@ import {
   type AttachRequest,
   type RuntimeReply,
 } from "@cloud-pi/protocol";
-import { closeModelExchangeLog, configureModelExchangeLog, flushModelExchangeLog } from "@cloud-pi/utils/node";
+import { localDaemon } from "@earendil-works/pi-env";
+import {
+  bridgePiEnvSocket,
+  closeModelExchangeLog,
+  configureModelExchangeLog,
+  createInMemoryPiEnvSocketPair,
+  flushModelExchangeLog,
+} from "@cloud-pi/utils/node";
 import { AttachmentManager } from "../src/runtime/manager.ts";
 
 interface ModelLogRecord {
@@ -47,6 +54,7 @@ const request = (
   overrides?: {
     clientType?: "tui" | "electron" | "headless";
     instanceId?: string;
+    role?: "writer" | "reader";
     session?: { mode: "new" | "continue" | "resume"; conversationId?: string };
     modelId?: string;
     provider?: string;
@@ -69,6 +77,7 @@ const request = (
       instanceId: overrides?.instanceId ?? `${clientId}.${clientType}.1`,
       clientType,
       clientVersion: "0.0.1",
+      ...(overrides?.role ? { role: overrides.role } : {}),
       workspace: { path: "/work" },
       displayCapabilities: resolveDisplayCapabilities(clientType),
       commands: DEFAULT_CLIENT_COMMANDS[clientType],
@@ -387,60 +396,94 @@ test("multi-client concurrent attachments isolate models, tools, exclusive slots
     /reserved/,
   );
 
-  // Exclusive slot contention on live conversation A.
+  // Foreign client without ACL is rejected from live conversation A.
   await assert.rejects(
     manager.attach(
       request("client-c", { session: { mode: "resume", conversationId: replyA.payload.conversationId } }),
       "conn-c",
     ),
-    /another client/,
-  );
-  await assert.rejects(
-    manager.attach(
-      request("client-a", {
-        instanceId: "client-a.electron.999",
-        session: { mode: "resume", conversationId: replyA.payload.conversationId },
-      }),
-      "conn-a-2",
-    ),
-    /another connection/,
+    /bound to another client identity/,
   );
 
-  // Per-conversation env routing targets the matching client connection only.
+  // Under multi-writer policy, the same clientId can attach a second writer and a reader concurrently.
+  const writerA2 = await manager.attach(
+    request("client-a", {
+      instanceId: "client-a.electron.999",
+      provider: "prov-a",
+      modelId: "model-a",
+      session: { mode: "resume", conversationId: replyA.payload.conversationId },
+    }),
+    "conn-a-2",
+  );
+  const readerA = await manager.attach(
+    request("client-a", {
+      role: "reader",
+      instanceId: "client-a.web.303",
+      provider: "prov-a",
+      modelId: "model-a",
+      session: { mode: "resume", conversationId: replyA.payload.conversationId },
+    }),
+    "conn-a-reader",
+  );
+  assert.equal(readerA.payload.capabilities.read, true);
+  assert.equal(readerA.payload.capabilities.send, false);
+  await assert.rejects(
+    manager.submit(readerA.payload.attachmentId, readerA.payload.epoch, "r-1", "hi", "conn-a-reader"),
+    /missing send capability/,
+  );
+  manager.disconnect("conn-a-reader");
+  manager.disconnect("conn-a-2");
+  assert.ok(writerA2.payload.attachmentId);
+
+  // Per-conversation pi-env routing targets the matching client daemon only.
+  const dirA = await mkdtemp(join(directory, "ws-a-"));
+  const dirB = await mkdtemp(join(directory, "ws-b-"));
+  const [serverSockA, clientSockA] = createInMemoryPiEnvSocketPair();
+  const [serverSockB, clientSockB] = createInMemoryPiEnvSocketPair();
+  const tunnelA = bridgePiEnvSocket({ socket: clientSockA, daemonPath: localDaemon(), cwd: dirA });
+  const tunnelB = bridgePiEnvSocket({ socket: clientSockB, daemonPath: localDaemon(), cwd: dirB });
+  t.after(async () => {
+    await tunnelA.close();
+    await tunnelB.close();
+  });
+  assert.equal(manager.acceptEnvTunnel(replyA.payload.attachmentId, replyA.payload.epoch, serverSockA), true);
+  assert.equal(manager.acceptEnvTunnel(replyB.payload.attachmentId, replyB.payload.epoch, serverSockB), true);
+
   const convA = Number(replyA.payload.conversationId) as import("@earendil-works/pi-durable").ConversationId;
   const convB = Number(replyB.payload.conversationId) as import("@earendil-works/pi-durable").ConversationId;
-  const execA = manager.envFor(convA, directory).exec("echo A", {}, BACKGROUND_CONTEXT);
-  const execB = manager.envFor(convB, directory).exec("echo B", {}, BACKGROUND_CONTEXT);
-  const nextA = await manager.next(replyA.payload.attachmentId, replyA.payload.epoch, 500, 4, "conn-a");
-  const nextB = await manager.next(replyB.payload.attachmentId, replyB.payload.epoch, 500, 4, "conn-b");
-  assert.equal((nextA.commands[0]?.payload as { args?: { command?: string } }).args?.command, "echo A");
-  assert.equal((nextB.commands[0]?.payload as { args?: { command?: string } }).args?.command, "echo B");
+  let outA = "";
+  let outB = "";
+  const execA = manager.envFor(convA, dirA).exec(
+    "printf A",
+    {
+      onOutput(chunk) {
+        outA += chunk;
+      },
+    },
+    BACKGROUND_CONTEXT,
+  );
+  const execB = manager.envFor(convB, dirB).exec(
+    "printf B",
+    {
+      onOutput(chunk) {
+        outB += chunk;
+      },
+    },
+    BACKGROUND_CONTEXT,
+  );
+  const resA = await execA;
+  assert.equal(resA.ok, true);
+  assert.equal(outA, "A");
 
-  // Disconnecting conn-a removes A's virtual provider but leaves B alive and functional.
+  // Disconnecting conn-a removes A's virtual provider and closes A's tunnel, leaving B alive and functional.
   manager.disconnect("conn-a");
-  await execA.catch(() => {});
   assert.equal(models.getModel(replyA.payload.provider, replyA.payload.modelId), undefined);
   assert.ok(models.getModel(replyB.payload.provider, replyB.payload.modelId));
   assert.equal(manager.activeAttachments.length, 1);
 
-  manager.push(
-    replyB.payload.attachmentId,
-    replyB.payload.epoch,
-    [
-      {
-        version: PROTOCOL_VERSION,
-        kind: "reply",
-        command: "env.invoke",
-        requestId: nextB.commands[0]!.requestId,
-        sender: "client",
-        final: true,
-        payload: { phase: "result", result: { ok: true, value: { exitCode: 0 } } },
-      },
-    ],
-    "conn-b",
-  );
   const resB = await execB;
   assert.equal(resB.ok, true);
+  assert.equal(outB, "B");
 });
 
 test("shared clientId across TUI and Electron sees unified sessions and allows handoff", async t => {

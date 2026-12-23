@@ -25,7 +25,7 @@ export function isClientProviderId(provider: string): boolean {
   return provider === CLIENT_PROVIDER_ID || provider.startsWith(CLIENT_PROVIDER_PREFIX);
 }
 
-export function clientModelId(clientId: string, model: ModelInfo): string {
+export function clientModelId(clientId: string, model: Pick<ModelInfo, "provider" | "id">): string {
   return `client:${clientId}:${model.provider}/${model.id}`;
 }
 

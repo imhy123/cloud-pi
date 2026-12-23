@@ -2,8 +2,9 @@
 // See PATCHES.md.
 import { hostKind, lit, oneOf, str, unknown, type Static } from "@earendil-works/chord";
 
-export const PROTOCOL_VERSION = 1 as const;
+export const PROTOCOL_VERSION = 1;
 export const CHORD_PATH = "/chord";
+export const ENV_PATH = "/env";
 export const SERVER_TOKEN_ENV = "CLOUD_PI_SERVER_TOKEN";
 export const DEFAULT_CONVERSATION_ID = "root";
 
@@ -46,3 +47,6 @@ export interface ReplyEnvelope<TCommand extends string, TPayload> {
   readonly final?: boolean;
   readonly payload: TPayload;
 }
+
+export const AttachmentRoleSchema = oneOf("writer", "reader");
+export type AttachmentRole = Static<typeof AttachmentRoleSchema>;

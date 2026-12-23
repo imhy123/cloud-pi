@@ -34,7 +34,8 @@
     "audit:upstream": "node scripts/provenance.mjs"
   },
   "dependencies": {
-    "@earendil-works/chord": "1.10.0"
+    "@cloud-pi/utils": "0.0.1",
+    "@earendil-works/chord": "1.11.0"
   },
   "devDependencies": {
     "tsup": "^9.0.0"

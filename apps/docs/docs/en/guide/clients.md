@@ -24,7 +24,7 @@
 
 ### Electron (`@cloud-pi/client-electron`)
 
-- Main process owns the Chord WebSocket, `models.yml`, local model inference (`model.invoke`), and local tools (`env.invoke`).
+- Main process owns the Chord WebSocket (`/chord`), `models.yml`, local model inference (`model.invoke`), and local workspace tools via `@earendil-works/pi-env` over `/env` (`env.tunnel`).
 - Sandboxed renderer serves the local `@cloud-pi/client-web` bundle over `cloud-pi://app/` (no server `/ui/` or CORS required) and bridges via `window.cloudPiElectron`.
 - Open DevTools from **View → Toggle Developer Tools**, or launch with:
 
@@ -41,7 +41,7 @@ npx electron --inspect=9229 apps/client-electron
 
 ## Upstream WebSocket Proxy
 
-Both `client-tui` and `client-electron` support routing the Chord WebSocket through HTTP, HTTPS, or SOCKS5 proxies:
+Both `client-tui` and `client-electron` support routing the `/chord` and `/env` WebSockets through HTTP, HTTPS, or SOCKS5 proxies:
 
 - **Explicit configuration**: `common.proxy`, `tui.proxy`, or `electron.proxy` in `client.yml` / `client.<type>.yml`.
 - **CLI / Environment**: `--proxy <url>` (TUI) or `CLOUD_PI_UPSTREAM_PROXY=<url>` (e.g. `http://127.0.0.1:7890`, `socks5h://127.0.0.1:1080`).

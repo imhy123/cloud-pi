@@ -9,8 +9,14 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal } from "@earendil-works/
 import { createAssistantMessageEventStream, type AssistantMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
+import { localDaemon } from "@earendil-works/pi-env";
 import { PiAiSnapshotStore, type AdapterObserver } from "@cloud-pi/pi-ai-adapter";
-import { closeModelExchangeLog, configureModelExchangeLog } from "@cloud-pi/utils/node";
+import {
+  bridgePiEnvSocket,
+  closeModelExchangeLog,
+  configureModelExchangeLog,
+  createInMemoryPiEnvSocketPair,
+} from "@cloud-pi/utils/node";
 import {
   DEFAULT_CLIENT_COMMANDS,
   DEFAULT_CLIENT_TOOLS,
@@ -83,6 +89,12 @@ test("aborting a remote shell propagates cancellation and terminates its client 
   const executor = new ClientExecutor({
     runtime,
     conversation: {} as never,
+    openEnvTunnel: async (attachmentId, epoch, workspacePath) => {
+      const [serverSock, clientSock] = createInMemoryPiEnvSocketPair();
+      const tunnel = bridgePiEnvSocket({ socket: clientSock, daemonPath: localDaemon(), cwd: workspacePath });
+      assert.equal(manager.acceptEnvTunnel(attachmentId, epoch, serverSock), true);
+      return tunnel;
+    },
     registry: {} as never,
     selection: {
       ...model,
@@ -400,11 +412,11 @@ test("Electron executes reader handles and streams exec output through Chord", {
       }
     }
 
-    // 5. listFiles explicitly unsupported (matches TUI)
+    // 5. listFiles is now natively supported by pi-env
     assert.ok(env.listFiles);
     const listFilesRes = await env.listFiles(directory, undefined, context);
-    assert.equal(listFilesRes.ok, false);
-    if (!listFilesRes.ok) assert.equal(listFilesRes.error.code, "not_supported");
+    assert.equal(listFilesRes.ok, true);
+    if (listFilesRes.ok) assert.ok(listFilesRes.value.entries.some(entry => entry.path === "sample.txt"));
 
     // 6. flushDir succeeds on directories and reports not_directory on regular files
     const flushDirRes = await env.flushDir(directory, context);
@@ -419,11 +431,20 @@ test("Electron executes reader handles and streams exec output through Chord", {
   }
 });
 
-test("leases reject other connections and model identity survives reattachment", async t => {
+test("leases reject foreign connections and allow same-client multi-writer reattachment", async t => {
   const { manager } = await fixture(t);
   const first = await manager.attach(request, "connection-a");
   assert.throws(() => manager.next(first.payload.attachmentId, first.payload.epoch, 0, 1, "connection-b"), /foreign/);
-  await assert.rejects(manager.attach(request, "connection-b"), /another connection/);
+  await assert.rejects(
+    manager.attach(
+      { ...request, payload: { ...request.payload, clientId: "other-client", instanceId: "other-client.tui.1" } },
+      "connection-foreign",
+    ),
+    /bound to another client identity/,
+  );
+  const second = await manager.attach(request, "connection-b");
+  assert.equal(second.payload.modelId, first.payload.modelId);
+  assert.notEqual(second.payload.attachmentId, first.payload.attachmentId);
   manager.disconnect("connection-b");
   assert.ok(manager.active);
   manager.disconnect("connection-a");
@@ -497,12 +518,12 @@ test("cancellation closes a saturated lease instead of losing the cancel", async
   const stream = attachment.requestModel({} as never, { messages: [] }, {}, true, controller.signal);
   await attachment.next(0, 1);
   const queued = Array.from({ length: 128 }, () =>
-    attachment.envCall("exists", { path: "/tmp" }).catch(error => error),
+    attachment.requestModel({} as never, { messages: [] }, {}, true, new AbortController().signal),
   );
   controller.abort();
   assert.equal(attachment.closed, true);
   assert.equal((await stream.result()).stopReason, "aborted");
-  await Promise.all(queued);
+  await Promise.all(queued.map(item => item.result()));
 });
 
 test("TUI controller retains both turns after committed numeric entries replace live output", {
@@ -583,6 +604,12 @@ test("ClientExecutor executes flushDir on directories and reports not_directory 
   const executor = new ClientExecutor({
     runtime,
     conversation: {} as never,
+    openEnvTunnel: async (attachmentId, epoch, workspacePath) => {
+      const [serverSock, clientSock] = createInMemoryPiEnvSocketPair();
+      const tunnel = bridgePiEnvSocket({ socket: clientSock, daemonPath: localDaemon(), cwd: workspacePath });
+      assert.equal(manager.acceptEnvTunnel(attachmentId, epoch, serverSock), true);
+      return tunnel;
+    },
     registry: {} as never,
     selection: {
       ...model,

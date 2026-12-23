@@ -5,6 +5,7 @@
     "types": ["node", "electron"],
     "paths": {
       "@cloud-pi/common": ["../../packages/common/src/index.ts"],
+      "@cloud-pi/utils": ["../../packages/utils/src/index.ts"],
       "@cloud-pi/utils/node": ["../../packages/utils/src/node/index.ts"]
     }
   },

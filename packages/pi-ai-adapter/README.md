@@ -1,7 +1,7 @@
 # @cloud-pi/pi-ai-adapter
 
 Shared execution bridge between `@cloud-pi/catalog` / `@cloud-pi/models` and the
-published `@earendil-works/pi-ai` (`1.10.0`) runtime, used by both
+published `@earendil-works/pi-ai` (`1.11.0`) runtime, used by both
 `@cloud-pi/client-tui` and `@cloud-pi/server`.
 
 Keeping this layer separate from `@cloud-pi/models` allows offline catalog and

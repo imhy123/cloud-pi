@@ -119,10 +119,10 @@ export function WorkspaceShell({ config, onConfigChange }: WorkspaceShellProps) 
 
   const selectModel = useCallback(
     (model: ModelInfo) => {
-      onConfigChange({ modelProvider: model.provider, modelId: model.id });
-      void store.selectModel(model);
+      if (state.connection !== "attached") onConfigChange({ modelProvider: model.provider, modelId: model.id });
+      void store.selectModel(model).catch(error => setNotice(error instanceof Error ? error.message : String(error)));
     },
-    [store, onConfigChange],
+    [store, state.connection, onConfigChange],
   );
 
   const disconnect = useCallback(() => {

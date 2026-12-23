@@ -16,6 +16,7 @@ export default defineConfig([
     sourcemap: true,
     deps: {
       neverBundle: [
+        "@earendil-works/pi-env",
         "electron",
         "electron-updater",
         "jsonc-parser",

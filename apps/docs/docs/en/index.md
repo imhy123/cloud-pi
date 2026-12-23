@@ -17,9 +17,9 @@ features:
   - title: Cloud-Durable Core
     details: The server runs the pi-durable Harness and SQLite persistence, keeping agent scheduling, tool wrappers, and conversation history durable across disconnects.
   - title: Local Models & Tools
-    details: TUI and Electron clients keep provider credentials in ~/.cloud-pi/client/models.yml and run local NodeExecutionEnv tools over reverse Chord RPC.
+    details: TUI and Electron clients keep provider credentials in ~/.cloud-pi/client/models.yml and run a local @earendil-works/pi-env daemon over the authenticated /env tunnel.
   - title: Multi-Client Continuity
-    details: Shared clientId identity and per-conversation ConversationBindingDoc leases let TUI and Electron list and resume conversations across sessions.
+    details: Shared clientId identity, SQLite SessionDoc metadata, and multi-writer / reader attachments let TUI and Electron collaborate and resume conversations across sessions.
   - title: Browser SPA & Electron Shell
     details: Share one React web UI across standalone static deployments, server-hosted /ui/, and the Electron app with URL direct-connect support.
   - title: Plain Node.js Runtime

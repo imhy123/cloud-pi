@@ -6,10 +6,8 @@ cloud-pi 原创工具，区分跨平台与 Node 入口。
 
 ## 入口
 
-- `@cloud-pi/utils`：跨平台工具，目前为空出口；后续可移植工具放在 `src/` 下，
-  不得依赖 `src/node/`。
-- `@cloud-pi/utils/node`：Node 专用工具；`browser` 导出条件为 `null`，
-  支持该条件的浏览器打包器会拒绝误引用。
+- `@cloud-pi/utils`：跨平台、浏览器安全工具，导出日志脱敏（`src/redact.ts`）、运行时类型守卫（`src/guards.ts`）与对象合并/等价判断（`src/object.ts`）；不得依赖 `src/node/`。
+- `@cloud-pi/utils/node`：Node 专用工具，包含原子文件写入（`atomic-file.ts`）、分层客户端配置与文件锁（`client-config.ts`）、目录与环境变量初始化（`dirs.ts`、`env.ts`）、上游 HTTP/SOCKS5 代理（`proxy.ts`）、诊断与 LLM 日志（`logger.ts`、`llm-log.ts`）以及二进制 `@earendil-works/pi-env` WebSocket 隧道桥接（`pi-env-tunnel.ts`：`bridgePiEnvSocket`、`createInMemoryPiEnvSocketPair`、`toBinaryBuffer`）；`browser` 导出条件为 `null`，支持该条件的浏览器打包器会拒绝误引用。
 
 ```ts
 import { writeFileAtomicallySync } from "@cloud-pi/utils/node";
@@ -50,7 +48,8 @@ agent 角色跟随 `getAgentDir()`，client 使用客户端目录。导入工具
 | --- | --- |
 | `CLOUD_PI_PORT` | 服务端默认端口，`--port` 优先 |
 | `CLOUD_PI_LISTEN` | 服务端默认绑定地址，`--listen` 优先 |
-| `CLOUD_PI_LOG_LLM` | `1`/`true`/`yes`/`on` 开启完整模型交换日志 |
+| `CLOUD_PI_LOG_LLM` | `off` / `logical` / `wire`（或真值）控制完整模型交换日志 |
+| `CLOUD_PI_UPSTREAM_PROXY` | 客户端连接服务端 WebSocket 的 HTTP/HTTPS/SOCKS5 代理地址 |
 
 ## 日志
 

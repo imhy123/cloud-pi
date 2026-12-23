@@ -4,7 +4,7 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
-import { CHORD_PATH, type ModelInfo, type ServerSettings } from "@cloud-pi/protocol";
+import { CHORD_PATH, ENV_PATH, type ModelInfo, type ServerSettings } from "@cloud-pi/protocol";
 import type { ChordService } from "./chord/service.ts";
 import { respond } from "./utils/http.ts";
 
@@ -32,6 +32,7 @@ export interface WebBootstrap {
 }
 
 const CHORD_MAX_PAYLOAD = 8 * 1024 * 1024;
+const ENV_MAX_PAYLOAD = 32 * 1024 * 1024;
 const TICKET_LIFETIME_MS = 30_000;
 const MIME: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -111,6 +112,7 @@ export function createDemoServer(
   web?: WebBootstrap,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: CHORD_MAX_PAYLOAD });
+  const envSockets = new WebSocketServer({ noServer: true, maxPayload: ENV_MAX_PAYLOAD });
   const tickets = new Map<string, number>();
   const issueTicket = (): string => {
     const now = Date.now();
@@ -226,6 +228,39 @@ export function createDemoServer(
 
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", "http://localhost");
+    if (url.pathname === ENV_PATH) {
+      if (!chord) {
+        socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      const wsOrigin = typeof request.headers.origin === "string" ? request.headers.origin : undefined;
+      if (!isAllowedWsOrigin(wsOrigin, request.headers.host, web?.corsOrigins)) {
+        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      if (!authorized(request.headers.authorization, token)) {
+        socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      const attachmentId = url.searchParams.get("attachmentId");
+      const epoch = Number(url.searchParams.get("epoch"));
+      if (
+        !attachmentId ||
+        !Number.isSafeInteger(epoch) ||
+        epoch < 1 ||
+        !chord.manager.canAcceptEnvTunnel(attachmentId, epoch)
+      ) {
+        socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
+      envSockets.handleUpgrade(request, socket, head, connection => {
+        connection.on("error", () => {});
+        if (!chord.manager.acceptEnvTunnel(attachmentId, epoch, connection)) {
+          connection.close();
+        }
+      });
+      return;
+    }
     if (url.pathname !== CHORD_PATH) {
       const body = `The cloud-pi demo WebSocket is gone; use ${CHORD_PATH} with Chord.\r\n`;
       socket.end(
@@ -266,9 +301,13 @@ export function createDemoServer(
   return {
     server,
     async close(): Promise<void> {
+      for (const socket of envSockets.clients) {
+        if (socket.readyState !== WebSocket.CLOSED) socket.terminate();
+      }
       for (const socket of sockets.clients) {
         if (socket.readyState !== WebSocket.CLOSED) socket.terminate();
       }
+      await new Promise<void>(resolve => envSockets.close(() => resolve()));
       await new Promise<void>(resolve => sockets.close(() => resolve()));
       if (server.listening) {
         await new Promise<void>((resolve, reject) => {

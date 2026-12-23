@@ -39,19 +39,37 @@ export function ConversationView({
           : t("status.idle");
   const session = state.sessions.find(item => item.id === state.conversationId);
   const active = state.activeModel;
-  const usage = [...state.messages].reverse().find(message => message.usage)?.usage;
-  const window = active?.contextWindow ?? 0;
-  const used = usage?.totalTokens ?? 0;
-  const percent = window > 0 ? Math.min(100, Math.round((used / window) * 100)) : 0;
+  const ctxStatus = state.status?.context;
+  const usageStatus = state.status?.usage;
+  const fallbackUsage = [...state.messages].reverse().find(message => message.usage)?.usage;
+  const used = ctxStatus?.usedTokens ?? fallbackUsage?.totalTokens ?? 0;
+  const window = ctxStatus?.limitTokens ?? active?.contextWindow ?? 0;
+  const percent =
+    ctxStatus?.usedPercent != null
+      ? Math.round(ctxStatus.usedPercent)
+      : window > 0
+        ? Math.min(100, Math.round((used / window) * 100))
+        : 0;
+  const contextTitle = [
+    window > 0 ? `${used.toLocaleString()} / ${window.toLocaleString()} tokens` : `${used.toLocaleString()} tokens`,
+    usageStatus?.costUsd != null ? `$${usageStatus.costUsd.toFixed(4)}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const compacting = state.status?.run?.phases.includes("compacting") ?? false;
   return (
     <main className={css.main}>
       <header className={css.header}>
         <div className={css.headerTitle}>{session?.title ?? state.workspace ?? "cloud-pi"}</div>
         <div className={css.headerSpacer} />
-        {used > 0 ? <span className={css.status}>{percent}%</span> : null}
+        {used > 0 || percent > 0 ? (
+          <span className={css.status} title={contextTitle}>
+            {percent}%
+          </span>
+        ) : null}
         <span className={css.status}>
           <span className={css.statusDot} data-state={state.pending ? "pending" : state.connection} />
-          {status}
+          {compacting ? `${status} (compacting)` : status}
         </span>
         <select
           className={css.modelSelect}

@@ -49,6 +49,7 @@ export async function runHeadlessClient(options: HeadlessClientOptions): Promise
     const activeExecutor = new ClientExecutor({
       runtime: connection.runtime,
       conversation: connection.conversation,
+      openEnvTunnel: connection.openEnvTunnel,
       registry: models.registry,
       selection: models.selected,
       workspacePath: options.workspacePath,

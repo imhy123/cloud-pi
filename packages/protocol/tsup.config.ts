@@ -8,5 +8,5 @@ export default defineConfig({
   clean: true,
   dts: true,
   sourcemap: true,
-  external: ["@earendil-works/chord"],
+  external: ["@earendil-works/chord", "@cloud-pi/utils"],
 });

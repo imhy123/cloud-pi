@@ -26,12 +26,27 @@ try {
 			CLIENT_CAPABILITY_PRESETS,
 			COMMAND_CATALOG,
 			DEFAULT_SERVER_COMMANDS,
+			ENV_PATH,
 			PROTOCOL_VERSION,
 			ProtocolMessageSchema,
+			ROOT_WORKSPACE_ID,
 			Runtime,
 			RuntimeCommandSchema,
+			SERVER_LOCAL_MACHINE_ID,
+			STATUS_SCHEMA_VERSION,
+			capabilitiesForRole,
+			clientMachineId,
+			mergeStatusSnapshot,
 		} from "@cloud-pi/protocol";
 		assert.equal(PROTOCOL_VERSION, 1);
+		assert.equal(ENV_PATH, "/env");
+		assert.equal(STATUS_SCHEMA_VERSION, 1);
+		assert.equal(ROOT_WORKSPACE_ID, "");
+		assert.equal(SERVER_LOCAL_MACHINE_ID, "server:local");
+		assert.equal(clientMachineId("c1"), "client:c1");
+		assert.equal(capabilitiesForRole("viewer").send, false);
+		const snap = mergeStatusSnapshot(undefined, undefined, { client: { type: "tui", connection: "idle" } });
+		assert.equal(snap.client.type, "tui");
 		assert.equal(Runtime.kind, "remote");
 		assert.equal(CLIENT_CAPABILITY_PRESETS.electron.images, true);
 		assert.ok(COMMAND_CATALOG["settings.update"]);

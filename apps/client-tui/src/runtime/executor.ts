@@ -3,10 +3,9 @@ import { randomUUID } from "node:crypto";
 import { OrderedSender, MAX_BATCH_BYTES, MAX_EVENT_BYTES } from "./sender.ts";
 import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/chord/context";
 import type { ProviderResponse } from "@earendil-works/pi-ai";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import { ExecutionError, FileError } from "@earendil-works/pi-durable/env";
 import type { ModelsRegistry } from "@cloud-pi/models";
 import { classifyModelError, createIdleWatchdog, type AdapterObserver } from "@cloud-pi/pi-ai-adapter";
+import type { PiEnvTunnelHandle } from "@cloud-pi/utils/node";
 import {
   DEFAULT_CLIENT_COMMANDS,
   DEFAULT_CLIENT_TOOLS,
@@ -23,7 +22,7 @@ import {
   type RuntimeReply,
   type SessionTarget,
 } from "@cloud-pi/protocol";
-import type { ConversationApi, RuntimeApi } from "../connection/chord.ts";
+import type { ChordConnection, ConversationApi, RuntimeApi } from "../connection/chord.ts";
 import { formatClientInstanceId } from "../models/client-id.ts";
 import { SUPPORTED_EXECUTION_APIS, createClientProviders, type ClientProviders } from "../models/providers.ts";
 import {
@@ -31,29 +30,6 @@ import {
   collectSupportedProtocolModels,
   type ClientModelSelection,
 } from "../models/service.ts";
-
-function base64(bytes: Uint8Array): { base64: string } {
-  return { base64: Buffer.from(bytes).toString("base64") };
-}
-
-function wireValue(value: unknown): unknown {
-  if (value instanceof Uint8Array) return base64(value);
-  if (Array.isArray(value)) return value.map(wireValue);
-  if (value && typeof value === "object") {
-    if (value instanceof FileError || value instanceof ExecutionError) return wireError(value);
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) out[key] = wireValue(entry);
-    return out;
-  }
-  return value;
-}
-
-function wireError(error: unknown): { name: string; code: string; message: string; path?: string } {
-  if (error instanceof FileError)
-    return { name: "FileError", code: error.code, message: error.message, ...(error.path ? { path: error.path } : {}) };
-  if (error instanceof ExecutionError) return { name: "ExecutionError", code: error.code, message: error.message };
-  return { name: "Error", code: "unknown", message: error instanceof Error ? error.message : String(error) };
-}
 
 function errorAssistant(api: string, provider: string, model: string, message: string) {
   return {
@@ -89,18 +65,18 @@ export interface ClientExecutorOptions {
   readonly commands?: PeerCommandCapabilities;
   readonly reportedModels?: readonly ModelInfo[];
   readonly session?: SessionTarget;
+  readonly openEnvTunnel?: ChordConnection["openEnvTunnel"];
   onError?(error: Error): void;
 }
 
-/** Owns one runtime attachment, dispatch, provider streams, and the client NodeExecutionEnv. */
+/** Owns one runtime attachment, dispatch, provider streams, and the local pi-env tunnel. */
 export class ClientExecutor {
   readonly #options: ClientExecutorOptions;
   #attachment: AttachReply | undefined;
   #providers: ClientProviders | undefined;
-  #env: NodeExecutionEnv | undefined;
+  #envTunnel: PiEnvTunnelHandle | undefined;
   #controllers = new Map<string, AbortController>();
   #modelSequences = new Map<string, number>();
-  #handles = new Map<string, unknown>();
   #running = false;
   #pump: Promise<void> | undefined;
   #disposed = false;
@@ -160,7 +136,18 @@ export class ClientExecutor {
       BACKGROUND_CONTEXT,
     );
     this.#attachment = reply;
-    this.#env = new NodeExecutionEnv({ cwd: this.#options.workspacePath });
+    const effectiveCommands = this.#options.commands ?? DEFAULT_CLIENT_COMMANDS[clientType];
+    const shouldOpenTunnel =
+      reply.payload.execution !== undefined
+        ? reply.payload.execution.machine.openTunnel
+        : effectiveCommands.accepts.includes("env.tunnel");
+    if (this.#options.openEnvTunnel && shouldOpenTunnel) {
+      this.#envTunnel = await this.#options.openEnvTunnel(
+        reply.payload.attachmentId,
+        reply.payload.epoch,
+        reply.payload.execution?.machine.cwd ?? this.#options.workspacePath,
+      );
+    }
     this.#running = true;
     this.#pump = this.#runPump();
     return reply;
@@ -174,12 +161,8 @@ export class ClientExecutor {
     for (const controller of this.#controllers.values()) controller.abort();
     this.#controllers.clear();
     await Promise.allSettled(this.#tasks);
-    for (const handle of this.#handles.values()) {
-      const closable = handle as { close?: (context: typeof BACKGROUND_CONTEXT) => Promise<void> | void };
-      await Promise.resolve(closable.close?.(BACKGROUND_CONTEXT)).catch(() => {});
-    }
-    this.#handles.clear();
-    await this.#env?.cleanup(BACKGROUND_CONTEXT).catch(() => {});
+    await this.#envTunnel?.close().catch(() => {});
+    this.#envTunnel = undefined;
     const attachment = this.#attachment;
     if (attachment) {
       await this.#options.runtime
@@ -242,15 +225,7 @@ export class ClientExecutor {
     try {
       if (this.#disposed) return;
       if (cmd.command === "model.invoke") await this.#runModel(cmd, attachment);
-      else if (cmd.command === "env.invoke") {
-        const controller = new AbortController();
-        this.#controllers.set(cmd.requestId, controller);
-        try {
-          await this.#runEnv(cmd, attachment, withAbortSignal(controller.signal, BACKGROUND_CONTEXT));
-        } finally {
-          this.#controllers.delete(cmd.requestId);
-        }
-      } else if (cmd.command === "tool.invoke") {
+      else if (cmd.command === "tool.invoke") {
         await this.#push(attachment, [
           {
             version: PROTOCOL_VERSION,
@@ -304,18 +279,6 @@ export class ClientExecutor {
               events: [{ type: "error", reason: "error", error: message }],
               errorMeta: classifyModelError(error),
             },
-          },
-        ]);
-      } else if (cmd.command === "env.invoke") {
-        await this.#push(attachment, [
-          {
-            version: PROTOCOL_VERSION,
-            kind: "reply",
-            command: "env.invoke",
-            requestId: cmd.requestId,
-            sender: "client",
-            final: true,
-            payload: { phase: "result", result: { ok: false, error: wireError(error) } },
           },
         ]);
       }
@@ -458,242 +421,6 @@ export class ClientExecutor {
       if (timer) clearTimeout(timer);
       this.#controllers.delete(op.requestId);
     }
-  }
-
-  async #runEnv(
-    op: Extract<RuntimeCommand, { command: "env.invoke" }>,
-    attachment: AttachReply,
-    context: typeof BACKGROUND_CONTEXT,
-  ): Promise<void> {
-    const env = this.#env;
-    if (!env) throw new Error("client execution environment is not ready");
-    const args = op.payload.args as Record<string, unknown>;
-    let value: unknown;
-    switch (op.payload.method) {
-      case "joinPath":
-        value = await env.joinPath(args.parts as string[], context);
-        break;
-      case "absolutePath":
-        value = await env.absolutePath(String(args.path), context);
-        break;
-      case "readTextFile":
-        value = await env.readTextFile(String(args.path), context);
-        break;
-      case "readTextLines":
-        value = await env.readTextLines(String(args.path), args.options as { maxLines?: number } | undefined, context);
-        break;
-      case "readBinaryFile": {
-        const result = await env.readBinaryFile(String(args.path), context);
-        value = result.ok ? { ok: true, value: base64(result.value) } : result;
-        break;
-      }
-      case "openBinaryReader":
-        value = await this.#storeHandle(
-          await env.openBinaryReader(String(args.path), args.options as { noFollow?: boolean } | undefined, context),
-          "reader",
-        );
-        break;
-      case "openTextLineReader":
-        value = await this.#storeHandle(await env.openTextLineReader(String(args.path), context), "lineReader");
-        break;
-      case "openDirReader":
-        value = await this.#storeHandle(await env.openDirReader(String(args.path), context), "dirReader");
-        break;
-      case "writeFile":
-        value = await env.writeFile(String(args.path), this.#content(args.content), context);
-        break;
-      case "appendFile":
-        value = await env.appendFile(String(args.path), this.#content(args.content), context);
-        break;
-      case "truncateFile":
-        value = await env.truncateFile(String(args.path), Number(args.size), context);
-        break;
-      case "flushFile":
-        value = await env.flushFile(String(args.path), context);
-        break;
-      case "flushDir":
-        value = await env.flushDir(String(args.path), context);
-        break;
-      case "renameFile":
-        value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), context);
-        break;
-      case "fileInfo":
-        value = await env.fileInfo(String(args.path), context);
-        break;
-      case "listDir":
-        value = await env.listDir(String(args.path), context);
-        break;
-      case "listFiles":
-        value = {
-          ok: false,
-          error: {
-            name: "FileError",
-            code: "not_supported",
-            message: "listFiles is not supported by the client environment",
-          },
-        };
-        break;
-      case "canonicalPath":
-        value = await env.canonicalPath(String(args.path), context);
-        break;
-      case "exists":
-        value = await env.exists(String(args.path), context);
-        break;
-      case "createDir":
-        value = await env.createDir(String(args.path), args.options as { recursive?: boolean } | undefined, context);
-        break;
-      case "remove":
-        value = await env.remove(
-          String(args.path),
-          args.options as { recursive?: boolean; force?: boolean } | undefined,
-          context,
-        );
-        break;
-      case "createTempDir":
-        value = await env.createTempDir(args.prefix as string | undefined, context);
-        break;
-      case "createTempFile":
-        value = await env.createTempFile(args.options as { prefix?: string; suffix?: string } | undefined, context);
-        break;
-      case "cleanup":
-        await env.cleanup(context);
-        value = { ok: true, value: undefined };
-        break;
-      case "exec":
-        value = await this.#execEnv(env, args, attachment, op.requestId, context);
-        break;
-      case "reader.info":
-        value = await this.#handle(args.handle, "reader").info(context);
-        break;
-      case "reader.read":
-        value = await this.#handle(args.handle, "reader").read(Number(args.offset), Number(args.length), context);
-        break;
-      case "reader.scanLines":
-        value = await this.#handle(args.handle, "reader").scanLines(args.options as never, context);
-        break;
-      case "reader.close":
-        value = await this.#closeHandle(args.handle, "reader");
-        break;
-      case "lineReader.readLine":
-        value = await this.#handle(args.handle, "lineReader").readLine(context);
-        break;
-      case "lineReader.close":
-        value = await this.#closeHandle(args.handle, "lineReader");
-        break;
-      case "dirReader.next":
-        value = await this.#handle(args.handle, "dirReader").next(Number(args.maxEntries), context);
-        break;
-      case "dirReader.close":
-        value = await this.#closeHandle(args.handle, "dirReader");
-        break;
-      default:
-        value = {
-          ok: false,
-          error: {
-            name: "FileError",
-            code: "not_supported",
-            message: `unsupported environment method: ${op.payload.method}`,
-          },
-        };
-    }
-    await this.#push(attachment, [
-      {
-        version: PROTOCOL_VERSION,
-        kind: "reply",
-        command: "env.invoke",
-        requestId: op.requestId,
-        sender: "client",
-        final: true,
-        payload: { phase: "result", result: wireValue(value) },
-      },
-    ]);
-  }
-
-  #content(value: unknown): string | Uint8Array {
-    if (typeof value === "string") return value;
-    if (value && typeof value === "object" && "base64" in value) {
-      return new Uint8Array(Buffer.from(String((value as { base64: string }).base64), "base64"));
-    }
-    return "";
-  }
-
-  async #storeHandle(
-    result: { ok: true; value: unknown } | { ok: false; error: unknown },
-    kind: string,
-  ): Promise<unknown> {
-    if (!result.ok) return result;
-    if (this.#disposed) {
-      const closable = result.value as { close?: (context: typeof BACKGROUND_CONTEXT) => Promise<void> | void };
-      await Promise.resolve(closable.close?.(BACKGROUND_CONTEXT)).catch(() => {});
-      return { ok: false, error: new FileError("aborted", "client executor disposed") };
-    }
-    const handle = randomUUID();
-    this.#handles.set(`${kind}:${handle}`, result.value);
-    return { ok: true, value: { handle } };
-  }
-
-  #handle(handle: unknown, kind: string): any {
-    const stored = this.#handles.get(`${kind}:${String(handle)}`);
-    if (!stored) throw new FileError("invalid", `unknown ${kind} handle`);
-    return stored;
-  }
-
-  async #closeHandle(handle: unknown, kind: string): Promise<{ ok: true; value: undefined }> {
-    const key = `${kind}:${String(handle)}`;
-    const stored = this.#handles.get(key) as
-      | { close?: (context: typeof BACKGROUND_CONTEXT) => Promise<void> | void }
-      | undefined;
-    await Promise.resolve(stored?.close?.(BACKGROUND_CONTEXT)).catch(() => {});
-    this.#handles.delete(key);
-    return { ok: true, value: undefined };
-  }
-
-  async #execEnv(
-    env: NodeExecutionEnv,
-    args: Record<string, unknown>,
-    attachment: AttachReply,
-    requestId: string,
-    context: typeof BACKGROUND_CONTEXT,
-  ) {
-    const options = (args.options ?? {}) as Record<string, unknown>;
-    const sender = new OrderedSender();
-    const controller = this.#controllers.get(requestId)!;
-    const result = await env.exec(
-      args.command as string | readonly string[],
-      {
-        ...options,
-        onOutput: (
-          text: string,
-          _context: typeof BACKGROUND_CONTEXT,
-          info: { stream: "stdout" | "stderr"; skipped?: unknown },
-        ) => {
-          void sender
-            .send(
-              [
-                {
-                  version: PROTOCOL_VERSION,
-                  kind: "reply",
-                  command: "env.invoke",
-                  requestId,
-                  sender: "client",
-                  final: false,
-                  payload: {
-                    phase: "progress",
-                    stream: info.stream,
-                    chunk: text,
-                    skipped: info.skipped ?? null,
-                  },
-                },
-              ] as RuntimeReply[],
-              replies => this.#push(attachment, replies),
-            )
-            .catch(error => controller.abort(error));
-        },
-      } as never,
-      context,
-    );
-    await sender.drain();
-    return result;
   }
 
   async #push(attachment: AttachReply, replies: RuntimeReply[]): Promise<void> {

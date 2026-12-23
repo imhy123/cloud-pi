@@ -1,6 +1,6 @@
 # @cloud-pi/server
 
-Cloud-pi durable agent server exposing authenticated Chord RPC (`/chord`), health checks (`/health`), browser WebSocket ticket bootstrap (`/auth/ws-ticket`), and optional static Web UI hosting (`/ui/`).
+Cloud-pi durable agent server exposing authenticated Chord RPC (`/chord`), binary `@earendil-works/pi-env` workspace tunneling (`/env`), health checks (`/health`), browser WebSocket ticket bootstrap (`/auth/ws-ticket`), and optional static Web UI hosting (`/ui/`).
 
 ## Upgrading from pi-durable 1.7.0
 
@@ -10,8 +10,9 @@ the server and restore the pre-upgrade backup.
 
 The Chord link protocol moves from v2 to v5 and requires matching peers.
 Update the server, TUI, headless, Electron and Web builds together and reload
-open browser tabs. The cloud-pi envelope stays at version 1. Clients now
-handle `flushDir` through `env.invoke` to persist workspace directory entries.
+open browser tabs. The cloud-pi envelope stays at version 1. As of `1.11.0`,
+native clients tunnel workspace execution via `@earendil-works/pi-env` over
+`/env` (`env.tunnel`), replacing the earlier `env.invoke` (`flushDir`) path.
 
 ## Quick start
 
@@ -38,7 +39,7 @@ cloud-pi-server [start [options] | stop] [--agent-dir PATH]
 | --- | --- | --- |
 | `--listen <host>` | `127.0.0.1` | Bind address (`0.0.0.0` for LAN/remote access). |
 | `--port <port>` | `10240` | HTTP + Chord WebSocket listening port (`1-65535`). |
-| `--agent-dir <path>` | `~/.cloud-pi/agent` | Server data directory (`server.sqlite`, `models.yml`, `chord-binding.json`, `logs/`). Applies to both `start` and `stop`. |
+| `--agent-dir <path>` | `~/.cloud-pi/agent` | Server data directory (`server.sqlite`, `models.yml`, `logs/`). Session metadata and bindings live in `server.sqlite`. Applies to both `start` and `stop`. |
 | `-q`, `--quiet` | `false` | Disable structured console log mirroring on `stderr` (rotating file logging stays enabled). |
 | `--serve-web` | `false` | Opt-in: serve the built `@cloud-pi/client-web` SPA bundle at `/ui/`. |
 | `--cors-origin <origins>` | *(none)* | Comma-separated allowed CORS origins (or `*`) for externally hosted static Web SPAs. Repeatable. |
@@ -75,7 +76,7 @@ All logs are written under `<agentDir>/logs/`.
 ## Common startup recipes
 
 ### 1. Backend for TUI and Electron clients
-TUI and Electron connect directly to `/chord` over Node `ws` with `Authorization: Bearer` — **no `--serve-web` or `--cors-origin` is needed**:
+TUI and Electron connect directly to `/chord` and `/env` over Node `ws` with `Authorization: Bearer` — **no `--serve-web` or `--cors-origin` is needed**:
 
 ```sh
 CLOUD_PI_LOG_LLM=wire CLOUD_PI_SERVER_TOKEN="your-dev-token" npm run server -- start

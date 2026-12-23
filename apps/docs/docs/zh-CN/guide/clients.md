@@ -24,7 +24,7 @@
 
 ### Electron 客户端（`@cloud-pi/client-electron`）
 
-- 主进程负责 Chord WebSocket 连接、`models.yml` 加载、本地模型推理（`model.invoke`）与本地工具执行（`env.invoke`）。
+- 主进程负责 Chord WebSocket 连接（`/chord`）、`models.yml` 加载、本地模型推理（`model.invoke`）与经由 `/env`（`env.tunnel`）运行的本地 `@earendil-works/pi-env` 工作区工具。
 - 沙箱渲染进程通过自定义协议 `cloud-pi://app/` 加载内置 `@cloud-pi/client-web` 静态包（不依赖服务端 `/ui/` 与 CORS），并通过 `window.cloudPiElectron` IPC 与主进程通信。
 - 调试面板可从菜单 **View → Toggle Developer Tools** 打开，或按如下方式启动调试：
 
@@ -41,7 +41,7 @@ npx electron --inspect=9229 apps/client-electron
 
 ## 上游 WebSocket 代理
 
-`client-tui` 与 `client-electron` 均支持通过 HTTP、HTTPS 或 SOCKS5 代理连接服务端 `/chord`：
+`client-tui` 与 `client-electron` 均支持通过 HTTP、HTTPS 或 SOCKS5 代理连接服务端 `/chord` 与 `/env`：
 
 - **显式配置**：在 `client.yml` / `client.<type>.yml` 中设置 `common.proxy`、`tui.proxy` 或 `electron.proxy`。
 - **命令行 / 环境变量**：`--proxy <url>`（TUI）或 `CLOUD_PI_UPSTREAM_PROXY=<url>`（例如 `http://127.0.0.1:7890`、`socks5h://127.0.0.1:1080`）。

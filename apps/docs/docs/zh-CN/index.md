@@ -17,9 +17,9 @@ features:
   - title: 云端持久化内核
     details: 服务端托管 pi-durable Harness 与 SQLite 持久化状态，断线、重启后仍可恢复对话上下文、工具调度与租约状态。
   - title: 客户端本地模型与工具
-    details: TUI 与 Electron 客户端将凭据保留在 ~/.cloud-pi/client/models.yml，并通过 Chord 反向 RPC 在本地运行模型请求与 NodeExecutionEnv 工具。
+    details: TUI 与 Electron 客户端将凭据保留在 ~/.cloud-pi/client/models.yml，并通过鉴权的 /env 隧道运行本地 @earendil-works/pi-env 守护进程。
   - title: 多客户端无缝接续
-    details: 通过 clientId + instanceId 双层身份与 SQLite ConversationBindingDoc，TUI 和 Electron 可共享会话列表并跨端恢复对话。
+    details: 通过 clientId + instanceId 双层身份、SQLite SessionDoc 与 multi-writer / reader 连接，TUI 和 Electron 可协同并跨端恢复对话。
   - title: Web SPA 与 Electron 桌面壳
     details: 同一套 React Web UI 同时服务静态独立部署、服务端 /ui/ 托管以及 Electron 桌面壳，并支持 URL 参数跳过配置直连。
   - title: 纯 Node.js 运行时

@@ -13,9 +13,10 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@earendil-works/chord": "1.10.0",
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-durable": "1.10.0",
+    "@earendil-works/chord": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-durable": "1.11.0",
+    "@earendil-works/pi-env": "1.11.0",
     "ws": "^8.21.0",
     "@cloud-pi/catalog": "0.0.1",
     "@cloud-pi/models": "0.0.1",

@@ -1,6 +1,6 @@
 # @cloud-pi/pi-ai-adapter
 
-`@cloud-pi/catalog` / `@cloud-pi/models` 与已发布的 `@earendil-works/pi-ai`（`1.10.0`）
+`@cloud-pi/catalog` / `@cloud-pi/models` 与已发布的 `@earendil-works/pi-ai`（`1.11.0`）
 运行时之间的共享执行适配层，同时服务于 `@cloud-pi/client-tui` 与 `@cloud-pi/server`。
 
 将该层独立于 `@cloud-pi/models` 之外，可以让仅需离线目录与配置管理的消费方保持零推理

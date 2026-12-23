@@ -1,5 +1,16 @@
 // cloud-pi: new file. Projects pi-durable conversation entries and pi.live documents into typed protocol messages.
-import type { ContentBlock, ConversationMessage } from "@cloud-pi/protocol";
+import { isRecord, nonNegInt, nonNegNum } from "@cloud-pi/utils";
+import {
+  STATUS_SCHEMA_VERSION,
+  type ActiveToolStatus,
+  type AttachmentRole,
+  type ContentBlock,
+  type ConversationMessage,
+  type RunPhase,
+  type ServerStatus,
+  type SessionCapabilities,
+  type SessionLocation,
+} from "@cloud-pi/protocol";
 
 interface RawEntry {
   id?: unknown;
@@ -18,10 +29,6 @@ interface RawLiveTool {
 interface RawLiveDoc {
   generation?: { message?: { content?: unknown } };
   tools?: unknown;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
 }
 
 // Normalize a pi-durable entry ID (positive integers in production; non-empty strings in fixtures).
@@ -202,5 +209,183 @@ export function projectConversationView(rawView: unknown): {
   return {
     entries: projectConversationEntries(rawView.entries),
     live: projectLiveMessages(docs?.["pi.live"]),
+  };
+}
+
+export interface ServerStatusMeta {
+  readonly sessionId?: string;
+  readonly workspaceId?: string;
+  readonly conversationId: string;
+  readonly epoch: number;
+  readonly role: AttachmentRole;
+  readonly capabilities?: SessionCapabilities;
+  readonly location?: SessionLocation;
+  readonly pending: boolean;
+  readonly model?: ServerStatus["model"];
+}
+
+function normalizeToolSlotStatus(value: unknown): ActiveToolStatus["status"] {
+  if (value === "pending" || value === "running" || value === "sleeping" || value === "waiting") {
+    return value;
+  }
+  return "running";
+}
+
+function projectSessionUsage(rawUsageDoc: unknown): ServerStatus["usage"] {
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cacheReadTokens = 0;
+  let cacheWriteTokens = 0;
+  let totalTokens = 0;
+  let costSum = 0;
+  let hasCost = false;
+
+  if (isRecord(rawUsageDoc)) {
+    for (const bucketName of ["models", "tools"] as const) {
+      const bucket = rawUsageDoc[bucketName];
+      if (!isRecord(bucket)) continue;
+      for (const entry of Object.values(bucket)) {
+        if (!isRecord(entry)) continue;
+        inputTokens += nonNegInt(entry.input);
+        outputTokens += nonNegInt(entry.output);
+        cacheReadTokens += nonNegInt(entry.cacheRead);
+        cacheWriteTokens += nonNegInt(entry.cacheWrite);
+        totalTokens += nonNegInt(entry.totalTokens);
+        if (isRecord(entry.cost)) {
+          const totalCost = nonNegNum(entry.cost.total);
+          if (totalCost !== undefined) {
+            costSum += totalCost;
+            hasCost = true;
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    totalTokens,
+    costUsd: hasCost ? costSum : null,
+  };
+}
+
+function projectContextUsage(rawEntries: unknown, contextWindow: number | null | undefined): ServerStatus["context"] {
+  let usedTokens = 0;
+  if (Array.isArray(rawEntries)) {
+    // Scan backwards and stop at compaction/reset boundaries so context usage reflects only the active window.
+    for (let i = rawEntries.length - 1; i >= 0; i--) {
+      const raw = rawEntries[i];
+      if (!isRecord(raw)) continue;
+      const kind = typeof raw.kind === "string" ? raw.kind : "";
+      if (kind.includes("compaction") || kind.includes("reset")) break;
+      if (kind !== "pi.assistant") continue;
+      if (!Array.isArray(raw.model) || !isRecord(raw.model[0])) continue;
+      const msg = raw.model[0];
+      if (!isRecord(msg.usage)) continue;
+      const input = nonNegInt(msg.usage.input);
+      const cacheRead = nonNegInt(msg.usage.cacheRead);
+      const cacheWrite = nonNegInt(msg.usage.cacheWrite);
+      const total = nonNegInt(msg.usage.totalTokens);
+      const promptSide = input + cacheRead + cacheWrite;
+      const candidate = promptSide > 0 ? promptSide : total;
+      if (candidate > 0) {
+        usedTokens = candidate;
+        break;
+      }
+    }
+  }
+
+  const limitTokens =
+    typeof contextWindow === "number" && Number.isFinite(contextWindow) && contextWindow > 0
+      ? Math.floor(contextWindow)
+      : null;
+
+  if (limitTokens === null) {
+    return {
+      usedTokens,
+      limitTokens: null,
+      usedPercent: null,
+      remainingPercent: null,
+    };
+  }
+
+  const usedPercent = Math.min(100, Math.round((usedTokens / limitTokens) * 1000) / 10);
+  const remainingPercent = Math.max(0, Math.round((100 - usedPercent) * 10) / 10);
+  return {
+    usedTokens,
+    limitTokens,
+    usedPercent,
+    remainingPercent,
+  };
+}
+
+function projectRunStatus(rawLive: unknown, pending: boolean): ServerStatus["run"] {
+  const live = isRecord(rawLive) ? rawLive : undefined;
+  const rawTools = Array.isArray(live?.tools) ? live.tools : [];
+  const activeTools: ActiveToolStatus[] = [];
+  for (const item of rawTools) {
+    if (!isRecord(item) || item.status === "done") continue;
+    const name = typeof item.name === "string" && item.name ? item.name : "tool";
+    activeTools.push({ name, status: normalizeToolSlotStatus(item.status) });
+  }
+
+  const compactions = Array.isArray(live?.compactions) ? live.compactions : [];
+  const compacting = compactions.length > 0;
+  const generation = isRecord(live?.generation) ? live.generation : undefined;
+  const retryAt = isRecord(generation?.retry) ? nonNegInt(generation.retry.at) : null;
+
+  const runFailure = isRecord(live?.runFailure) ? live.runFailure : undefined;
+  const compactionFailure = isRecord(live?.compactionFailure) ? live.compactionFailure : undefined;
+  const lastError =
+    typeof runFailure?.detail === "string" && runFailure.detail
+      ? runFailure.detail
+      : typeof runFailure?.reason === "string" && runFailure.reason
+        ? runFailure.reason
+        : typeof compactionFailure?.error === "string" && compactionFailure.error
+          ? compactionFailure.error
+          : null;
+
+  const phases: RunPhase[] = [];
+  if (compacting) phases.push("compacting");
+  if (retryAt !== null) phases.push("retrying");
+  if (activeTools.length > 0) phases.push("tools");
+  if (pending || isRecord(live?.run)) phases.push("streaming");
+
+  return {
+    phases,
+    activeTools,
+    ...(retryAt !== null ? { retryAt } : {}),
+    ...(lastError !== null ? { lastError } : {}),
+  };
+}
+
+export function projectServerStatus(rawView: unknown, meta: ServerStatusMeta): ServerStatus {
+  const view = isRecord(rawView) ? rawView : {};
+  const docs = isRecord(view.docs) ? view.docs : {};
+  const live = isRecord(docs["pi.live"]) ? docs["pi.live"] : undefined;
+  const liveRun = isRecord(live?.run) ? live.run : undefined;
+  const turns = nonNegInt(liveRun?.turns);
+  const entriesCount = Array.isArray(view.entries) ? view.entries.length : 0;
+
+  return {
+    schemaVersion: STATUS_SCHEMA_VERSION,
+    session: {
+      ...(meta.sessionId !== undefined ? { sessionId: meta.sessionId } : {}),
+      ...(meta.workspaceId !== undefined ? { workspaceId: meta.workspaceId } : {}),
+      conversationId: meta.conversationId,
+      epoch: meta.epoch,
+      role: meta.role,
+      ...(meta.capabilities ? { capabilities: meta.capabilities } : {}),
+      ...(meta.location ? { location: meta.location } : {}),
+      turns,
+      entriesCount,
+    },
+    run: projectRunStatus(live, meta.pending),
+    ...(meta.model ? { model: meta.model } : {}),
+    context: projectContextUsage(view.entries, meta.model?.contextWindow),
+    usage: projectSessionUsage(docs["pi.usage"]),
   };
 }

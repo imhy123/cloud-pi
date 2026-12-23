@@ -6,10 +6,11 @@ locally, and a session can be handed between a laptop and the cloud at any momen
 **Status: early implementation.** The design sections below remain the long-term
 target. The durable round trip and the React Web/Electron clients are implemented:
 the server owns the pi-durable Harness, SQLite transcript, scheduling, tool wrappers,
-and the server `models.yml`; a TUI/headless client may own the model request and
-local workspace instead. Web and Electron sessions execute their configured server
-model and tools on the server. Chord carries the authenticated execution and
-conversation contracts.
+and the server `models.yml`; TUI, headless, and Electron clients own their
+model requests and local workspace instead. Browser (`web`) sessions execute
+their configured server model and tools on the server. Chord (`/chord`) carries
+the authenticated execution and conversation contracts, and `/env` carries the
+binary `@earendil-works/pi-env` workspace tunnel for native clients.
 
 ## Running the first durable round trip
 
@@ -17,13 +18,14 @@ Authority is split by process:
 
 - **Client**: `~/.cloud-pi/client/models.yml`, provider credentials and headers,
   provider HTTP traffic, the launch working directory, filesystem and child
-  processes. It runs pi-ai providers and a local `NodeExecutionEnv`; it does not
-  run an agent loop or a second Harness.
+  processes. It runs pi-ai providers and a local `@earendil-works/pi-env` daemon
+  bridged to the server over the authenticated `/env` binary WebSocket tunnel;
+  it does not run an agent loop or a second Harness.
 - **Server**: pi-durable Harness, SQLite database, input admission, transcript,
   generation/tool task scheduling, the CodingTools wrappers, and the server
-  `models.yml`. Web/Electron attachments select a configured server model and run
-  tools in the attachment workspace on the server; TUI/headless attachments keep
-  model requests and tool execution on the client.
+  `models.yml`. Browser (`web`) attachments select a configured server model and
+  run tools in the server-local `NodeExecutionEnv`; TUI, headless, and Electron
+  attachments keep model requests and workspace execution on the client.
 
 ```sh
 export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
@@ -48,27 +50,34 @@ tool execution, while TUI, headless, and Electron clients share `~/.cloud-pi/cli
 (`models.yml`, `client.yml`, and optional per-type `client.<type>.yml` overrides)
 and run models and tools locally.
 
-The Chord endpoint is `/chord`. The token is sent in the WebSocket handshake
-`Authorization` header; it is separate from the loopback instance stop token.
-Native clients keep their persistent `common.clientId` UUID in
-`~/.cloud-pi/client/client.yml` (shared across TUI and Electron under a cross-process
-config lock) and send a per-process `instanceId` (`${clientId}.${clientType}.${pid}`)
-in `hello`. The server tracks concurrent attachments per conversation in SQLite
-(`ConversationBindingDoc`)—each live conversation currently enforces an exclusive
-active writer while allowing multiple clients to open or resume independent
-conversations in parallel.
+The Chord RPC endpoint is `/chord`, and native clients open an authenticated
+binary WebSocket tunnel to `/env` for `@earendil-works/pi-env`. The token is
+sent in the WebSocket handshake `Authorization` header; it is separate from the
+loopback instance stop token. Native clients keep their persistent
+`common.clientId` UUID in `~/.cloud-pi/client/client.yml` (shared across TUI
+and Electron under a cross-process config lock) and send a per-process
+`instanceId` (`${clientId}.${clientType}.${pid}`) in `hello`. The server tracks
+concurrent attachments per conversation in SQLite using Roam-aligned
+`SessionDoc` (`workspaceId`, `location`, `capabilities`) alongside
+`ConversationBindingDoc`. Conversations support `multi-writer` concurrency by
+default alongside `role: "reader"` observers and `whenBusy` (`steer` /
+`followUp` / `reject`).
 
 ### Identity, ACL, and distributed multi-node architecture (roadmap)
 
-- **Current phase**: Conversations record `ownerClientId` (plus reserved `ownerUserId`
-  and `acl` fields) inside the server's `pi-durable` SQLite database (`ConversationBindingDoc`),
-  while `instanceId` and the WebSocket peer `remoteAddress:remotePort` identify
-  individual live processes/connections for runtime routing, locking, and diagnostics.
+- **Current phase**: Conversations record Roam-aligned session metadata
+  (`SessionDoc`: `workspaceId`, `location`, `capabilities`) and ownership
+  (`ConversationBindingDoc`: `ownerClientId`, plus reserved `ownerUserId` and
+  `acl` fields) inside the server's `pi-durable` SQLite database, while
+  `instanceId` and the WebSocket peer `remoteAddress:remotePort` identify
+  individual live processes/connections for runtime routing, locking, and
+  diagnostics. Single-server `multi-writer` concurrency and `role: "reader"`
+  observers are implemented.
 - **Target Auth / Control Plane**: When user authentication and ACLs are added,
   an upper control-plane / directory database will map each authenticated user to
   their conversations across multiple distributed `cloud-pi` server instances and
-  local SQLite stores, supporting cross-device handoff, per-user multi-`clientId`
-  lookup, and shared `single-writer-multi-reader` / `multi-writer` collaboration.
+  local SQLite stores, supporting cross-device handoff and per-user
+  multi-`clientId` lookup.
 
 Model selection is the first chat row of the first **configured** provider in
 `@cloud-pi/models` composition order (not necessarily the first YAML line).
@@ -109,17 +118,20 @@ the omp gateway, and full provider parity are not implemented.
 
 The workspace is the client's launch directory. Tool effects, spill files and
 child processes stay there. `read`, `write`, `edit` and `bash` are the original
-pi-durable CodingTools; only their execution environment is remote. `glob` is not
-part of pi-durable 1.5.2's four CodingTools.
+pi-durable CodingTools, executed via `@earendil-works/pi-env` over `/env` on
+native clients (with native `listFiles` support) and via `NodeExecutionEnv` on
+`server:local` (`web`).
 
 Offline and failure behavior: missing/invalid models.yml leaves the TUI,
 settings, local commands and drafts usable but disables remote prompts with a
 localized explanation. Missing token/server/model shows the same local state
 instead of blocking startup. `/clear` only clears local display;
 `/abort` cancels the durable run, provider HTTP request and client shell; Ctrl+C
-still quits and disposes client operations. A disconnected lease cannot run
-queued work; reconnecting the same identity creates a new epoch and reconciles
-the committed transcript.
+still quits and disposes client operations. Disconnecting a `reader` or UI
+client on a pure server-side run does not abort the Harness; disconnecting a
+client hosting the session's active model or `pi-env` workspace fails
+in-flight client-bound work without falling back to `server:local`. Reconnecting
+the same identity advances the epoch and reconciles the committed transcript.
 
 Limits: distributed side effects are not exactly-once. pi-durable records tool
 intent before execution but cannot atomically commit an external write or shell
@@ -127,19 +139,20 @@ command. A client that disappears mid-effect yields an interrupted/unknown
 outcome and unsafe work is not replayed automatically. Server restart keeps the
 durable database and SQLite conversation bindings; it does not resume an
 interrupted provider stream or shell command on a different client. Full
-user account/ACL control plane, multi-writer collaboration within one
-conversation, model failover, `/models`, client/server model policy and source
-synchronization remain future work.
+user account/ACL control plane, model failover, `/models`, client/server model
+policy and source synchronization remain future work.
 
-Connection ownership and isolation: multiple clients may connect concurrently to
-different conversations (`mode: "new"` or distinct resumed IDs). Each attachment
-owns an exclusive execution lease on its conversation; client-reported local
-models are registered under a per-conversation provider (`cloud-pi-client:conv:<id>`)
+Connection ownership and isolation: multiple clients may attach concurrently to
+the same or different conversations (`multi-writer` by default, or read-only
+`role: "reader"` observers). `EndpointRegistry` routes each conversation's
+execution environment to its bound `/env` `@earendil-works/pi-env` tunnel (or
+`server:local` for server-hosted runs). Client-reported local models are
+registered under a per-conversation provider (`cloud-pi-client:conv:<id>`)
 invisible to other attachments and removed on disconnect. Model identities for
-crash recovery use the persistent `clientId` and conversation ID, not the attachment
-epoch. The Harness resumes only after that client's provider is installed. An
-interrupted generation can make a new HTTP request after recovery; unsafe
-shell/file effects retain pi-durable's non-replay-safe policy.
+crash recovery use the persistent `clientId` and conversation ID, not the
+attachment epoch. The Harness resumes only after that client's provider is
+installed. An interrupted generation can make a new HTTP request after recovery;
+unsafe shell/file effects retain pi-durable's non-replay-safe policy.
 
 Transport progress is acknowledged in order with bounded event/batch and queue bytes.
 Malformed sequence gaps fail the operation. TUI progress comes from committed `pi.live`
@@ -561,8 +574,8 @@ All clients consume the same session view model; only rendering differs.
 |---|---|---|
 | Terminal | pi-tui components (`Editor`, `Markdown`, `SelectList`) | pi-tui is a Node/Bun library; cannot run in a browser |
 | Web | React 19 + Vite (`packages/web-ui`, `apps/client-web`) | WS only; server executes models/tools |
-| Desktop | Electron shell + React renderer (adapted from DeepSeek Harness) | secure preload, tray/update/settings, partner co-branding; server executes models/tools |
-| Mobile (future) | React Native / WebView over WS | same `ConversationMessage` / `ContentBlock` protocol; no local `env.invoke` |
+| Desktop | Electron shell + React renderer (adapted from DeepSeek Harness) | secure preload, tray/update/settings, partner co-branding; local models (`model.invoke`) and local `pi-env` workspace tools (`/env`) |
+| Mobile (future) | React Native / WebView over WS | same `ConversationMessage` / `ContentBlock` protocol; no local `env.tunnel` |
 | IM | Channel messages and replies through an adapter | Telegram/WeChat-style integration; capabilities negotiated per delivery target (§4.5) |
 
 Shared code as TypeScript packages: `protocol` (record types), `client` (command correlation,

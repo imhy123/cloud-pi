@@ -9,7 +9,9 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
+import { localDaemon } from "@earendil-works/pi-env";
 import { DEFAULT_CLIENT_COMMANDS, PROTOCOL_VERSION, type AttachRequest, type ModelInfo } from "@cloud-pi/protocol";
+import { bridgePiEnvSocket, createInMemoryPiEnvSocketPair } from "@cloud-pi/utils/node";
 import { AttachmentManager } from "../src/runtime/manager.ts";
 
 test("web attachment uses the server model and executes tools on the server", async t => {
@@ -211,7 +213,7 @@ test("web attachment answers through a server-side provider", async t => {
   assert.match(answer, /server answer/);
 });
 
-test("electron attachment declaring model.invoke and env.invoke routes models and tools to client", async t => {
+test("electron attachment declaring model.invoke and env.tunnel routes models and tools to client", async t => {
   const directory = await mkdtemp(join(tmpdir(), "cloud-pi-electron-attach-"));
   const models = createModels();
   const harness = await Harness.open(
@@ -268,34 +270,31 @@ test("electron attachment declaring model.invoke and env.invoke routes models an
   assert.equal(reply.payload.provider, `cloud-pi-client:conv:${reply.payload.conversationId}`);
   assert.equal(reply.payload.modelId, "client:electron-test:local-provider/local-electron-model");
 
-  // Tool execution dispatches env.invoke to the Electron client rather than running on the server.
-  const env = manager.envFor(manager.active!.conversation.id, directory);
+  // Tool execution routes through the pi-env tunnel to the Electron client daemon rather than running on the server.
+  const [serverSock, clientSock] = createInMemoryPiEnvSocketPair();
+  const tunnel = bridgePiEnvSocket({ socket: clientSock, daemonPath: localDaemon(), cwd: directory });
+  t.after(async () => {
+    await tunnel.close();
+  });
   const { attachmentId, epoch } = reply.payload;
-  const flush = env.flushDir("work", BACKGROUND_CONTEXT);
-  const { commands } = await manager.next(attachmentId, epoch, 1_000, 1);
-  const command = commands[0];
-  assert.ok(command && command.command === "env.invoke");
-  assert.equal(command.payload.method, "flushDir");
-  assert.deepEqual(command.payload.args, { path: "work" });
-  manager.push(attachmentId, epoch, [
-    {
-      version: PROTOCOL_VERSION,
-      kind: "reply",
-      command: "env.invoke",
-      requestId: command.requestId,
-      sender: "client",
-      final: true,
-      payload: { phase: "result", result: { ok: true } },
-    },
-  ]);
-  assert.equal((await flush).ok, true);
+  assert.equal(manager.acceptEnvTunnel(attachmentId, epoch, serverSock), true);
+  const env = manager.envFor(manager.active!.conversation.id, directory);
+  const flush = await env.flushDir(directory, BACKGROUND_CONTEXT);
+  assert.equal(flush.ok, true);
 
-  const execPromise = env.exec("echo hi", {}, BACKGROUND_CONTEXT);
-  const next = await manager.next(reply.payload.attachmentId, reply.payload.epoch, 1_000, 1);
-  assert.equal(next.commands.length, 1);
-  assert.equal(next.commands[0]?.command, "env.invoke");
+  let output = "";
+  const execRes = await env.exec(
+    "printf hi-electron",
+    {
+      onOutput(chunk) {
+        output += chunk;
+      },
+    },
+    BACKGROUND_CONTEXT,
+  );
+  assert.equal(execRes.ok, true);
+  assert.equal(output, "hi-electron");
   manager.close();
-  await execPromise.catch(() => {});
 });
 
 test("distinct clientIds own independent sessions and listSessions filters by clientId", async t => {

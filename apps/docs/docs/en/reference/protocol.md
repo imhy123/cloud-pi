@@ -1,6 +1,6 @@
 # Protocol
 
-`@cloud-pi/protocol` defines the versioned (`PROTOCOL_VERSION = 1`), peer-symmetric `command` / `reply` contract transported over Chord (`/chord`).
+`@cloud-pi/protocol` defines the versioned (`PROTOCOL_VERSION = 1`), peer-symmetric `command` / `reply` contract transported over Chord (`/chord`, `CHORD_PATH`), alongside the `/env` (`ENV_PATH`) endpoint for binary `@earendil-works/pi-env` workspace tunneling.
 
 ## Envelope Structure
 
@@ -20,7 +20,7 @@ When connecting, the client sends `hello` with:
 
 - `clientId` (persistent owner identity) and `instanceId` (`${clientId}.${clientType}.${pid}`)
 - `clientType`: `"tui"` | `"electron"` | `"web"` | `"headless"`
-- `role`: optional `"writer"` | `"reader"` (currently enforced as exclusive writer)
+- `role`: optional `"writer"` | `"reader"` (`multi-writer` by default; `reader` attaches as a read-only observer)
 - `commands`: `{ accepts, emits }` capability declaration
 - `tools`: declared tool list (empty for `web`)
 - `models` / `activeModel`: local client models (omitted by `web`)
@@ -30,19 +30,19 @@ When connecting, the client sends `hello` with:
 | Command | Direction | Streaming | Purpose |
 | --- | --- | --- | --- |
 | `hello` | Client → Server | No | Authenticate, negotiate capabilities, attach or create session |
-| `conversation.submit` | Client → Server | No | Submit user input or slash control |
+| `conversation.submit` | Client → Server | No | Submit user input or slash control (with optional `whenBusy`: `"steer"` \| `"followUp"` \| `"reject"`) |
 | `conversation.abort` | Client → Server | No | Abort active generation and tools |
 | `conversation.history` | Client → Server | No | Page historical transcript entries |
 | `conversation.listSessions` | Client → Server | No | List sessions filtered by `clientId` / `clientIds` / `userId` |
 | `conversation.newSession` | Client → Server | No | Open a fresh conversation on the server |
-| `conversation.resumeSession` | Client → Server | No | Switch the attachment lease to an existing conversation |
-| `conversation.selectModel` | Client → Server | No | Change active model selection |
+| `conversation.resumeSession` | Client → Server | No | Attach or switch the client to an existing conversation |
+| `conversation.setModel` | Client → Server | No | Change the model of an idle session with configure permission |
 | `model.invoke` | Server → Client | Yes | Reverse RPC to stream a client-local model response |
-| `env.invoke` | Server → Client | Yes | Reverse RPC to run filesystem/shell operations on the client |
+| `env.tunnel` | Client ↔ Server | Yes | Capability negotiating the authenticated binary `/env` `@earendil-works/pi-env` tunnel |
 
-## Remote Environment Methods (`env.invoke`)
+## Remote Execution Environment (`/env` `pi-env` Tunnel)
 
-`EnvMethodSchema` covers `absolutePath`, `joinPath`, `readTextFile`, `openTextLineReader`, `readTextLines`, `readBinaryFile`, `openBinaryReader`, `writeFile`, `appendFile`, `truncateFile`, `flushFile`, `flushDir`, `renameFile`, `fileInfo`, `listDir`, `listFiles`, `openDirReader`, `canonicalPath`, `exists`, `createDir`, `remove`, `createTempDir`, `createTempFile`, `cleanup`, `exec`, and reader handle methods (`reader.*`, `lineReader.*`, `dirReader.*`).
+Native clients (`tui`, `headless`, `electron`) start a local `@earendil-works/pi-env` daemon (`localDaemon()`) and bridge its binary framing protocol to the server over the authenticated `/env` (`ENV_PATH`) WebSocket via `bridgePiEnvSocket`. The server wraps the stream in `RemoteExecutionEnv`, routing tool calls (including native `listFiles`) through `EndpointRegistry` while keeping the workspace local to the client. This replaces the former `env.invoke` reverse RPC and `EnvMethodSchema`.
 
 ## Browser Authentication (`POST /auth/ws-ticket`)
 

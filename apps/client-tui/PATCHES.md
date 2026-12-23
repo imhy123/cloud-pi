@@ -60,11 +60,15 @@ aliases remain for resolving upstream imports inside migrated library sources.
 
 ## Durable client runtime (new)
 
-- `src/connection/chord.ts` connects the authenticated Chord endpoint, installs
-  runtime/conversation references, and keeps transport out of UI components.
-- `src/runtime/executor.ts` runs pi-ai provider streams and a local
-  `NodeExecutionEnv` for the server's CodingTools. It owns operation
-  cancellation, handle lifetimes, output batching and disposal.
+- `src/connection/chord.ts` connects the authenticated Chord endpoint (`/chord`)
+  and the binary `/env` `pi-env` tunnel (with optional HTTP/SOCKS5 upstream
+  proxy), installs runtime/conversation references, and keeps transport out of
+  UI components.
+- `src/runtime/executor.ts` runs pi-ai provider streams (`model.invoke`) and
+  manages the local `@earendil-works/pi-env` daemon (`localDaemon()`) bridged
+  over `/env` via `bridgePiEnvSocket`, replacing the former hand-written
+  `NodeExecutionEnv` `env.invoke` dispatcher. It owns operation cancellation,
+  tunnel lifetimes, and disposal.
 - `src/runtime/headless.ts` is the production headless entry used by the
   separate-process end-to-end test; it is not a fake mode.
 - `src/chat/controller.ts` owns the active connection session (`ActiveSession`),
@@ -87,6 +91,9 @@ aliases remain for resolving upstream imports inside migrated library sources.
   `framedToolCard` tool output cards (`@cloud-pi/tui/render`) with error
   highlighting, and `Ctrl+O` expand/collapse replay
   (`test/chat-frame-provider.test.ts`, `test/transcript-blocks.test.ts`).
+- `src/tui/status-line/` merges server and local status snapshots, performs
+  priority-based visible-width trimming in the built-in renderer, and supports
+  optional custom JS statusline scripts (`test/status-line.test.ts`).
 - `test/models-service.test.ts` and `test/headless-entry.ts` cover selection and
   the separate-process test seam.
 
@@ -95,11 +102,12 @@ aliases remain for resolving upstream imports inside migrated library sources.
 New cloud-pi modules under `connection/`, `runtime/`, `models/`, and `chat/` implement
 socket-scoped cancellation, bounded ordered result acknowledgements, a stable execution
 identity, keyless/disabled-header auth and explicit compat translation. They consume
-Chord/pi-ai/pi-durable 1.10.0 as npm dependencies; they are not copied p2 UI code.
+Chord/pi-ai/pi-durable 1.11.0 as npm dependencies; they are not copied p2 UI code.
 History paging, committed LiveDoc presentation, and uncertain-admission request IDs
 remain in the client controller. Identity publication uses a staged exclusive link.
 `test/runtime-regressions.test.ts` covers these boundaries. The server owns the durable
-CodingTools wrappers; actual effects execute through the client NodeExecutionEnv.
+CodingTools wrappers; actual effects execute through the client's local
+`@earendil-works/pi-env` daemon over `/env`.
 
 ### DeepSeek OpenAI execution policies
 
@@ -114,7 +122,7 @@ Attachment setup errors after connection are distinguished from server outages.
 
 ### Durable transcript ID normalization
 
-pi-durable 1.10.0 serializes entry IDs as numbers. The client normalizes these
+pi-durable 1.10.0+ serializes entry IDs as numbers. The client normalizes these
 at the presentation boundary to string keys; it must not discard numeric IDs.
 Otherwise only transient LiveDoc output appears and vanishes when generation
 finishes. Controller regressions now use numeric IDs and verify the transition

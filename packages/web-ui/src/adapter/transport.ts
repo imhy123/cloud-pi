@@ -8,6 +8,7 @@ import {
   Runtime,
   type AbortReply,
   type AbortRequest,
+  type SetModelRequest,
   type AttachReply,
   type AttachRequest,
   type ConversationNextReply,
@@ -47,6 +48,7 @@ export interface ConversationApi {
   listSessions(args: ListSessionsRequest): Promise<ListSessionsReply>;
   history(args: HistoryRequest): Promise<HistoryReply>;
   submit(args: SubmitRequest): Promise<SubmitReply>;
+  setModel(args: SetModelRequest): Promise<{ applied: boolean }>;
   abort(args: AbortRequest): Promise<AbortReply>;
   next(args: ConversationNextRequest): Promise<ConversationNextReply>;
 }

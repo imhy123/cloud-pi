@@ -4,8 +4,9 @@
 
 **状态：早期实现。** 下文设计章节仍是长期目标。durable 往返与 React Web/Electron
 客户端已实现：服务端持有 pi-durable Harness、SQLite 记录、调度、工具包装以及服务端
-`models.yml`；TUI/headless 客户端也可以持有模型请求与本地工作区。Web/Electron 会话在
-服务端执行已配置模型和工具。Chord 承载认证后的执行与会话契约。
+`models.yml`；TUI、headless 与 Electron 客户端则持有模型请求与本地工作区。浏览器
+（`web`）会话在服务端执行已配置模型和工具。Chord（`/chord`）承载认证后的执行与会话
+契约，`/env` 承载原生客户端的二进制 `@earendil-works/pi-env` 工作区隧道。
 
 ## 运行第一个 durable 往返
 
@@ -13,10 +14,12 @@
 
 - **客户端**：`~/.cloud-pi/client/models.yml`、provider 凭据与 headers、provider HTTP
   流量、启动工作目录、文件系统与子进程。它运行 pi-ai provider 和本地
-  `NodeExecutionEnv`；不运行 agent 循环或第二个 Harness。
+  `@earendil-works/pi-env` 守护进程，并通过经过鉴权的 `/env` 二进制 WebSocket 隧道
+  桥接至服务端；不运行 agent 循环或第二个 Harness。
 - **服务端**：pi-durable Harness、SQLite 数据库、输入接纳、记录、生成/工具任务调度、
-  CodingTools 包装以及服务端 `models.yml`。Web/Electron 附件选择服务端配置模型，
-  并在服务端的工作区执行工具；TUI/headless 附件仍在客户端执行模型请求与工具。
+  CodingTools 包装以及服务端 `models.yml`。浏览器（`web`）附件选择服务端配置模型，
+  并在服务端本地 `NodeExecutionEnv` 中执行工具；TUI、headless 与 Electron 附件仍在
+  客户端执行模型请求与工作区操作。
 
 ```sh
 export CLOUD_PI_SERVER_TOKEN='choose-a-development-token'
@@ -38,16 +41,20 @@ npm run client:electron
 浏览器（`web`）会话使用服务端 `<agentDir>/models.yml` 与服务端本地工具执行；
 TUI、headless 与 Electron 客户端共享 `~/.cloud-pi/client`（含 `models.yml`、`client.yml` 及可选按类型覆盖的 `client.<type>.yml`），在本地执行模型与工具。
 
-Chord 端点为 `/chord`。token 通过 WebSocket 握手 `Authorization` 头发送，与本地实例
-停止 token 分离。原生客户端将持久化的 `common.clientId` UUID 保存在
+Chord RPC 端点为 `/chord`，原生客户端另行建立经过鉴权的 `/env` 二进制 WebSocket
+隧道以承载 `@earendil-works/pi-env`。token 通过 WebSocket 握手 `Authorization` 头发送，
+与本地实例停止 token 分离。原生客户端将持久化的 `common.clientId` UUID 保存在
 `~/.cloud-pi/client/client.yml`（TUI 与 Electron 在跨进程配置锁下安全共享），并在
 `hello` 握手中携带每进程运行时标识 `instanceId`（`${clientId}.${clientType}.${pid}`）。
-服务端在 SQLite（`ConversationBindingDoc`）中按会话维护并发连接绑定——当前每个活跃会话强制单一独占写者，同时允许多个客户端并行打开或恢复各自独立的会话。
+服务端在 SQLite 中使用与 Roam 对齐的 `SessionDoc`（`workspaceId`、`location`、
+`capabilities`）与 `ConversationBindingDoc` 维护会话并发状态，默认支持
+`multi-writer` 多写者并发、`role: "reader"` 只读观察者与 `whenBusy`（`steer` /
+`followUp` / `reject`）。
 
 ### 身份、ACL 与分布式多节点演进架构（路线图）
 
-- **当前阶段**：会话归属与租约元数据持久化在服务端 `pi-durable` SQLite 的 `ConversationBindingDoc`（含 `ownerClientId` 以及预留的 `ownerUserId`、`acl` 字段）；`instanceId` 与 WebSocket 对端 `remoteAddress:remotePort` 仅用于运行时连接区分、路由、排错与日志审计，不作为持久归属键。
-- **目标鉴权 / 控制面**：后续引入用户认证与 ACL 后，将由上层集中式控制面 / 目录数据库把同一认证用户（及过渡期多个历史 `clientId`）关联到分布在不同机器上的多个 `cloud-pi` Server/SQLite 节点，实现跨设备/跨节点会话发现与 `single-writer-multi-reader` / `multi-writer` 协同。
+- **当前阶段**：会话元数据（`SessionDoc`：`workspaceId`、`location`、`capabilities`）与归属租约（`ConversationBindingDoc`：含 `ownerClientId` 以及预留的 `ownerUserId`、`acl` 字段）持久化在服务端 `pi-durable` SQLite 中；`instanceId` 与 WebSocket 对端 `remoteAddress:remotePort` 仅用于运行时连接区分、路由、排错与日志审计，不作为持久归属键。单节点内的 `multi-writer` 并发与 `role: "reader"` 只读观察者已实现。
+- **目标鉴权 / 控制面**：后续引入用户认证与 ACL 后，将由上层集中式控制面 / 目录数据库把同一认证用户（及过渡期多个历史 `clientId`）关联到分布在不同机器上的多个 `cloud-pi` Server/SQLite 节点，实现跨设备/跨节点会话发现与多端协同。
 
 模型选择是 `@cloud-pi/models` 组合顺序中第一个**已配置** provider 的第一个 chat 行
 （不保证是 YAML 第一行）。image/embedding/tiny 等非 chat 行会跳过。启动只加载离线
@@ -83,31 +90,34 @@ OpenAI Responses。其他 catalog API 或无法翻译必要 compat 的模型会�
 OAuth 登录、通过 omp 网关执行请求以及完整 provider 对等性尚未实现。
 
 工作区是客户端启动目录。工具副作用、spill 文件与子进程都留在那里。`read`、`write`、
-`edit`、`bash` 是原版 pi-durable CodingTools，只是执行环境在远端。`glob` 不属于
-pi-durable 1.5.2 的四个 CodingTools。
+`edit`、`bash` 是原版 pi-durable CodingTools：原生客户端经由 `/env` 上的
+`@earendil-works/pi-env` 执行（原生支持 `listFiles`），`server:local`（`web`）经由
+`NodeExecutionEnv` 执行。
 
 离线与失败行为：缺失/非法 models.yml 时 TUI、设置、本地命令与草稿仍可用，但远程提示
 以本地化说明禁用。缺 token/服务端/模型同样不会阻塞启动。`/clear` 只清本地显示；
 `/abort` 取消 durable 运行、provider HTTP 请求与客户端 shell；Ctrl+C 仍退出并清理
-客户端操作。断开的 lease 不执行排队工作；同一身份重连会创建新 epoch 并对账已提交
-记录。
+客户端操作。纯服务端运行中，`reader` 或 UI 客户端断连不会中止 Harness；承载当前会话
+模型或 `pi-env` 工作区的客户端断连后，在途客户端工作会失败且不会静默回退到
+`server:local`。同一身份重连会推进 epoch 并对账已提交记录。
 
 限制：分布式副作用不是 exactly-once。pi-durable 在执行前记录工具意图，但无法原子
 提交外部写入或 shell 命令。客户端在副作用中途消失会得到 interrupted/unknown 结果，
 不安全操作不会自动重放。服务端重启保留 durable 数据库与 SQLite 会话绑定，但不会在不同客户端
-上恢复中断的 provider 流或 shell 命令。完整用户账号/ACL 控制面、同会话多写者协同、模型 failover、
+上恢复中断的 provider 流或 shell 命令。完整用户账号/ACL 控制面、模型 failover、
 `/models`、客户端/服务端模型策略与来源同步仍属未来工作。
 
 Chord 插件、pi-durable 扩展与 p2 应用兼容是不同层次：Chord 提供 link、contract 与
 facet；pi-durable 提供 durable Harness 与 CodingTools 等扩展；`@p2/app/v1/*` 未实现。
 
 
-连接所有权与隔离：多个客户端可以并发连接至不同会话（`mode: "new"` 或各自独立的恢复 ID）。
-每个附件持有对应会话的独占执行租约；客户端上报的本地模型按会话注册在独立虚拟 provider
-（`cloud-pi-client:conv:<id>`）下，对其余附件完全不可见，并在断连时立即移除。
-崩溃恢复时的模型身份基于持久化 `clientId` 与会话 ID，而不是 attachment epoch；只有安装
-该客户端的 provider 后才恢复 Harness。生成任务恢复时可能重新发起 HTTP 请求；有副作用的 shell/文件操作
-继续遵守 pi-durable 的非安全重放策略。
+连接所有权与隔离：多个客户端可以并发连接至同一会话或不同会话（默认 `multi-writer`，
+或只读 `role: "reader"` 观察者）。`EndpointRegistry` 将每个会话的执行环境路由到其绑定的
+`/env` `@earendil-works/pi-env` 隧道（纯服务端运行路由至 `server:local`）。客户端上报的
+本地模型按会话注册在独立虚拟 provider（`cloud-pi-client:conv:<id>`）下，对其余附件完全
+不可见，并在断连时立即移除。崩溃恢复时的模型身份基于持久化 `clientId` 与会话 ID，而不
+是 attachment epoch；只有安装该客户端的 provider 后才恢复 Harness。生成任务恢复时可能
+重新发起 HTTP 请求；有副作用的 shell/文件操作继续遵守 pi-durable 的非安全重放策略。
 
 流式进度按顺序确认，事件/批次和队列均有字节上限；序号缺口使操作明确失败。
 TUI 从已提交的 `pi.live` 文档展示进度，通过历史分页加载旧记录并保留在本地。
@@ -449,8 +459,8 @@ hello 演示，原 WebSocket 路径明确返回升级错误。客户端本地模
 |---|---|---|
 | 终端 | pi-tui 组件（`Editor`、`Markdown`、`SelectList`） | pi-tui 是 Node/Bun 库，不能跑在浏览器里 |
 | Web | React（或同类），同样的视图模型 | 只能走 WS，无本地进程 |
-| 桌面 | Electron 壳 + React（适配 DeepSeek Harness） | 安全 preload、托盘/更新/设置、通知与合作方联合品牌；模型/工具在服务端执行 |
-| 移动（未来） | React Native / WebView over WS | 复用同一套 `ConversationMessage` / `ContentBlock` 协议，无本地 `env.invoke` |
+| 桌面 | Electron 壳 + React（适配 DeepSeek Harness） | 安全 preload、托盘/更新/设置、通知与合作方联合品牌；本地模型（`model.invoke`）与本地 `pi-env` 工作区工具（`/env`） |
+| 移动（未来） | React Native / WebView over WS | 复用同一套 `ConversationMessage` / `ContentBlock` 协议，无本地 `env.tunnel` |
 | IM | 通过 adapter 投递渠道消息并接收回复 | Telegram/WeChat 等集成，按投递目标协商能力（§4.5） |
 
 共享代码以 TS 包形式给出：`protocol`（记录类型）、`client`（命令关联、事件订阅）、`view-model`（事件 reducer），外加各平台的渲染层。

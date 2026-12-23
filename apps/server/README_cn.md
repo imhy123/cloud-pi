@@ -1,6 +1,6 @@
 # @cloud-pi/server
 
-cloud-pi 持久化 Agent 服务端，提供鉴权 Chord RPC（`/chord`）、健康检查（`/health`）、浏览器 WebSocket ticket 换取（`/auth/ws-ticket`）以及可选的内置静态 Web UI 托管（`/ui/`）。
+cloud-pi 持久化 Agent 服务端，提供鉴权 Chord RPC（`/chord`）、二进制 `@earendil-works/pi-env` 工作区隧道（`/env`）、健康检查（`/health`）、浏览器 WebSocket ticket 换取（`/auth/ws-ticket`）以及可选的内置静态 Web UI 托管（`/ui/`）。
 
 ## 从 pi-durable 1.7.0 升级
 
@@ -9,8 +9,9 @@ pi-durable 会自动将 SQLite 数据迁移到 schema v3。回滚时应停服并
 
 Chord 链路协议从 v2 升至 v5，握手要求版本一致。请同时更新服务端、
 TUI、headless、Electron 和 Web 构建产物，并刷新已打开的浏览器页面。
-cloud-pi 的消息封装版本仍为 1。客户端通过 `env.invoke` 执行新增的
-`flushDir`，将工作区目录项刷入磁盘。
+cloud-pi 的消息封装版本仍为 1。自 `1.11.0` 起，原生客户端通过 `/env`
+（`env.tunnel`）上的 `@earendil-works/pi-env` 隧道执行工作区操作，取代此前的
+`env.invoke`（`flushDir`）路径。
 
 ## 快速启动
 
@@ -37,7 +38,7 @@ cloud-pi-server [start [options] | stop] [--agent-dir PATH]
 | --- | --- | --- |
 | `--listen <host>` | `127.0.0.1` | 监听地址（局域网或远程访问可设为 `0.0.0.0`）。 |
 | `--port <port>` | `10240` | HTTP 与 Chord WebSocket 共用的监听端口（`1-65535`）。 |
-| `--agent-dir <path>` | `~/.cloud-pi/agent` | 服务端数据目录（`server.sqlite`、`models.yml`、`chord-binding.json`、`logs/`），对 `start` 和 `stop` 均生效。 |
+| `--agent-dir <path>` | `~/.cloud-pi/agent` | 服务端数据目录（`server.sqlite`、`models.yml`、`logs/`），会话元数据与绑定均存储在 `server.sqlite` 中，对 `start` 和 `stop` 均生效。 |
 | `-q`, `--quiet` | `false` | 关闭 `stderr` 结构化控制台日志镜像（滚动日志文件仍正常写入）。 |
 | `--serve-web` | `false` | 按需开启内置 `/ui/` 静态 Web UI 托管。 |
 | `--cors-origin <origins>` | *(空)* | 允许跨域接入的静态 Web SPA 来源（逗号分隔或 `*`，可重复指定）。 |
@@ -74,7 +75,7 @@ cloud-pi-server [start [options] | stop] [--agent-dir PATH]
 ## 常见启动示例
 
 ### 1. 供 TUI 与 Electron 客户端连接
-TUI 和 Electron 均由 Node `ws` 带 `Authorization: Bearer` 直连 `/chord`，**无需开启 `--serve-web` 或 `--cors-origin`**：
+TUI 和 Electron 均由 Node `ws` 带 `Authorization: Bearer` 直连 `/chord` 与 `/env`，**无需开启 `--serve-web` 或 `--cors-origin`**：
 
 ```sh
 CLOUD_PI_LOG_LLM=wire CLOUD_PI_SERVER_TOKEN="your-dev-token" npm run server -- start

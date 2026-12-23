@@ -5,3 +5,5 @@ export {
   sanitizeWireHeaders,
   sanitizeWireUrl,
 } from "./redact.ts";
+export * from "./guards.ts";
+export * from "./object.ts";

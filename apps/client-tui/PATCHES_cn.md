@@ -48,10 +48,13 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
 
 ## Durable 客户端运行时（新增）
 
-- `src/connection/chord.ts`：连接认证后的 Chord 端点，持有 runtime/conversation
-  引用，传输不进入 UI 组件。
-- `src/runtime/executor.ts`：运行 pi-ai provider 流和服务端 CodingTools 所需的本地
-  `NodeExecutionEnv`；负责操作取消、句柄生命周期、输出批处理与销毁。
+- `src/connection/chord.ts`：连接认证后的 Chord 端点（`/chord`）与二进制 `/env`
+  `pi-env` 隧道（支持 HTTP/SOCKS5 上游代理），持有 runtime/conversation 引用，传输不进入
+  UI 组件。
+- `src/runtime/executor.ts`：运行 pi-ai provider 流（`model.invoke`）并管理经由
+  `bridgePiEnvSocket` 桥接至 `/env` 的本地 `@earendil-works/pi-env` 守护进程
+  （`localDaemon()`），替代原有的手写 `NodeExecutionEnv` `env.invoke` 分发器；负责
+  操作取消、隧道生命周期与销毁。
 - `src/runtime/headless.ts`：生产 headless 入口，供独立进程端到端测试使用，不是
   伪模式。
 - `src/chat/controller.ts`：以聚合的 `ActiveSession` 管理活跃连接、附件、已提交视图、
@@ -69,6 +72,7 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
   `markdown`/`text` 走 `Markdown`、`tool_call` 走 `renderStatusLine` 避免被 Markdown 吞掉符号）、
   基于 `@cloud-pi/tui/render` 的 `framedToolCard` 可折叠工具输出卡片与错误态高亮，以及
   `Ctrl+O` 展开/折叠重放（`test/chat-frame-provider.test.ts`、`test/transcript-blocks.test.ts`）。
+- `src/tui/status-line/`：合并服务端与本地状态快照，在内置渲染器中实现基于真实可视宽度与优先级的裁剪，并支持可选自定义 JS 状态栏脚本（`test/status-line.test.ts`）。
 - `test/models-service.test.ts` 与 `test/headless-entry.ts` 覆盖选择与独立进程测试
   入口。
 
@@ -76,10 +80,10 @@ TUI `SettingsList` 增加可选的搜索文案本地化接口。不包含 coding
 
 `connection/`、`runtime/`、`models/`、`chat/` 下的 cloud-pi 新模块实现连接级取消、
 有界有序的结果确认、稳定执行身份、无密钥/禁自动鉴权以及明确的 compat 转换。
-它们通过 npm 使用 Chord/pi-ai/pi-durable 1.10.0，没有复制 p2 UI 代码。
+它们通过 npm 使用 Chord/pi-ai/pi-durable 1.11.0，没有复制 p2 UI 代码。
 历史分页、已提交 LiveDoc 展示及结果不确定输入的 requestId 由客户端 controller 管理；
 身份通过完整临时文件的独占链接发布。`test/runtime-regressions.test.ts` 覆盖这些边界。
-服务端持有 durable CodingTools 包装，实际副作用通过客户端 NodeExecutionEnv 执行。
+服务端持有 durable CodingTools 包装，实际副作用通过客户端本地 `@earendil-works/pi-env` 守护进程经 `/env` 执行。
 
 ### DeepSeek OpenAI 执行策略
 
@@ -93,7 +97,7 @@ fixture URL 覆盖，验证 thinking、工具调用、推理内容回放及省�
 
 ### 持久化消息 ID 规范化
 
-pi-durable 1.10.0 将消息 ID 序列化为数字。客户端在展示边界将其转换为字符串键，
+pi-durable 1.10.0+ 将消息 ID 序列化为数字。客户端在展示边界将其转换为字符串键，
 不能丢弃数字 ID，否则只有临时 LiveDoc 内容能显示，并在生成结束后消失。
 控制器回归测试现使用数字 ID，验证部分输出转为正式记录后仍保留；
 真实 Chord/pi-durable 集成测试还验证两轮用户提问与回答均能持续展示。

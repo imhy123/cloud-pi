@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Document, isMap, parseDocument } from "yaml";
+import { isPlainObject } from "../guards.ts";
 import { getClientDir } from "./dirs.ts";
 
 export const CLIENT_CONFIG_FILENAME = "client.yml";
@@ -26,10 +27,6 @@ export function formatClientInstanceId(
   token: string | number = process.pid,
 ): string {
   return `${clientId}.${clientType}.${String(token)}`;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isPidAlive(pid: number): boolean {

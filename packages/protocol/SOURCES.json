@@ -128,6 +128,33 @@
 			"changes": "Protocol constants, bounded wire primitives, and command/reply envelope types; no upstream provenance."
 		},
 		{
+			"file": "src/session.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Roam-aligned workspace, session location, role/capability, and busy-send schemas; no upstream provenance."
+		},
+		{
+			"file": "src/status.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Authoritative server status schemas and merged client status snapshot types; no upstream provenance."
+		},
+		{
+			"file": "src/utils/status-utils.ts",
+			"kind": "new",
+			"origin": "new",
+			"source": null,
+			"commit": null,
+			"upstreamSha256": null,
+			"changes": "Platform-neutral helper merging server and client-local status snapshots; no upstream provenance."
+		},
+		{
 			"file": "test/protocol.test.ts",
 			"kind": "new",
 			"origin": "new",

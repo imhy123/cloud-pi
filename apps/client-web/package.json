@@ -15,7 +15,7 @@
     "@cloud-pi/common": "0.0.1",
     "@cloud-pi/protocol": "0.0.1",
     "@cloud-pi/web-ui": "0.0.1",
-    "@earendil-works/chord": "1.10.0",
+    "@earendil-works/chord": "1.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

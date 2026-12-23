@@ -7,10 +7,18 @@ log.
 
 ## Entries
 
-- `@cloud-pi/utils`: platform-neutral utilities. Currently an empty export;
-  future portable helpers belong under `src/` and must not depend on `src/node/`.
-- `@cloud-pi/utils/node`: Node-only utilities. Its `browser` export condition
-  is `null`, so compatible browser bundlers reject accidental imports.
+- `@cloud-pi/utils`: platform-neutral, browser-safe utilities exporting log
+  redaction/sanitization (`src/redact.ts`), runtime type guards
+  (`src/guards.ts`), and object merge/equality helpers (`src/object.ts`). Keep
+  portable helpers independent of `src/node/`.
+- `@cloud-pi/utils/node`: Node-only utilities including atomic file writes
+  (`atomic-file.ts`), layered client config locking (`client-config.ts`),
+  directory/env bootstrap (`dirs.ts`, `env.ts`), upstream HTTP/SOCKS5 proxy
+  resolution (`proxy.ts`), diagnostics/LLM logging (`logger.ts`, `llm-log.ts`),
+  and binary `@earendil-works/pi-env` WebSocket tunneling (`pi-env-tunnel.ts`:
+  `bridgePiEnvSocket`, `createInMemoryPiEnvSocketPair`, `toBinaryBuffer`). Its
+  `browser` export condition is `null`, so compatible browser bundlers reject
+  accidental imports.
 
 ```ts
 import { writeFileAtomicallySync } from "@cloud-pi/utils/node";
@@ -57,7 +65,8 @@ Application-specific environment variables currently read in production:
 | --- | --- |
 | `CLOUD_PI_PORT` | Default server port, overridden by `--port` |
 | `CLOUD_PI_LISTEN` | Default server bind address, overridden by `--listen` |
-| `CLOUD_PI_LOG_LLM` | `1`/`true`/`yes`/`on` enables the complete model exchange log |
+| `CLOUD_PI_LOG_LLM` | `off` / `logical` / `wire` (or truthy) controls the model exchange log |
+| `CLOUD_PI_UPSTREAM_PROXY` | HTTP, HTTPS, or SOCKS5 proxy URL for client WebSocket connections |
 
 ## Logging
 

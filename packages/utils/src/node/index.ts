@@ -63,3 +63,11 @@ export {
   sanitizeProxyUrl,
   type UpstreamProxyOptions,
 } from "./proxy.ts";
+export {
+  bridgePiEnvSocket,
+  createInMemoryPiEnvSocketPair,
+  toBinaryBuffer,
+  type PiEnvTunnelControl,
+  type PiEnvTunnelHandle,
+  type PiEnvTunnelSocket,
+} from "./pi-env-tunnel.ts";

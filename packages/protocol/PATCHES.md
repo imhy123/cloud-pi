@@ -1,7 +1,7 @@
 # Implementation notes
 
 This package contains original cloud-pi protocol schemas and Chord contracts
-using published Chord 1.10.0; there is no vendored upstream baseline.
+using published Chord 1.11.0; there is no vendored upstream baseline.
 `SOURCES.json` inventories original files.
 
 - All protocol messages are unified into two peer-symmetric kinds
@@ -17,3 +17,16 @@ using published Chord 1.10.0; there is no vendored upstream baseline.
   views so the server projects `pi-durable` records once and every client
   (`tui`, `electron`, `web`, `headless`) consumes typed blocks according to its
   `DisplayCapabilities`.
+- `src/session.ts` introduces the Roam-aligned session domain schemas
+  (`WorkspaceId`, `ROOT_WORKSPACE_ID`, `SERVER_LOCAL_MACHINE_ID`,
+  `SessionLocationSchema`, `ResourceRoleSchema`, `SessionCapabilitiesSchema`,
+  and `WhenBusySchema`).
+- `ENV_PATH` (`/env`) and the `env.tunnel` command replace the former
+  `env.invoke` reverse RPC and `EnvMethodSchema` so native clients stream
+  workspace operations through `@earendil-works/pi-env`.
+- `src/status.ts` and `src/utils/status-utils.ts` define server/local statusline
+  snapshot schemas and merge helpers.
+
+## Session model selection
+
+The Conversation contract adds `setModel` with attachment ID, epoch, provider and model ID. Resuming a session preserves its selected model.

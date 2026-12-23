@@ -7,6 +7,7 @@ import {
   CLIENT_CAPABILITY_PRESETS,
   type AttachReply,
   type DisplayCapabilities,
+  type ServerStatus,
   type SessionTarget,
 } from "@cloud-pi/protocol";
 import type { ModelsRegistry } from "@cloud-pi/models";
@@ -19,6 +20,7 @@ export { renderConversationMessages, type ChatEntry };
 export interface ChatState {
   readonly connection: "idle" | "connecting" | "connected" | "attached" | "unavailable" | "disconnected";
   readonly attachment?: AttachReply;
+  readonly serverStatus?: ServerStatus;
   readonly entries: readonly ChatEntry[];
   readonly pending: boolean;
   readonly error?: string;
@@ -115,7 +117,7 @@ export class ChatController {
     if (this.#disposed || this.#connecting || !this.#host) return;
     this.#connecting = true;
     await this.#teardown();
-    this.#emit({ connection: "connecting", error: undefined });
+    this.#emit({ connection: "connecting", serverStatus: undefined, error: undefined });
     try {
       const connection = await this.#connectHost({ host: this.#host });
       if (this.#disposed) {
@@ -127,13 +129,14 @@ export class ChatController {
       connection.onDisconnect(() => {
         if (this.#session !== session || this.#disposed) return;
         this.#liveEntries = [];
-        this.#emit({ connection: "disconnected", pending: false });
+        this.#emit({ connection: "disconnected", serverStatus: undefined, pending: false });
         void this.#teardown().finally(() => this.#scheduleReconnect());
       });
       this.#emit({ connection: "connected" });
       const executor = new ClientExecutor({
         runtime: connection.runtime,
         conversation: connection.conversation,
+        openEnvTunnel: connection.openEnvTunnel,
         registry: this.#registry,
         selection: this.#selection,
         workspacePath: this.#workspacePath,
@@ -153,7 +156,12 @@ export class ChatController {
       await this.#loadHistory(session, attachment);
       if (this.#disposed || this.#session !== session) return;
       this.#attempt = 0;
-      this.#emit({ connection: "attached", attachment, error: undefined });
+      this.#emit({
+        connection: "attached",
+        attachment,
+        ...(attachment.payload.status ? { serverStatus: attachment.payload.status } : {}),
+        error: undefined,
+      });
       session.stateLoop = this.#runStateLoop(session, attachment);
     } catch (error) {
       if (this.#disposed) return;
@@ -205,12 +213,16 @@ export class ChatController {
           this.#mergeEntries(renderConversationMessages(reply.payload.entries, this.#displayCapabilities));
         }
         this.#liveEntries = renderConversationMessages(reply.payload.live, this.#displayCapabilities);
-        this.#emit({ pending: reply.payload.pending });
+        this.#emit({
+          pending: reply.payload.pending,
+          ...(reply.payload.status ? { serverStatus: reply.payload.status } : {}),
+        });
       } catch (error) {
         if (this.#disposed || this.#session !== session) return;
         this.#liveEntries = [];
         this.#emit({
           connection: "disconnected",
+          serverStatus: undefined,
           pending: false,
           error: error instanceof Error ? error.message : String(error),
         });

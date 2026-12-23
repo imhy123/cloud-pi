@@ -37,3 +37,7 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`。
 
 `npm run typecheck -w @cloud-pi/web-ui`、`npm run test -w @cloud-pi/web-ui`
 以及 `@cloud-pi/client-web` 的 Vite 构建覆盖保留 UI 与适配层。
+
+## 会话模型选择
+
+浏览器通过 `conversation.setModel` 切换已连接会话的模型，确认成功后更新选择。

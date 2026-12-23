@@ -4,7 +4,14 @@ import type { Context } from "@earendil-works/chord/context";
 import { createHost, defineFacet, webSocketLink } from "@earendil-works/chord";
 import type { MutableModels } from "@earendil-works/pi-ai/models";
 import type { Harness } from "@earendil-works/pi-durable";
-import { CloudPiServer, Conversation, Runtime, type ModelInfo, type ServerSettings } from "@cloud-pi/protocol";
+import {
+  CloudPiServer,
+  Conversation,
+  Runtime,
+  type SetModelRequest,
+  type ModelInfo,
+  type ServerSettings,
+} from "@cloud-pi/protocol";
 import { createLogger } from "@cloud-pi/utils/node";
 import { AttachmentManager } from "../runtime/manager.ts";
 
@@ -67,19 +74,35 @@ export async function createChordService(options: {
         listSessions: (args: {
           limit?: number;
           cursor: string | null;
+          workspaceId?: string;
           clientId?: string;
           clientIds?: readonly string[];
           userId?: string;
         }) =>
           manager.listSessions(args.limit, args.cursor, {
+            ...(args.workspaceId !== undefined ? { workspaceId: args.workspaceId } : {}),
             ...(args.clientId ? { clientId: args.clientId } : {}),
             ...(args.clientIds ? { clientIds: args.clientIds } : {}),
             ...(args.userId ? { userId: args.userId } : {}),
           }),
         history: (args: { attachmentId: string; epoch: number; cursor: string | null }) =>
           manager.history(args.attachmentId, args.epoch, args.cursor, principal.connectionId),
-        submit: (args: { attachmentId: string; epoch: number; requestId: string; text: string }) =>
-          manager.submit(args.attachmentId, args.epoch, args.requestId, args.text, principal.connectionId),
+        submit: (args: {
+          attachmentId: string;
+          epoch: number;
+          requestId: string;
+          text: string;
+          whenBusy?: "steer" | "followUp" | "reject";
+        }) =>
+          manager.submit(
+            args.attachmentId,
+            args.epoch,
+            args.requestId,
+            args.text,
+            principal.connectionId,
+            args.whenBusy,
+          ),
+        setModel: (args: SetModelRequest) => manager.setModel(args, principal.connectionId),
         abort: (args: { attachmentId: string; epoch: number }) =>
           manager.abort(args.attachmentId, args.epoch, principal.connectionId),
         next: (args: { attachmentId: string; epoch: number; afterRevision: number; maxWaitMs: number }) =>

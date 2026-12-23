@@ -15,6 +15,26 @@ export function buildClientSlashCommands(t: ClientLocale["t"]): SlashCommandSpec
       handle: (_command, runtime) => runtime.showSettings(),
     },
     {
+      name: "statusline",
+      description: t("commands.statusline.description"),
+      allowArgs: true,
+      subcommandOptional: false,
+      subcommands: [
+        { name: "reload", description: t("commands.statusline.reload.description") },
+        { name: "inspect", description: t("commands.statusline.inspect.description") },
+      ],
+      handle: (command, runtime) => {
+        const sub = command.args.trim().split(/\s+/)[0] ?? "";
+        if (sub === "reload") {
+          runtime.reloadStatusLine();
+          return;
+        }
+        if (sub === "inspect") {
+          runtime.inspectStatusLine();
+        }
+      },
+    },
+    {
       name: "abort",
       description: t("commands.abort.description"),
       handle: (_command, runtime) => {

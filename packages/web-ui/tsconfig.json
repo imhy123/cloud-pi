@@ -7,6 +7,7 @@
     "paths": {
       "@cloud-pi/common": ["../common/src/index.ts"],
       "@cloud-pi/protocol": ["../protocol/src/index.ts"],
+      "@cloud-pi/utils": ["../utils/src/index.ts"],
       "@cloud-pi/web-ui/*": ["./src/*"]
     }
   },

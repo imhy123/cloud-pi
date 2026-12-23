@@ -2,18 +2,11 @@
 // See PATCHES.md.
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import WebSocket from "ws";
 import { createHost, webSocketLink } from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/chord/context";
-import {
-  ExecutionError,
-  FileError,
-  type BinaryReader,
-  type DirReader,
-  type TextLineReader,
-} from "@earendil-works/pi-durable/env";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { localDaemon } from "@earendil-works/pi-env";
 import { ModelsRegistry } from "@cloud-pi/models";
 import {
   PiAiSnapshotStore,
@@ -28,12 +21,15 @@ import {
   Conversation,
   DEFAULT_CLIENT_COMMANDS,
   DEFAULT_CLIENT_TOOLS,
+  ENV_PATH,
   MAX_REPORTED_MODELS,
   PROTOCOL_VERSION,
   Runtime,
+  mergeStatusSnapshot,
   resolveDisplayCapabilities,
   type AbortReply,
   type AbortRequest,
+  type SetModelRequest,
   type AttachReply,
   type AttachRequest,
   type ConversationMessage,
@@ -53,19 +49,23 @@ import {
   type PushRequest,
   type RuntimeCommand,
   type RuntimeReply,
+  type ServerStatus,
   type SessionSummary,
   type SessionTarget,
+  type StatusSnapshot,
   type SubmitReply,
   type SubmitRequest,
 } from "@cloud-pi/protocol";
 import {
   baseClientConfigPath,
+  bridgePiEnvSocket,
   createLogger,
   createWebSocketProxyAgent,
   formatClientInstanceId,
   getClientDir,
   loadOrCreateClientId,
   typeClientConfigPath,
+  type PiEnvTunnelHandle,
 } from "@cloud-pi/utils/node";
 
 const log = createLogger("client-electron.runtime");
@@ -109,6 +109,7 @@ export interface ElectronSessionState {
   readonly messages: readonly ConversationMessage[];
   readonly live: readonly ConversationMessage[];
   readonly pending: boolean;
+  readonly status?: StatusSnapshot;
 }
 
 export interface ElectronRuntimeStatus {
@@ -131,6 +132,7 @@ interface RuntimeApi {
 
 interface ConversationApi {
   submit(req: SubmitRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<SubmitReply>;
+  setModel(args: SetModelRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<{ applied: boolean }>;
   abort(req: AbortRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<AbortReply>;
   history(req: HistoryRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<HistoryReply>;
   next(req: ConversationNextRequest, ctx: typeof BACKGROUND_CONTEXT): Promise<ConversationNextReply>;
@@ -168,36 +170,15 @@ function toChordWsUrl(serverUrl: string): string {
   return parsed.toString();
 }
 
-type EnvHandleKind = "reader" | "lineReader" | "dirReader";
-
-function wireValue(value: unknown): unknown {
-  if (value instanceof Uint8Array) return { base64: Buffer.from(value).toString("base64") };
-  if (Array.isArray(value)) return value.map(wireValue);
-  if (value && typeof value === "object") {
-    if (value instanceof FileError || value instanceof ExecutionError) return wireError(value);
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) out[key] = wireValue(entry);
-    return out;
-  }
-  return value;
-}
-
-function wireError(error: unknown): { name: string; code: string; message: string; path?: string } {
-  if (error instanceof FileError) {
-    return { name: "FileError", code: error.code, message: error.message, ...(error.path ? { path: error.path } : {}) };
-  }
-  if (error instanceof ExecutionError) {
-    return { name: "ExecutionError", code: error.code, message: error.message };
-  }
-  return { name: "Error", code: "unknown", message: error instanceof Error ? error.message : String(error) };
-}
-
-function decodeContent(content: unknown): string | Uint8Array {
-  if (typeof content === "string") return content;
-  if (content && typeof content === "object" && typeof (content as { base64?: unknown }).base64 === "string") {
-    return Buffer.from((content as { base64: string }).base64, "base64");
-  }
-  return "";
+function toEnvWsUrl(serverUrl: string, attachmentId: string, epoch: number): string {
+  const parsed = new URL(serverUrl);
+  parsed.protocol = parsed.protocol === "https:" || parsed.protocol === "wss:" ? "wss:" : "ws:";
+  parsed.pathname = ENV_PATH;
+  parsed.search = "";
+  parsed.searchParams.set("attachmentId", attachmentId);
+  parsed.searchParams.set("epoch", String(epoch));
+  parsed.hash = "";
+  return parsed.toString();
 }
 
 function collectLocalModels(registry: ModelsRegistry): { entries: AdapterModelEntry[]; protocol: ModelInfo[] } {
@@ -241,7 +222,7 @@ function collectLocalModels(registry: ModelsRegistry): { entries: AdapterModelEn
 
 /**
  * Main-process Chord runtime for Electron.
- * Shares `~/.cloud-pi/client/models.yml` with `client-tui` and executes `model.invoke` + `env.invoke` locally.
+ * Shares `~/.cloud-pi/client/models.yml` with `client-tui` and executes `model.invoke` + local `pi-env` tunnel.
  */
 export class ElectronRuntime {
   readonly paths: ElectronClientPaths;
@@ -255,8 +236,7 @@ export class ElectronRuntime {
   #runtimeApi: RuntimeApi | undefined;
   #conversationApi: ConversationApi | undefined;
   #socket: WebSocket | undefined;
-  #env: NodeExecutionEnv | undefined;
-  #handles = new Map<string, BinaryReader | TextLineReader | DirReader>();
+  #envTunnel: PiEnvTunnelHandle | undefined;
   #controllers = new Map<string, AbortController>();
   #listeners = new Set<(state: ElectronSessionState) => void>();
   #loopStop = false;
@@ -270,6 +250,8 @@ export class ElectronRuntime {
   #revision = 0;
   #error: string | undefined;
   #clientId: string | undefined;
+  #serverStatus: ServerStatus | undefined;
+  #status: StatusSnapshot | undefined;
   #lastOptions: { serverUrl: string; token: string; workspace?: string; modelKey?: string; proxy?: string } | undefined;
 
   constructor(clientDir = getClientDir()) {
@@ -287,6 +269,7 @@ export class ElectronRuntime {
   }
 
   getState(): ElectronSessionState {
+    const status = this.#syncStatus();
     return {
       connection: this.#connection,
       ...(this.#error ? { error: this.#error } : {}),
@@ -298,7 +281,40 @@ export class ElectronRuntime {
       messages: this.#messages,
       live: this.#live,
       pending: this.#pending,
+      ...(status ? { status } : {}),
     };
+  }
+
+  #syncStatus(): StatusSnapshot {
+    const next = mergeStatusSnapshot(this.#status, this.#serverStatus, {
+      client: {
+        type: "electron",
+        version: "0.0.1",
+        connection: this.#connection,
+        ...(this.#lastOptions?.serverUrl ? { serverUrl: this.#lastOptions.serverUrl } : {}),
+      },
+      ...(this.#workspace
+        ? {
+            workspace: {
+              cwd: this.#workspace,
+              basename: basename(this.#workspace) || this.#workspace,
+            },
+          }
+        : {}),
+      ...(this.#activeModel
+        ? {
+            model: {
+              provider: this.#activeModel.provider,
+              id: this.#activeModel.id,
+              name: this.#activeModel.name,
+              source: "client",
+              contextWindow: this.#activeModel.contextWindow,
+            },
+          }
+        : {}),
+    });
+    this.#status = next;
+    return next;
   }
 
   #emit(): void {
@@ -450,7 +466,8 @@ export class ElectronRuntime {
     }
     try {
       const workspacePath = this.#workspace || process.cwd();
-      this.#env = new NodeExecutionEnv({ cwd: workspacePath });
+      await this.#envTunnel?.close().catch(() => {});
+      this.#envTunnel = undefined;
       const reply = await runtimeApi.attach(
         {
           version: PROTOCOL_VERSION,
@@ -477,7 +494,44 @@ export class ElectronRuntime {
       );
 
       this.#attachment = reply;
+      const shouldOpenTunnel =
+        reply.payload.execution !== undefined
+          ? reply.payload.execution.machine.openTunnel
+          : DEFAULT_CLIENT_COMMANDS.electron.accepts.includes("env.tunnel");
+      if (this.#lastOptions && shouldOpenTunnel) {
+        const envUrl = toEnvWsUrl(this.#lastOptions.serverUrl, reply.payload.attachmentId, reply.payload.epoch);
+        const envAgent = createWebSocketProxyAgent(envUrl, {
+          ...(this.#lastOptions.proxy ? { proxy: this.#lastOptions.proxy } : {}),
+        });
+        const envSocket = new WebSocket(envUrl, {
+          headers: { authorization: `Bearer ${this.#lastOptions.token}` },
+          ...(envAgent ? { agent: envAgent } : {}),
+        });
+        await new Promise<void>((resolve, reject) => {
+          let settled = false;
+          const finish = (error?: Error) => {
+            if (settled) return;
+            settled = true;
+            if (error) reject(error);
+            else resolve();
+          };
+          envSocket.once("open", () => finish());
+          envSocket.once("error", err => finish(err instanceof Error ? err : new Error(String(err))));
+          envSocket.once("unexpected-response", (_req, res) =>
+            finish(new Error(`Env tunnel rejected with HTTP ${res.statusCode}`)),
+          );
+          envSocket.once("close", () => finish(new Error("Env tunnel closed before opening")));
+        });
+        envSocket.on("error", () => {});
+        this.#envTunnel = bridgePiEnvSocket({
+          socket: envSocket as never,
+          daemonPath: localDaemon(),
+          cwd: reply.payload.execution?.machine.cwd ?? workspacePath,
+          onLog: text => log.debug("pi-env stderr", { text }),
+        });
+      }
       this.#serverModels = [...(reply.payload.models ?? [])];
+      this.#applyStatus(reply.payload.status);
       this.#loopStop = false;
       this.#revision = 0;
 
@@ -564,6 +618,7 @@ export class ElectronRuntime {
         );
         if (this.#loopStop || this.#attachment !== attachment) break;
         this.#revision = update.payload.revision;
+        if (update.payload.status) this.#applyStatus(update.payload.status);
         if (update.payload.entries.length > 0) {
           this.#messages = mergeMessages(this.#messages, update.payload.entries);
         }
@@ -573,6 +628,7 @@ export class ElectronRuntime {
       } catch (error) {
         if (!this.#loopStop) {
           log.warn("electron conversation pump ended", { error });
+          this.#serverStatus = undefined;
           this.#connection = "disconnected";
           this.#error = error instanceof Error ? error.message : String(error);
           this.#emit();
@@ -605,8 +661,6 @@ export class ElectronRuntime {
     try {
       if (op.command === "model.invoke") {
         await this.#executeModelInvoke(pushReply, op, controller);
-      } else if (op.command === "env.invoke") {
-        await this.#executeEnvInvoke(pushReply, op, controller);
       }
     } finally {
       this.#controllers.delete(op.requestId);
@@ -724,225 +778,6 @@ export class ElectronRuntime {
     }
   }
 
-  async #executeEnvInvoke(
-    pushReply: (reply: RuntimeReply) => Promise<void>,
-    op: Extract<RuntimeCommand, { command: "env.invoke" }>,
-    controller: AbortController,
-  ): Promise<void> {
-    const env = this.#env;
-    if (!env) return;
-    const ctx = withAbortSignal(controller.signal, BACKGROUND_CONTEXT);
-    const args = (op.payload.args ?? {}) as Record<string, unknown>;
-    let value: unknown;
-    try {
-      switch (op.payload.method) {
-        case "joinPath":
-          value = await env.joinPath(args.parts as string[], ctx);
-          break;
-        case "absolutePath":
-          value = await env.absolutePath(String(args.path), ctx);
-          break;
-        case "readTextFile":
-          value = await env.readTextFile(String(args.path), ctx);
-          break;
-        case "readTextLines":
-          value = await env.readTextLines(String(args.path), args.options as { maxLines?: number } | undefined, ctx);
-          break;
-        case "readBinaryFile": {
-          const result = await env.readBinaryFile(String(args.path), ctx);
-          value = result.ok ? { ok: true, value: { base64: Buffer.from(result.value).toString("base64") } } : result;
-          break;
-        }
-        case "openBinaryReader":
-          value = await this.#storeHandle(
-            await env.openBinaryReader(String(args.path), args.options as { noFollow?: boolean } | undefined, ctx),
-            "reader",
-          );
-          break;
-        case "openTextLineReader":
-          value = await this.#storeHandle(await env.openTextLineReader(String(args.path), ctx), "lineReader");
-          break;
-        case "openDirReader":
-          value = await this.#storeHandle(await env.openDirReader(String(args.path), ctx), "dirReader");
-          break;
-        case "writeFile":
-          value = await env.writeFile(String(args.path), decodeContent(args.content), ctx);
-          break;
-        case "appendFile":
-          value = await env.appendFile(String(args.path), decodeContent(args.content), ctx);
-          break;
-        case "truncateFile":
-          value = await env.truncateFile(String(args.path), Number(args.size), ctx);
-          break;
-        case "flushFile":
-          value = await env.flushFile(String(args.path), ctx);
-          break;
-        case "flushDir":
-          value = await env.flushDir(String(args.path), ctx);
-          break;
-        case "renameFile":
-          value = await env.renameFile(String(args.sourcePath), String(args.destinationPath), ctx);
-          break;
-        case "fileInfo":
-          value = await env.fileInfo(String(args.path), ctx);
-          break;
-        case "listDir":
-          value = await env.listDir(String(args.path), ctx);
-          break;
-        case "listFiles":
-          value = {
-            ok: false,
-            error: {
-              name: "FileError",
-              code: "not_supported",
-              message: "listFiles is not supported by the client environment",
-            },
-          };
-          break;
-        case "canonicalPath":
-          value = await env.canonicalPath(String(args.path), ctx);
-          break;
-        case "exists":
-          value = await env.exists(String(args.path), ctx);
-          break;
-        case "createDir":
-          value = await env.createDir(String(args.path), args.options as { recursive?: boolean } | undefined, ctx);
-          break;
-        case "remove":
-          value = await env.remove(
-            String(args.path),
-            args.options as { recursive?: boolean; force?: boolean } | undefined,
-            ctx,
-          );
-          break;
-        case "createTempDir":
-          value = await env.createTempDir(args.prefix as string | undefined, ctx);
-          break;
-        case "createTempFile":
-          value = await env.createTempFile(args.options as { prefix?: string; suffix?: string } | undefined, ctx);
-          break;
-        case "cleanup":
-          await env.cleanup(ctx);
-          value = { ok: true, value: undefined };
-          break;
-        case "exec": {
-          // exec returns only the exit code; output must be forwarded as progress replies
-          // before the final result so the server's bash tool can collect it.
-          let progress: Promise<void> = Promise.resolve();
-          value = await env.exec(
-            args.command as string | readonly string[],
-            {
-              ...((args.options ?? {}) as Record<string, unknown>),
-              onOutput: (
-                chunk: string,
-                _context: unknown,
-                info: { stream: "stdout" | "stderr"; skipped?: unknown },
-              ) => {
-                progress = progress
-                  .then(() =>
-                    pushReply({
-                      version: PROTOCOL_VERSION,
-                      kind: "reply",
-                      command: "env.invoke",
-                      requestId: op.requestId,
-                      sender: "client",
-                      final: false,
-                      payload: { phase: "progress", stream: info.stream, chunk, skipped: info.skipped ?? null },
-                    }),
-                  )
-                  .catch(error => controller.abort(error));
-              },
-            } as never,
-            ctx,
-          );
-          await progress;
-          break;
-        }
-        case "reader.info":
-          value = await this.#handle<BinaryReader>(args.handle, "reader").info(ctx);
-          break;
-        case "reader.read":
-          value = await this.#handle<BinaryReader>(args.handle, "reader").read(
-            Number(args.offset),
-            Number(args.length),
-            ctx,
-          );
-          break;
-        case "reader.scanLines":
-          value = await this.#handle<BinaryReader>(args.handle, "reader").scanLines(
-            args.options as { startLine: number; endLine?: number },
-            ctx,
-          );
-          break;
-        case "reader.close":
-          value = await this.#closeHandle(args.handle, "reader");
-          break;
-        case "lineReader.readLine":
-          value = await this.#handle<TextLineReader>(args.handle, "lineReader").readLine(ctx);
-          break;
-        case "lineReader.close":
-          value = await this.#closeHandle(args.handle, "lineReader");
-          break;
-        case "dirReader.next":
-          value = await this.#handle<DirReader>(args.handle, "dirReader").next(Number(args.maxEntries), ctx);
-          break;
-        case "dirReader.close":
-          value = await this.#closeHandle(args.handle, "dirReader");
-          break;
-        default:
-          value = {
-            ok: false,
-            error: {
-              name: "FileError",
-              code: "not_supported",
-              message: `unsupported environment method: ${op.payload.method}`,
-            },
-          };
-      }
-    } catch (error) {
-      value = { ok: false, error: wireError(error) };
-    }
-    await pushReply({
-      version: PROTOCOL_VERSION,
-      kind: "reply",
-      command: "env.invoke",
-      requestId: op.requestId,
-      sender: "client",
-      final: true,
-      payload: { phase: "result", result: wireValue(value) },
-    });
-  }
-
-  async #storeHandle(
-    result: { ok: true; value: BinaryReader | TextLineReader | DirReader } | { ok: false; error: FileError },
-    kind: EnvHandleKind,
-  ): Promise<unknown> {
-    if (!result.ok) return result;
-    if (this.#loopStop) {
-      await result.value.close(BACKGROUND_CONTEXT).catch(() => {});
-      return { ok: false, error: new FileError("aborted", "client runtime disconnected") };
-    }
-    const handle = randomUUID();
-    this.#handles.set(`${kind}:${handle}`, result.value);
-    return { ok: true, value: { handle } };
-  }
-
-  #handle<T extends BinaryReader | TextLineReader | DirReader>(handle: unknown, kind: EnvHandleKind): T {
-    const stored = this.#handles.get(`${kind}:${String(handle)}`);
-    if (!stored) throw new FileError("invalid", `unknown ${kind} handle`);
-    return stored as T;
-  }
-
-  async #closeHandle(handle: unknown, kind: EnvHandleKind): Promise<{ ok: true; value: undefined }> {
-    const key = `${kind}:${String(handle)}`;
-    await this.#handles
-      .get(key)
-      ?.close(BACKGROUND_CONTEXT)
-      .catch(() => {});
-    this.#handles.delete(key);
-    return { ok: true, value: undefined };
-  }
-
   async submit(text: string): Promise<boolean> {
     if (!this.#conversationApi || !this.#attachment) return false;
     const res = await this.#conversationApi.submit(
@@ -995,9 +830,30 @@ export class ElectronRuntime {
     await this.connect({ ...this.#lastOptions, session: { mode: "resume", conversationId } });
   }
 
+  #applyStatus(status: ServerStatus | undefined): void {
+    this.#serverStatus = status;
+    const selected = status?.model;
+    if (!selected) return;
+    const models = selected.source === "client" ? this.#localModels : this.#serverModels;
+    this.#activeModel = models.find(m => m.provider === selected.provider && m.id === selected.id) ?? this.#activeModel;
+  }
+
   async selectModel(modelKey: string): Promise<void> {
     if (!this.#lastOptions) return;
-    await this.connect({ ...this.#lastOptions, modelKey });
+    const model = dedupeModels(this.#localModels, this.#serverModels).find(m => `${m.provider}/${m.id}` === modelKey);
+    if (!model) throw new Error("model unavailable");
+    const attachment = this.#attachment;
+    if (attachment && this.#conversationApi) {
+      const { attachmentId, epoch } = attachment.payload;
+      await this.#conversationApi.setModel(
+        { attachmentId, epoch, provider: model.provider, modelId: model.id },
+        BACKGROUND_CONTEXT,
+      );
+      if (attachment !== this.#attachment) return;
+    }
+    this.#lastOptions = { ...this.#lastOptions, modelKey };
+    this.#activeModel = model;
+    this.#emit();
   }
 
   async disconnect(): Promise<void> {
@@ -1019,6 +875,7 @@ export class ElectronRuntime {
     this.#pending = false;
     this.#revision = 0;
     this.#error = undefined;
+    this.#serverStatus = undefined;
     if (runtimeApi && attachment) {
       await runtimeApi
         .detach(
@@ -1036,11 +893,8 @@ export class ElectronRuntime {
     await host?.close(BACKGROUND_CONTEXT).catch(() => {});
     this.#socket?.terminate();
     this.#socket = undefined;
-    const handles = [...this.#handles.values()];
-    this.#handles.clear();
-    for (const handle of handles) await handle.close(BACKGROUND_CONTEXT).catch(() => {});
-    await this.#env?.cleanup(BACKGROUND_CONTEXT).catch(() => {});
-    this.#env = undefined;
+    await this.#envTunnel?.close().catch(() => {});
+    this.#envTunnel = undefined;
     this.#emit();
   }
 

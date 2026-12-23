@@ -1,9 +1,11 @@
 # @cloud-pi/client-tui
 
 The terminal client shows committed pi-durable transcript entries, streams
-server-committed progress, and executes the selected model plus read/write/edit/
-bash locally. It attaches to the durable server over authenticated Chord at
-`/chord`; provider credentials and the workspace never leave this process.
+server-committed progress, and executes the selected model plus a local
+`@earendil-works/pi-env` daemon for read/write/edit/bash locally. It attaches to
+the durable server over authenticated Chord at `/chord` and bridges workspace
+operations over the authenticated binary WebSocket tunnel at `/env`; provider
+credentials and the workspace never leave this process.
 
 From the repository root, after `npm install`:
 
@@ -29,9 +31,9 @@ token, or an unavailable server keeps the TUI, settings and drafts usable but
 disables remote prompts with a localized explanation. The shared persistent
 `clientId` lives under `common.clientId` in `~/.cloud-pi/client/client.yml`
 (shared with Electron via file-locked atomic updates), while each launch passes
-`${clientId}.tui.${pid}` as its runtime `instanceId`. Each attachment owns an
-exclusive lease on its active conversation, and reconnecting advances the
-per-conversation epoch.
+`${clientId}.tui.${pid}` as its runtime `instanceId`. Conversations support
+`multi-writer` attachments by default alongside read-only `role: "reader"`
+observers, and reconnecting advances the per-conversation epoch.
 
 Terminal diagnostics rotate under `~/.cloud-pi/client/logs/cloud-pi-tui.<DATE>.<PID>.log`.
 
@@ -88,8 +90,10 @@ process only. Priority: CLI option, configuration, system languages, English.
 
 ## Runtime recovery details
 
-Each WebSocket owns its attachment. Socket loss cancels provider/shell work and
-pending RPCs; reconnect uses a new epoch with the same persistent client/model identity.
+Each WebSocket owns its attachment. Socket loss cancels provider work, closes
+the `/env` `pi-env` tunnel, and fails pending RPCs; reconnect re-establishes
+both `/chord` and `/env` with a new epoch while keeping the same persistent
+client/model identity.
 Live display reads committed `pi.live`; history is paged and retained beyond the live
 window. An uncertain submit keeps its request ID and restores the editor text for
 manual retry. Different text is refused until that uncertain input is reconciled.

@@ -32,22 +32,32 @@ import {
   Name,
   PeerRoleSchema,
   ProtocolVersionSchema,
+  AttachmentRoleSchema,
   ShortText,
   Text,
   type CommandEnvelope,
   type PeerRole,
   type ReplyEnvelope,
 } from "./protocol.ts";
+import {
+  NegotiatedExecutionSchema,
+  SessionCapabilitiesSchema,
+  SessionLocationSchema,
+  SessionTitleSourceSchema,
+  WorkspaceId,
+} from "./session.ts";
+import { ServerStatusSchema } from "./status.ts";
 
 // Declarative command catalog: single source of truth for command names, allowed senders, and streaming behavior.
 export const COMMAND_CATALOG = {
   hello: { senders: ["client"] as readonly PeerRole[], streaming: false },
   "model.invoke": { senders: ["server"] as readonly PeerRole[], streaming: true },
-  "env.invoke": { senders: ["server"] as readonly PeerRole[], streaming: true },
+  "env.tunnel": { senders: ["server"] as readonly PeerRole[], streaming: true },
   "tool.invoke": { senders: ["server", "client"] as readonly PeerRole[], streaming: true },
   "task.cancel": { senders: ["server", "client"] as readonly PeerRole[], streaming: false },
   "settings.update": { senders: ["client", "server"] as readonly PeerRole[], streaming: false },
   "conversation.submit": { senders: ["client"] as readonly PeerRole[], streaming: false },
+  "conversation.setModel": { senders: ["client"] as readonly PeerRole[], streaming: false },
   "conversation.abort": { senders: ["client"] as readonly PeerRole[], streaming: false },
   "conversation.next": { senders: ["client"] as readonly PeerRole[], streaming: true },
   "conversation.history": { senders: ["client"] as readonly PeerRole[], streaming: false },
@@ -59,11 +69,12 @@ export type CommandName = keyof typeof COMMAND_CATALOG;
 export const CommandNameSchema = oneOf(
   "hello",
   "model.invoke",
-  "env.invoke",
+  "env.tunnel",
   "tool.invoke",
   "task.cancel",
   "settings.update",
   "conversation.submit",
+  "conversation.setModel",
   "conversation.abort",
   "conversation.next",
   "conversation.history",
@@ -89,7 +100,7 @@ export const DEFAULT_SERVER_COMMANDS: PeerCommandCapabilities = {
 // Default client command capabilities per client type.
 export const DEFAULT_CLIENT_COMMANDS: Readonly<Record<ClientType, PeerCommandCapabilities>> = {
   tui: {
-    accepts: ["model.invoke", "env.invoke", "tool.invoke", "task.cancel", "settings.update"],
+    accepts: ["model.invoke", "env.tunnel", "tool.invoke", "task.cancel", "settings.update"],
     emits: [
       "hello",
       "conversation.submit",
@@ -101,10 +112,11 @@ export const DEFAULT_CLIENT_COMMANDS: Readonly<Record<ClientType, PeerCommandCap
     ],
   },
   electron: {
-    accepts: ["model.invoke", "env.invoke", "tool.invoke", "task.cancel", "settings.update"],
+    accepts: ["model.invoke", "env.tunnel", "tool.invoke", "task.cancel", "settings.update"],
     emits: [
       "hello",
       "conversation.submit",
+      "conversation.setModel",
       "conversation.abort",
       "conversation.next",
       "conversation.history",
@@ -113,7 +125,7 @@ export const DEFAULT_CLIENT_COMMANDS: Readonly<Record<ClientType, PeerCommandCap
     ],
   },
   headless: {
-    accepts: ["model.invoke", "env.invoke", "tool.invoke", "task.cancel", "settings.update"],
+    accepts: ["model.invoke", "env.tunnel", "tool.invoke", "task.cancel", "settings.update"],
     emits: [
       "hello",
       "conversation.submit",
@@ -128,6 +140,7 @@ export const DEFAULT_CLIENT_COMMANDS: Readonly<Record<ClientType, PeerCommandCap
     emits: [
       "hello",
       "conversation.submit",
+      "conversation.setModel",
       "conversation.abort",
       "conversation.next",
       "conversation.history",
@@ -176,45 +189,6 @@ export const ServerSettingsSchema = obj({
 });
 export type ServerSettings = Static<typeof ServerSettingsSchema>;
 
-export const EnvMethodSchema = oneOf(
-  "joinPath",
-  "absolutePath",
-  "readTextFile",
-  "readTextLines",
-  "readBinaryFile",
-  "openBinaryReader",
-  "openTextLineReader",
-  "writeFile",
-  "appendFile",
-  "truncateFile",
-  "flushFile",
-  "flushDir",
-  "renameFile",
-  "fileInfo",
-  "listDir",
-  "listFiles",
-  "canonicalPath",
-  "exists",
-  "createDir",
-  "remove",
-  "createTempDir",
-  "createTempFile",
-  "openDirReader",
-  "watch",
-  "exec",
-  "cleanup",
-  "reader.info",
-  "reader.read",
-  "reader.scanLines",
-  "reader.close",
-  "lineReader.readLine",
-  "lineReader.close",
-  "dirReader.next",
-  "dirReader.close",
-  "watcher.stop",
-);
-export type EnvMethod = Static<typeof EnvMethodSchema>;
-
 // ---------------------------------------------------------------------------
 // 1. hello (handshake command & reply)
 // ---------------------------------------------------------------------------
@@ -222,16 +196,19 @@ export type EnvMethod = Static<typeof EnvMethodSchema>;
 export const SessionTargetSchema = obj({
   mode: oneOf("new", "continue", "resume"),
   conversationId: opt(Id),
+  workspaceId: opt(WorkspaceId),
 });
 export type SessionTarget = Static<typeof SessionTargetSchema>;
 
-export const AttachmentRoleSchema = oneOf("writer", "reader");
-export type AttachmentRole = Static<typeof AttachmentRoleSchema>;
-
 export const SessionSummarySchema = obj({
   id: Id,
+  workspaceId: WorkspaceId,
+  mainConversationId: Id,
   cwd: opt(Text),
   title: opt(ShortText),
+  titleSource: opt(SessionTitleSourceSchema),
+  location: opt(SessionLocationSchema),
+  capabilities: opt(SessionCapabilitiesSchema),
   updatedAt: opt(int({ min: 0 })),
   active: bool(),
 });
@@ -256,13 +233,20 @@ export const HelloCommandPayloadSchema = obj({
 export const HelloReplyPayloadSchema = obj({
   attachmentId: Id,
   epoch: int({ min: 1 }),
+  sessionId: Id,
+  workspaceId: WorkspaceId,
   conversationId: Id,
+  capabilities: SessionCapabilitiesSchema,
+  location: SessionLocationSchema,
   serverVersion: Name,
   provider: BoundedString,
   modelId: BoundedString,
+  execution: opt(NegotiatedExecutionSchema),
   commands: PeerCommandCapabilitiesSchema,
   models: arr(ModelInfoSchema, { max: MAX_REPORTED_MODELS }),
   settings: ServerSettingsSchema,
+  status: opt(ServerStatusSchema),
+  statusRevision: opt(int({ min: 0 })),
 });
 
 export const HelloCommandSchema = commandEnvelope("hello", HelloCommandPayloadSchema);
@@ -315,34 +299,7 @@ export const ModelInvokeCommandSchema = commandEnvelope("model.invoke", ModelInv
 export const ModelInvokeReplySchema = replyEnvelope("model.invoke", ModelInvokeReplyPayloadSchema);
 
 // ---------------------------------------------------------------------------
-// 3. env.invoke (low-level filesystem/process execution with progress + final result)
-// ---------------------------------------------------------------------------
-
-export const EnvInvokeCommandPayloadSchema = obj({
-  opId: Id,
-  method: EnvMethodSchema,
-  args: Json,
-});
-
-export const EnvProgressPayloadSchema = obj({
-  phase: lit("progress"),
-  stream: oneOf("stdout", "stderr"),
-  chunk: Text,
-  skipped: Json,
-});
-
-export const EnvResultPayloadSchema = obj({
-  phase: lit("result"),
-  result: Json,
-});
-
-export const EnvInvokeReplyPayloadSchema = union([EnvProgressPayloadSchema, EnvResultPayloadSchema]);
-
-export const EnvInvokeCommandSchema = commandEnvelope("env.invoke", EnvInvokeCommandPayloadSchema);
-export const EnvInvokeReplySchema = replyEnvelope("env.invoke", EnvInvokeReplyPayloadSchema);
-
-// ---------------------------------------------------------------------------
-// 4. tool.invoke (high-level peer tool invocation)
+// 3. tool.invoke (high-level peer tool invocation)
 // ---------------------------------------------------------------------------
 
 export const ToolInvokeCommandPayloadSchema = obj({
@@ -403,6 +360,8 @@ export const ConversationNextReplyPayloadSchema = obj({
   entries: arr(ConversationMessageSchema, { max: 256 }),
   live: arr(ConversationMessageSchema, { max: 64 }),
   pending: bool(),
+  status: opt(ServerStatusSchema),
+  statusRevision: opt(int({ min: 0 })),
 });
 
 export const ConversationHistoryReplyPayloadSchema = obj({
@@ -435,7 +394,6 @@ export const ConversationListReplyMessageSchema = replyEnvelope(
 // Commands dispatched over the runtime long-poll channel.
 export const RuntimeCommandSchema = union([
   ModelInvokeCommandSchema,
-  EnvInvokeCommandSchema,
   ToolInvokeCommandSchema,
   TaskCancelCommandSchema,
   SettingsUpdateCommandSchema,
@@ -444,7 +402,6 @@ export const RuntimeCommandSchema = union([
 // Replies pushed back over the runtime push channel.
 export const RuntimeReplySchema = union([
   ModelInvokeReplySchema,
-  EnvInvokeReplySchema,
   ToolInvokeReplySchema,
   TaskCancelReplySchema,
   SettingsUpdateReplySchema,
@@ -454,7 +411,6 @@ export const RuntimeReplySchema = union([
 export const CommandMessageSchema = union([
   HelloCommandSchema,
   ModelInvokeCommandSchema,
-  EnvInvokeCommandSchema,
   ToolInvokeCommandSchema,
   TaskCancelCommandSchema,
   SettingsUpdateCommandSchema,
@@ -464,7 +420,6 @@ export const CommandMessageSchema = union([
 export const ReplyMessageSchema = union([
   HelloReplySchema,
   ModelInvokeReplySchema,
-  EnvInvokeReplySchema,
   ToolInvokeReplySchema,
   TaskCancelReplySchema,
   SettingsUpdateReplySchema,
@@ -480,8 +435,6 @@ export type HelloCommand = Static<typeof HelloCommandSchema>;
 export type HelloReply = Static<typeof HelloReplySchema>;
 export type ModelInvokeCommand = Static<typeof ModelInvokeCommandSchema>;
 export type ModelInvokeReply = Static<typeof ModelInvokeReplySchema>;
-export type EnvInvokeCommand = Static<typeof EnvInvokeCommandSchema>;
-export type EnvInvokeReply = Static<typeof EnvInvokeReplySchema>;
 export type ToolInvokeCommand = Static<typeof ToolInvokeCommandSchema>;
 export type ToolInvokeReply = Static<typeof ToolInvokeReplySchema>;
 export type TaskCancelCommand = Static<typeof TaskCancelCommandSchema>;

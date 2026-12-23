@@ -2,6 +2,7 @@
 // packages/tui/src/tools/{bash,read,write,edit,default-renderer}.ts (commit e325ffc73ab8; v18.18.7).
 // Uses @cloud-pi/tui/render primitives (framedToolCard, renderStatusLine, formatOutputPaneLines)
 // to render protocol ToolCall/ToolResult blocks with collapsible previews and error highlighting.
+import { isRecord } from "@cloud-pi/utils";
 import type {
   ConversationMessageStatus,
   StatusContentBlock,
@@ -31,10 +32,6 @@ const EXPANDED_MAX_LINES = 200;
 const MAX_SUMMARY_CHARS = 120;
 
 const HARNESS_ERROR_RE = /<harness>\s*\[error\]\s*([\s\S]*?)\s*<\/harness>/gi;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function truncateSummary(text: string, maxChars = MAX_SUMMARY_CHARS): string {
   const singleLine = text.replace(/\r?\n/g, " ↵ ").trim();

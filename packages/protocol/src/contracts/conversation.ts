@@ -19,13 +19,15 @@ import {
   ConversationListReplyMessageSchema,
   ConversationNextReplyMessageSchema,
 } from "../commands.ts";
-import { ClientId, CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
+import { BoundedString, ClientId, CloudPiServer, Id, PROTOCOL_VERSION, Text } from "../protocol.ts";
+import { WhenBusySchema, WorkspaceId } from "../session.ts";
 
 export const SubmitRequestSchema = obj({
   attachmentId: Id,
   epoch: int({ min: 1 }),
   requestId: Id,
   text: Text,
+  whenBusy: opt(WhenBusySchema),
 });
 
 export const SubmitReplySchema = obj({
@@ -34,6 +36,14 @@ export const SubmitReplySchema = obj({
   revision: int({ min: 0 }),
 });
 
+export const SetModelRequestSchema = obj({
+  attachmentId: Id,
+  epoch: int({ min: 1 }),
+  provider: BoundedString,
+  modelId: BoundedString,
+});
+export type SetModelRequest = Static<typeof SetModelRequestSchema>;
+
 export const AbortRequestSchema = obj({
   attachmentId: Id,
   epoch: int({ min: 1 }),
@@ -41,6 +51,7 @@ export const AbortRequestSchema = obj({
 
 export const AbortReplySchema = obj({
   aborted: bool(),
+  withdrawnCount: opt(int({ min: 0 })),
 });
 
 export const ConversationNextRequestSchema = obj({
@@ -63,6 +74,7 @@ export const HistoryReplySchema = ConversationHistoryReplyMessageSchema;
 export const ListSessionsRequestSchema = obj({
   limit: opt(int({ min: 1, max: 100 })),
   cursor: union([str({ max: 4096 }), nul()]),
+  workspaceId: opt(WorkspaceId),
   clientId: opt(ClientId),
   clientIds: opt(arr(ClientId, { max: 64 })),
   userId: opt(Id),
@@ -78,6 +90,7 @@ export const Conversation: Contract<any> = remote("cloud-pi.conversation", {
     listSessions: method(ListSessionsRequestSchema, ListSessionsReplySchema),
     history: method(HistoryRequestSchema, HistoryReplySchema),
     submit: method(SubmitRequestSchema, SubmitReplySchema),
+    setModel: method(SetModelRequestSchema, obj({ applied: bool() })),
     abort: method(AbortRequestSchema, AbortReplySchema),
     next: method(ConversationNextRequestSchema, ConversationNextReplySchema),
   },

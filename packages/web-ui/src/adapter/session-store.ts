@@ -4,11 +4,14 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
   DEFAULT_CLIENT_COMMANDS,
   PROTOCOL_VERSION,
+  mergeStatusSnapshot,
   type AttachReply,
   type ConversationMessage,
   type ModelInfo,
+  type ServerStatus,
   type SessionSummary,
   type SessionTarget,
+  type StatusSnapshot,
 } from "@cloud-pi/protocol";
 import { loadOrCreateWebClientId } from "./config-store.ts";
 import { connectWebChord, fetchServerBootstrap, type ChordConnection, type ServerBootstrap } from "./transport.ts";
@@ -55,6 +58,7 @@ export interface WebSessionState {
   readonly messages: readonly ConversationMessage[];
   readonly live: readonly ConversationMessage[];
   readonly pending: boolean;
+  readonly status?: StatusSnapshot;
 }
 
 export interface WebSessionOptions {
@@ -127,6 +131,7 @@ export class WebSessionStore implements SessionStore {
   #disposed = false;
   #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   #attempt = 0;
+  #serverStatus: ServerStatus | undefined;
   readonly #transport: WebSessionTransport;
 
   constructor(transport: WebSessionTransport = { fetchBootstrap: fetchServerBootstrap, connect: connectWebChord }) {
@@ -143,7 +148,43 @@ export class WebSessionStore implements SessionStore {
   }
 
   #emit(patch: Partial<WebSessionState>): void {
-    this.#state = { ...this.#state, ...patch };
+    const nextConnection = patch.connection ?? this.#state.connection;
+    const nextModel = patch.activeModel ?? this.#state.activeModel;
+    const nextWorkspace = patch.workspace ?? this.#state.workspace;
+    if (nextConnection === "idle" || nextConnection === "selecting" || nextConnection === "disconnected") {
+      this.#serverStatus = undefined;
+    }
+    const status = mergeStatusSnapshot(this.#state.status, this.#serverStatus, {
+      client: {
+        type: "web",
+        connection: nextConnection,
+        ...(this.#options?.serverUrl ? { serverUrl: this.#options.serverUrl } : {}),
+      },
+      ...(nextWorkspace
+        ? {
+            workspace: {
+              cwd: nextWorkspace,
+              basename: nextWorkspace.split(/[\\/]/).filter(Boolean).pop() ?? nextWorkspace,
+            },
+          }
+        : {}),
+      ...(nextModel
+        ? {
+            model: {
+              provider: nextModel.provider,
+              id: nextModel.id,
+              name: nextModel.name,
+              source: "server",
+              contextWindow: nextModel.contextWindow,
+            },
+          }
+        : {}),
+    });
+    this.#state = {
+      ...this.#state,
+      ...patch,
+      ...(status !== this.#state.status ? { status } : {}),
+    };
     for (const listener of this.#listeners) listener();
   }
 
@@ -205,6 +246,13 @@ export class WebSessionStore implements SessionStore {
     }, delay);
   }
 
+  #applyStatus(status: ServerStatus | undefined): void {
+    this.#serverStatus = status;
+    const selected = status?.model;
+    const activeModel = this.#state.models.find(m => m.provider === selected?.provider && m.id === selected.id);
+    if (activeModel) this.#state = { ...this.#state, activeModel };
+  }
+
   async #attach(target: SessionTarget): Promise<void> {
     const connection = this.#connection;
     const bootstrap = this.#bootstrap;
@@ -241,6 +289,7 @@ export class WebSessionStore implements SessionStore {
     this.#attachment = reply;
     this.#revision = 0;
     this.#loopGeneration++;
+    this.#applyStatus(reply.payload.status);
     this.#emit({
       connection: "attached",
       conversationId: reply.payload.conversationId,
@@ -284,6 +333,7 @@ export class WebSessionStore implements SessionStore {
         });
         if (this.#disposed || this.#loopGeneration !== generation || this.#attachment !== attachment) return;
         this.#revision = reply.payload.revision;
+        if (reply.payload.status) this.#applyStatus(reply.payload.status);
         this.#emit({
           messages: mergeMessages(this.#state.messages, reply.payload.entries),
           live: reply.payload.live,
@@ -354,14 +404,19 @@ export class WebSessionStore implements SessionStore {
   }
 
   async selectModel(model: ModelInfo): Promise<void> {
+    const attachment = this.#attachment;
+    if (this.#connection && attachment) {
+      const { attachmentId, epoch } = attachment.payload;
+      await this.#connection.conversation.setModel({
+        attachmentId,
+        epoch,
+        provider: model.provider,
+        modelId: model.id,
+      });
+      if (attachment !== this.#attachment) return;
+    }
     this.#emit({ activeModel: model });
     if (this.#options) this.#options = { ...this.#options, model, modelKey: `${model.provider}/${model.id}` };
-    if (!this.#connection || !this.#attachment) return;
-    await this.#attach({
-      ...(this.#state.conversationId
-        ? { mode: "resume" as const, conversationId: this.#state.conversationId }
-        : { mode: "continue" as const }),
-    });
   }
 
   async refreshSessions(): Promise<void> {
@@ -406,6 +461,7 @@ export class WebSessionStore implements SessionStore {
     if (clear) {
       this.#bootstrap = undefined;
       this.#attachment = undefined;
+      this.#serverStatus = undefined;
       this.#revision = 0;
       this.#state = INITIAL_STATE;
     }

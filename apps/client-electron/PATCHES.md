@@ -20,6 +20,12 @@ commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`.
   `ipcRenderer` is never exposed.
 - `updates.ts`: channel/feed resolution from `BrandConfig.updateFeed` and
   electron-updater configuration.
+- `runtime.ts`: main-process Chord client (`/chord`) for local model streaming
+  (`model.invoke`) and local `@earendil-works/pi-env` daemon (`localDaemon()`)
+  bridged over `/env` (`bridgePiEnvSocket`). `tsdown.config.ts` keeps
+  `@earendil-works/pi-env` external (`neverBundle`) and
+  `electron-builder.config.mjs` unpacks it via `asarUnpack` so the precompiled
+  daemon binary can spawn from packaged builds.
 
 ## Intentional deviations
 
@@ -41,3 +47,7 @@ cover the shell. Launching an Electron window requires a graphical session and
 an installed Electron runtime; packaging uses `electron-builder.config.mjs`.
 The server's `test/runtime-regressions.test.ts` exercises Electron model reply
 sequencing over Chord, including a failure before the first model event.
+
+## Session model selection
+
+Electron uses `conversation.setModel` to switch models without reconnecting the runtime or reopening the workspace tunnel.

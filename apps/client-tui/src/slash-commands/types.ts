@@ -36,6 +36,8 @@ export type SlashCommandResult = undefined | { consumed: true } | { prompt: stri
 export interface SlashCommandRuntime {
   clearTranscript(): void;
   showSettings(): void;
+  reloadStatusLine(): void;
+  inspectStatusLine(): void;
   quit(): void;
   abort(): void;
 }

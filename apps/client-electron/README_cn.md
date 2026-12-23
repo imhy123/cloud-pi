@@ -2,7 +2,7 @@
 
 cloud-pi 的 Electron 客户端外壳。
 
-- **主进程**持有到 `@cloud-pi/server` 的 Chord WebSocket 连接，加载与 `client-tui` 共用的 `~/.cloud-pi/client/models.yml`，并在本地执行模型推理（`model.invoke`）和本地工作区工具（`env.invoke`）。
+- **主进程**持有到 `@cloud-pi/server` 的 Chord WebSocket 连接（`/chord`）与鉴权二进制 `/env` 隧道，加载与 `client-tui` 共用的 `~/.cloud-pi/client/models.yml`，并在本地执行模型推理（`model.invoke`）与基于 `@earendil-works/pi-env` 的本地工作区工具（`env.tunnel`）。
 - **沙箱渲染进程**通过自定义协议 `cloud-pi://app/` 加载本地打包好的 `@cloud-pi/client-web` 资源（不依赖服务端的 `/ui/` 或 CORS），所有会话状态与操作均通过 `window.cloudPiElectron` IPC 与主进程通信。
 
 ## 构建与启动
@@ -31,7 +31,7 @@ npm run client:electron
 | `CLOUD_PI_PARTNER_NAME` | *(未设置)* | 在 `cloud-pi` 主品牌基础上附加的合作方名称。 |
 | `CLOUD_PI_APP_ID` | `com.cloud-pi.app` | 自定义应用 ID / AppUserModelID。 |
 | `CLOUD_PI_UPDATE_FEED` | *(未设置)* | 自定义 `electron-updater` 更新源 URL。 |
-| `CLOUD_PI_UPSTREAM_PROXY` | *(未设置)* | 连接 `apps/server` 的 Chord WebSocket 代理地址，支持 `http://`、`https://`、`socks5://`、`socks5h://`（可在 `client.yml` / `client.electron.yml` 中配置 `common.proxy` 或 `electron.proxy` 覆盖）。 |
+| `CLOUD_PI_UPSTREAM_PROXY` | *(未设置)* | 连接 `apps/server` 的 `/chord` 与 `/env` WebSocket 代理地址，支持 `http://`、`https://`、`socks5://`、`socks5h://`（可在 `client.yml` / `client.electron.yml` 中配置 `common.proxy` 或 `electron.proxy` 覆盖）。 |
 | `CLOUD_PI_LOG_LEVEL` | `debug` | 主进程文件日志级别（`error` \| `warn` \| `info` \| `debug`）。 |
 
 ## 调试与开发者工具

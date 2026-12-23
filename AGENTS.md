@@ -62,7 +62,10 @@ research-phase part of cloud-pi.
    notices; distinguish vendored source from ordinary npm dependencies.
 7. Run on plain Node.js. Do not introduce required Bun runtime dependencies,
    FFI, native addons, TSP or SIXEL. Node built-ins such as `node:sqlite` are
-   allowed. TUI text measurement and key parsing remain pure TypeScript.
+   allowed. `@earendil-works/pi-env` (a standalone precompiled subprocess daemon
+   speaking stdin/stdout framing, not a Node native addon or FFI) is permitted
+   for remote execution environments. TUI text measurement and key parsing
+   remain pure TypeScript.
 8. Put port-specific explanations in modification notes and demo-only changes
    in examples or tests. Keep secret resolution lazy and avoid logging raw
    config, credentials, headers or command output in diagnostics.
@@ -88,7 +91,7 @@ headers remain authoritative for individual files and exceptions.
 | `packages/vendor/omp/omptype` | omp `packages/omptype` | omp v18.18.7 |
 | `packages/common/src/i18n/{messages,language,translations,format}.ts` | pi `packages/chord/src/surfaces/` | pi v1.5.2; other common modules are cloud-pi code unless stated otherwise |
 | client-tui migrated slash-command/settings units | omp coding-agent and retained TUI examples/components | omp v18.18.7; see application PATCHES and file headers |
-| `apps/server` pi-ai / pi-durable / Chord dependencies | published pi packages | npm 1.10.0 dependencies, not vendored source |
+| `apps/server` pi-ai / pi-durable / pi-env / Chord dependencies | published pi packages | npm 1.11.0 dependencies, not vendored source |
 | Web/Electron clients | DeepSeek Harness (`dsh`) `apps/web`, `apps/desktop`, selected `packages/client/*` | dsh `v0.2.3-alpha.4`; no Cordis runtime; consumes `@cloud-pi/protocol` directly |
 
 Partner distributions (server, CLI, Electron, future mobile) must remain
@@ -115,6 +118,10 @@ with the reason; synchronize the Chinese counterpart.
 English `README.md` and `PATCHES.md` are the sources of truth. Edit them first,
 then update `README_cn.md` and `PATCHES_cn.md` so both languages stay in sync.
 Keep examples, export tables, and file lists identical across languages.
+
+Write all source code comments and JSDoc in cloud-pi-owned and adapted modules
+in English. Leave upstream `verbatim` files untouched, and place user-facing
+localized strings in `@cloud-pi/common` message catalogs.
 
 ## Commits
 
@@ -180,7 +187,8 @@ The web UI and Electron shell use the DeepSeek Harness (`dsh`) baseline
 `models.yml` and a server-local execution environment, while TUI, headless, and
 Electron clients share `~/.cloud-pi/client` (`models.yml`, `client.yml`, and
 optional per-type `client.<type>.yml` overrides initialized under an exclusive
-file lock) and negotiate client-side model and tool execution via
+file lock) and negotiate client-side model execution (`model.invoke`) and remote
+workspace execution via `@earendil-works/pi-env` over `/env` (`env.tunnel`) via
 `hello.commands.accepts`.
 
 ## Multi-client identity, concurrency, and long-term auth/control plane
@@ -198,14 +206,20 @@ file lock) and negotiate client-side model and tool execution via
     the Chord connection principal purely for logging/debugging and never used as
     a durable identity key.
 - **Per-conversation server isolation**: Server `AttachmentManager` tracks
-  concurrent connections via per-conversation `ConversationSlot`s (currently
-  enforcing `exclusive` single-writer ownership while reserving `writers`/`readers`
-  sets for future multi-writer or single-writer-multi-reader collaboration),
-  persists bindings (`ownerClientId`, `ownerUserId`, `acl`, `epoch`, `lastInstanceId`)
-  in SQLite via `ConversationBindingDoc` (no JSON binding file), installs
-  per-conversation virtual providers (`cloud-pi-client:conv:<id>`) that stay
-  invisible to other attachments, and routes `envFor(conversationId, cwd)` per
-  conversation.
+  concurrent connections via per-conversation `ConversationSlot`s supporting
+  `multi-writer` concurrency by default alongside `role: "reader"` observers
+  and `whenBusy` (`steer` / `followUp` / `reject`). It persists Roam-aligned
+  session metadata (`SessionDoc`: `workspaceId`, `location`, `capabilities`)
+  alongside `ConversationBindingDoc` (`ownerClientId`, `ownerUserId`, `acl`,
+  `epoch`, `lastInstanceId`) in SQLite (no JSON binding file), installs
+  per-conversation virtual model providers (`cloud-pi-client:conv:<id>`) that
+  stay invisible to other attachments, and routes `envFor(conversationId, cwd)`
+  through `EndpointRegistry` to the client's authenticated `/env`
+  `@earendil-works/pi-env` tunnel (or `server:local` `NodeExecutionEnv` for
+  server-hosted sessions). Disconnecting a `reader` or UI client on a pure
+  server-side run does not abort the Harness; disconnecting a client hosting
+  the session's model or `pi-env` workspace fails in-flight client-bound work
+  without silently falling back to `server:local`.
 - **Long-term User Auth / ACL & distributed directory**: Future releases will
   introduce an authentication and ACL layer above `clientId`. Authenticated users
   will access all conversations associated with their `ownerUserId` or ACL

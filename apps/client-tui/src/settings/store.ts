@@ -10,14 +10,11 @@ import {
   typeClientConfigPath,
   updateClientConfigPatch,
 } from "@cloud-pi/utils/node";
+import { isPlainObject } from "@cloud-pi/utils";
 import { messages, LocalizedError } from "@cloud-pi/common";
 
 export type ClientLanguage = "en" | "zh-CN";
 export const CLIENT_LANGUAGES: readonly ClientLanguage[] = ["en", "zh-CN"];
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 export class ClientSettings {
   readonly path: string;

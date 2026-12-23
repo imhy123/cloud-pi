@@ -1,6 +1,6 @@
 # Server
 
-`@cloud-pi/server` hosts the `pi-durable` Harness, SQLite persistence (`<agentDir>/server.sqlite`), authenticated `/chord` WebSocket RPC, `/health`, `/auth/ws-ticket`, and optional static Web UI hosting at `/ui/`.
+`@cloud-pi/server` hosts the `pi-durable` Harness, SQLite persistence (`<agentDir>/server.sqlite`), authenticated `/chord` WebSocket RPC, binary `/env` tunneling for `@earendil-works/pi-env`, `/health`, `/auth/ws-ticket`, and optional static Web UI hosting at `/ui/`.
 
 ## Running the Server
 
@@ -52,9 +52,9 @@ All server logs are written under `<agentDir>/logs/`. Enable JSONL LLM request/r
 
 Optional filters and rotation controls: `CLOUD_PI_LOG_LLM_CONVERSATION`, `CLOUD_PI_LOG_LLM_MAX_MB` (default `20`), and `CLOUD_PI_LOG_LLM_MAX_FILES` (default `5`).
 
-## Upgrading from `pi-durable` 1.7.0 to 1.10.0
+## Upgrading from `pi-durable` 1.7.0 to 1.11.0
 
 1. Stop the server and back up the entire `<agentDir>` directory, including `server.sqlite`.
 2. On first open, `pi-durable` migrates SQLite data automatically to schema v3.
 3. Update server, TUI, Electron, and Web builds together because the Chord link protocol upgraded from v2 to v5.
-4. Clients now implement `flushDir` over `env.invoke` to durably persist directory entries.
+4. As of `1.11.0`, native clients tunnel workspace execution via `@earendil-works/pi-env` over `/env` (`env.tunnel`), replacing the earlier `env.invoke` (`flushDir`) path.

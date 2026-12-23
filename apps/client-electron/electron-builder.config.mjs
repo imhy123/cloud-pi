@@ -14,6 +14,7 @@ export default {
     { from: "resources", to: "." },
   ],
   asar: true,
+  asarUnpack: ["**/node_modules/@earendil-works/pi-env/bin/**"],
   electronVersion: undefined,
   mac: { category: "public.app-category.developer-tools", icon: "resources/icon.png", target: ["dmg"] },
   win: { icon: "resources/icon.png", target: ["nsis"] },

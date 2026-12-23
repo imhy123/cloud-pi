@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import {
   CombinedAutocompleteProvider,
   Container,
@@ -9,12 +10,11 @@ import {
   onThemeChange,
   ProcessTerminal,
   startMacOSAppearanceReprobeFallback,
-  Text,
   theme,
   TUI,
 } from "@cloud-pi/tui";
 
-import type { SessionTarget } from "@cloud-pi/protocol";
+import { CLIENT_CAPABILITY_PRESETS, type SessionTarget } from "@cloud-pi/protocol";
 import { DEFAULT_SERVER_HOST } from "./connection/client";
 import { ChatController, type ChatState } from "./chat/controller";
 import { loadClientId } from "./models/client-id";
@@ -28,6 +28,10 @@ import { createBuiltinSlashCommandRegistry } from "./slash-commands/builtin-regi
 import type { SlashCommandRuntime } from "./slash-commands/types";
 import { VERSION } from "./version";
 import { ChatFrameProvider } from "./tui/chat-frame-provider";
+import { StatusLineComponent } from "./tui/status-line/component";
+import { GitStatusCollector } from "./tui/status-line/git-collector";
+import { StatusLineManager } from "./tui/status-line/manager";
+import { resolveStatusLineSettings } from "./tui/status-line/types";
 import { Welcome } from "./tui/components/welcome";
 
 export async function startClient(
@@ -70,24 +74,55 @@ export async function startClient(
     tip: locale.t("welcome.tip"),
   });
   const editor = new Editor(getEditorTheme());
-  const connectionStatus = new Text("", 1, 0);
-  const modelStatus = new Text("", 1, 0);
-  const modelSummary = models.summary();
-  const selected = models.selected;
-  const modelLabel = selected
-    ? selected.name && selected.name !== selected.id
-      ? selected.name
-      : selected.id
-    : undefined;
-  const selectionLine =
-    selected && modelLabel ? locale.t("chat.model", selected.provider, modelLabel) : locale.t("chat.noModel");
-  modelStatus.setText(modelSummary ? `${selectionLine} · ${locale.t.render(modelSummary)}` : selectionLine);
+  const cwd = process.cwd();
+  const initialModel = models.selected;
+  const statusLineManager = new StatusLineManager({
+    settings: resolveStatusLineSettings(),
+    capabilities: CLIENT_CAPABILITY_PRESETS.tui,
+    clientVersion: VERSION,
+    initialLocal: {
+      client: {
+        type: "tui",
+        version: VERSION,
+        connection: "idle",
+        serverUrl: options.host ?? DEFAULT_SERVER_HOST,
+      },
+      workspace: { cwd, basename: basename(cwd) || cwd },
+      ...(initialModel
+        ? {
+            model: {
+              provider: initialModel.provider,
+              id: initialModel.id,
+              name: initialModel.name || initialModel.id,
+              source: "client",
+              contextWindow: initialModel.descriptor.contextWindow,
+            },
+          }
+        : {}),
+      terminal: { isLight: theme.isLight },
+    },
+    onChange: () => tui.requestRender(),
+  });
+  await statusLineManager.init();
+
+  const gitCollector = new GitStatusCollector({
+    cwd,
+    intervalMs: resolveStatusLineSettings().gitIntervalMs,
+    onUpdate: git => {
+      statusLineManager.updateLocalStatus(current => ({
+        ...current,
+        workspace: { ...current.workspace, git },
+      }));
+    },
+  });
+  gitCollector.start();
+
+  const statusLine = new StatusLineComponent(statusLineManager);
 
   // Footer stays anchored in the mutable viewport while committed history retires into native scrollback.
   const footer = new Container();
-  footer.addChild(connectionStatus);
-  footer.addChild(modelStatus);
   footer.addChild(editor);
+  footer.addChild(statusLine);
 
   const frameProvider = new ChatFrameProvider({
     welcome,
@@ -121,6 +156,11 @@ export async function startClient(
   onThemeChange(() => {
     // Theme loading is async and frames are cached (the banner keys its lines on
     // width), so refresh all retained blocks and replay committed history.
+    statusLineManager.updateLocalStatus(current => ({
+      ...current,
+      terminal: { ...current.terminal, isLight: theme.isLight },
+    }));
+    statusLine.invalidate();
     frameProvider.invalidateTheme();
     tui.invalidate();
     tui.requestRender(true, { clearScrollback: true });
@@ -136,6 +176,8 @@ export async function startClient(
   let quitting: Promise<void> | undefined;
   function quit(): Promise<void> {
     quitting ??= (async () => {
+      gitCollector.dispose();
+      statusLineManager.dispose();
       await chat?.dispose().catch(() => {});
       models.dispose();
       welcome.stopIntro();
@@ -146,15 +188,19 @@ export async function startClient(
     return quitting;
   }
 
+  let lastEntriesCount = 0;
   // Update committed history incrementally and refresh only the independent live region.
   function renderChat(state: ChatState): void {
-    const connectionKey =
-      state.connection === "connected" && state.error
-        ? "connection.attachFailed"
-        : state.connection === "attached"
-          ? "connection.attached"
-          : `connection.${state.connection}`;
-    connectionStatus.setText(locale.t(connectionKey as Parameters<typeof locale.t>[0]));
+    statusLineManager.setServerVersion(state.attachment?.payload.serverVersion);
+    statusLineManager.setServerStatus(state.serverStatus);
+    statusLineManager.updateLocalStatus(current => ({
+      ...current,
+      client: { ...current.client, connection: state.connection },
+    }));
+    if (state.entries.length !== lastEntriesCount) {
+      lastEntriesCount = state.entries.length;
+      void gitCollector.refresh();
+    }
     frameProvider.applyChatState(state);
     tui.requestRender();
   }
@@ -178,6 +224,18 @@ export async function startClient(
         },
       );
       overlay = tui.showOverlay(selector, { fullscreen: true, anchor: "top-left", width: "100%", maxHeight: "100%" });
+    },
+    reloadStatusLine() {
+      void statusLineManager.reload().then(result => {
+        if (!result.ok) {
+          frameProvider.setLocalNotice(result.error ?? "Status line reload failed", "error");
+        }
+        tui.requestRender();
+      });
+    },
+    inspectStatusLine() {
+      frameProvider.setLocalNotice(statusLineManager.inspectJson(), "muted");
+      tui.requestRender();
     },
     abort() {
       void chat?.abort();
@@ -225,7 +283,10 @@ export async function startClient(
   process.once("SIGTERM", () => void quit());
   tui.start();
   chat?.start(options.host ?? DEFAULT_SERVER_HOST).catch(error => {
-    connectionStatus.setText(locale.t("connection.unavailable"));
+    statusLineManager.updateLocalStatus(current => ({
+      ...current,
+      client: { ...current.client, connection: "unavailable" },
+    }));
     frameProvider.setLocalNotice(
       locale.t("chat.error", error instanceof Error ? error.message : String(error)),
       "error",

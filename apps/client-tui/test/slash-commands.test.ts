@@ -34,12 +34,20 @@ test("clear only detaches transcript entries and quit invokes the host exit oper
   transcript.addChild(new Text("first"));
   transcript.addChild(new Text("second"));
   let renders = 0,
+    reloads = 0,
+    inspects = 0,
     exits = 0;
   const runtime: SlashCommandRuntime = {
     abort() {},
     clearTranscript() {
       transcript.clear();
       renders++;
+    },
+    reloadStatusLine() {
+      reloads++;
+    },
+    inspectStatusLine() {
+      inspects++;
     },
     quit() {
       exits++;
@@ -52,6 +60,10 @@ test("clear only detaches transcript entries and quit invokes the host exit oper
   assert.deepEqual(root.children, [welcome, transcript, editor]);
   assert.equal(renders, 1);
   assert.equal(exits, 0);
+  assert.equal(commands.executeBuiltinSlashCommand("/statusline reload", runtime), true);
+  assert.equal(commands.executeBuiltinSlashCommand("/statusline inspect", runtime), true);
+  assert.equal(reloads, 1);
+  assert.equal(inspects, 1);
   assert.equal(commands.executeBuiltinSlashCommand("/quit", runtime), true);
   assert.equal(exits, 1);
   for (const text of ["hello", "/", "/unknown", "/language", "/clear extra", "/quit:extra", "/CLEAR"]) {
@@ -66,7 +78,7 @@ test("localizes descriptions and description search while keeping insertion valu
     const commands = registry(locale);
     const provider = new CombinedAutocompleteProvider(commands.buildTuiBuiltinSlashCommands());
     const all = provider.trySyncSlashCompletion("/")!;
-    assert.deepEqual(all.items.map(item => item.value).sort(), ["abort", "clear", "quit", "settings"]);
+    assert.deepEqual(all.items.map(item => item.value).sort(), ["abort", "clear", "quit", "settings", "statusline"]);
     const quit = all.items.find(item => item.value === "quit")!;
     assert.equal(quit.description, locale === "en" ? "Exit Cloud-Pi" : "退出 Cloud-Pi");
     assert.equal(provider.trySyncSlashCompletion("/cl")!.items[0].value, "clear");
@@ -89,7 +101,14 @@ test("dispatches aliases and preserves generic argument completions, optional hi
     },
     { name: "static", description: "Static", inlineHint: "<value>", handle() {} },
   ]);
-  const runtime: SlashCommandRuntime = { abort() {}, clearTranscript() {}, quit() {}, showSettings() {} };
+  const runtime: SlashCommandRuntime = {
+    abort() {},
+    clearTranscript() {},
+    reloadStatusLine() {},
+    inspectStatusLine() {},
+    quit() {},
+    showSettings() {},
+  };
   assert.equal(commands.lookupBuiltinSlashCommand("ex"), commands.lookupBuiltinSlashCommand("example"));
   assert.equal(commands.executeBuiltinSlashCommand("/ex:list", runtime), "list");
   const [example, plain] = commands.buildTuiBuiltinSlashCommands();

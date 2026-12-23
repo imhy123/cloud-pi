@@ -117,7 +117,11 @@ test("controller keeps old history, committed live progress, and uncertain reque
         payload: {
           attachmentId: "a",
           epoch: 1,
+          sessionId: "1",
+          workspaceId: "",
           conversationId: "1",
+          capabilities: { read: true, send: true, stop: true, configure: true, share: true },
+          location: { machineId: "client:c1", machineKind: "client-device", cwd: "/work" },
           serverVersion: "0.0.1",
           provider: "f",
           modelId: "m",

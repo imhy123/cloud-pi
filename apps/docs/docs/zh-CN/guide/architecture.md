@@ -8,8 +8,8 @@
 | --- | --- | --- | --- |
 | Agent 循环与调度 | `pi-durable` Harness 与 SQLite | 无 | 无 |
 | 模型凭据与 HTTP 调用 | `<agentDir>/models.yml`（供 `web` 使用） | `~/.cloud-pi/client/models.yml`（通过 `model.invoke`） | 复用服务端模型 |
-| 工具包装与持久化 | CodingTools（`read`、`write`、`edit`、`bash`） | 通过 `env.invoke` 在本地 `NodeExecutionEnv` 执行 | 在服务端工作区执行 |
-| 传输层 | HTTP + `/chord` WebSocket | 出站 WS + Bearer 鉴权 | Ticket 换票（`/auth/ws-ticket`）+ WS |
+| 工具包装与持久化 | CodingTools（`read`、`write`、`edit`、`bash`） | 通过 `/env`（`env.tunnel`）运行本地 `@earendil-works/pi-env` 守护进程 | 在 `server:local`（`NodeExecutionEnv`）执行 |
+| 传输层 | HTTP + `/chord` + `/env` WebSocket | 出站 WS + Bearer 鉴权 | Ticket 换票（`/auth/ws-ticket`）+ WS |
 
 由于 Harness 驻留在服务端，客户端断线或在 TUI 与 Electron 之间切换都不会中断持久化会话状态。
 
@@ -21,12 +21,12 @@
 
 ## 会话隔离与并发控制
 
-服务端的 `AttachmentManager` 基于按会话划分的 `ConversationSlot` 与写入 SQLite 的 `ConversationBindingDoc` 管理多端并发：
+服务端的 `AttachmentManager` 基于按会话划分的 `ConversationSlot`、与 Roam 对齐的 `SessionDoc`（`workspaceId`、`location`、`capabilities`）以及写入 SQLite 的 `ConversationBindingDoc` 管理多端并发：
 
-- 多个客户端可以在同一台 server 上并发连接并推进各自的独立会话。
-- 每个活跃会话当前强制 `exclusive` 单写者，同时已在结构上预留 `writers` / `readers` 集合以支持未来 `single-writer-multi-reader` 与 `multi-writer` 协作。
+- 多个客户端可以并发连接同一或不同会话（默认 `multi-writer`，并支持 `role: "reader"` 只读观察者与 `whenBusy`：`steer` / `followUp` / `reject`）。
 - 客户端上报的模型注册在隔离的虚拟 provider（`cloud-pi-client:conv:<id>`）下，不会对其他连接可见。
-- `envFor(conversationId, cwd)` 严格将工具调用路由至当前持有该会话的连接。
+- `envFor(conversationId, cwd)` 经由 `EndpointRegistry` 将工具调用路由至绑定的 `/env` `@earendil-works/pi-env` 隧道（纯服务端运行使用 `server:local` `NodeExecutionEnv`）。
+- 纯服务端运行中，`reader` 或 UI 客户端断连不会中止 Harness；承载当前会话模型或 `pi-env` 工作区的客户端断连会使在途客户端工作失败，不会静默回退到 `server:local`。
 
 ## 演进路线：用户鉴权、ACL 与分布式控制面
 

@@ -1,9 +1,11 @@
 // cloud-pi client-tui: new file. Authenticated Chord lifecycle, independent of TUI presentation.
 import { createHost, webSocketLink } from "@earendil-works/chord";
 import { BACKGROUND_CONTEXT, withAbortSignal, type Context } from "@earendil-works/chord/context";
+import { localDaemon } from "@earendil-works/pi-env";
 import {
   CHORD_PATH,
   Conversation,
+  ENV_PATH,
   Runtime,
   SERVER_TOKEN_ENV,
   type AbortReply,
@@ -25,7 +27,7 @@ import {
   type SubmitReply,
   type SubmitRequest,
 } from "@cloud-pi/protocol";
-import { createWebSocketProxyAgent } from "@cloud-pi/utils/node";
+import { bridgePiEnvSocket, createWebSocketProxyAgent, type PiEnvTunnelHandle } from "@cloud-pi/utils/node";
 import { WebSocket } from "ws";
 
 export type ChordState = "idle" | "connecting" | "connected" | "attached" | "unavailable" | "disconnected";
@@ -53,9 +55,20 @@ export function chordUrl(host: string): string {
   return url.toString();
 }
 
+export function envUrl(host: string, attachmentId: string, epoch: number): string {
+  const url = new URL(host);
+  url.pathname = ENV_PATH;
+  url.search = "";
+  url.searchParams.set("attachmentId", attachmentId);
+  url.searchParams.set("epoch", String(epoch));
+  url.hash = "";
+  return url.toString();
+}
+
 export interface ChordConnection {
   readonly runtime: RuntimeApi;
   readonly conversation: ConversationApi;
+  openEnvTunnel(attachmentId: string, epoch: number, workspacePath: string): Promise<PiEnvTunnelHandle>;
   onDisconnect(listener: () => void): () => void;
   close(): Promise<void>;
 }
@@ -115,9 +128,54 @@ export async function connectChord(options: {
       if (timer) clearTimeout(timer);
     });
     connected = true;
+    const envTunnels = new Set<PiEnvTunnelHandle>();
+    const openEnvTunnel = async (
+      attachmentId: string,
+      epoch: number,
+      workspacePath: string,
+    ): Promise<PiEnvTunnelHandle> => {
+      const targetEnvUrl = envUrl(options.host, attachmentId, epoch);
+      const envAgent = createWebSocketProxyAgent(targetEnvUrl, {
+        ...(options.proxy !== undefined ? { proxy: options.proxy } : {}),
+      });
+      const envSocket = new WebSocket(targetEnvUrl, {
+        headers: { authorization: `Bearer ${token}` },
+        ...(envAgent ? { agent: envAgent } : {}),
+      });
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const finish = (error?: Error) => {
+          if (settled) return;
+          settled = true;
+          if (error) reject(error);
+          else resolve();
+        };
+        envSocket.once("open", () => finish());
+        envSocket.once("error", error => finish(error instanceof Error ? error : new Error(String(error))));
+        envSocket.once("unexpected-response", (_request, response) =>
+          finish(new Error(`Env tunnel rejected with HTTP ${response.statusCode}`)),
+        );
+        envSocket.once("close", () => finish(new Error("Env tunnel closed before opening")));
+      });
+      envSocket.on("error", () => {});
+      const bridge = bridgePiEnvSocket({
+        socket: envSocket as never,
+        daemonPath: localDaemon(),
+        cwd: workspacePath,
+      });
+      const wrapped: PiEnvTunnelHandle = {
+        async close() {
+          envTunnels.delete(wrapped);
+          await bridge.close();
+        },
+      };
+      envTunnels.add(wrapped);
+      return wrapped;
+    };
     return {
       runtime: bindMethods(runtime as unknown as RuntimeApi, lifetime.signal),
       conversation: bindMethods(conversation as unknown as ConversationApi, lifetime.signal),
+      openEnvTunnel,
       onDisconnect(listener) {
         if (disconnected) queueMicrotask(listener);
         else disconnectListeners.add(listener);
@@ -125,6 +183,8 @@ export async function connectChord(options: {
       },
       async close() {
         lifetime.abort(new Error("Chord connection closed"));
+        await Promise.allSettled([...envTunnels].map(tunnel => tunnel.close()));
+        envTunnels.clear();
         (runtime as unknown as { release?(): void }).release?.();
         (conversation as unknown as { release?(): void }).release?.();
         await host.close(BACKGROUND_CONTEXT).catch(() => {});
